@@ -1,0 +1,36 @@
+# Contributing
+
+Thank you for helping the Rohingya Script keyboards. RLI Rohingya Phonetic is maintained by the Rohingya Language
+Institute; the project lead is Shofi Alom.
+
+## Reporting a problem
+
+Open an issue with:
+
+- the system and version (for example Windows 11 24H2, macOS 15, Ubuntu 24.04),
+- the program you were typing in,
+- the keys you pressed, what appeared, and what you expected.
+
+## The layout
+
+The key layout (`desktop/layout/layoutD.json`, layout 1.0) is a published standard: one layout on every device.
+Pull requests that move, add or remove keys are not accepted. Proposals for a future layout version are welcome as
+issues and are decided by the Rohingya Language Institute.
+
+## Code changes
+
+1. Keep every edition generated from the layout files; never edit generated files by hand
+   (`keymap.rs`, `.klc`, `.keylayout`, XKB, m17n, `docs/layout.md`).
+2. Run the tests before opening a pull request:
+
+   ```sh
+   cd engine-rust/rsk-core && cargo test
+   cd ../../desktop && cargo test -p rsk-desktop && cargo build --release -p rsk-desktop && python3 tests/verify_all.py
+   ```
+
+3. Keep the keyboards free of network code, analytics and hidden characters.
+4. By contributing, you agree that your contribution is licensed under the MIT License of this repository.
+
+## Writing
+
+Use formal, plain English. Call the script the Rohingya Script (Unicode name: Hanifi Rohingya).

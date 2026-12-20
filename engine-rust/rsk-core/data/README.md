@@ -1,0 +1,7 @@
+# Word list for suggestions
+
+`words.txt` holds the word list for word suggestions: one word per line, best words first.
+
+The official word list comes from the Rohingya National Education Board (RNEB). It is not part of this public
+source code, so `words.txt` is empty here and builds from this source offer no word suggestions. Typing, automatic
+Sakin and every key work the same. The official RLI Rohingya Phonetic installers include the RNEB list.

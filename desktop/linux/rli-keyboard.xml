@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<component>
+  <name>org.rli.RohingyaKeyboard</name>
+  <description>RLI Rohingya Phonetic</description>
+  <exec>/usr/lib/rli-keyboard/rli-engine --ibus</exec>
+  <version>2.0.0</version>
+  <author>Shofi Alom</author>
+  <license>MIT</license>
+  <homepage>https://www.rohingyalanguageinstitute.org</homepage>
+  <textdomain>rli-keyboard</textdomain>
+  <engines>
+    <engine>
+      <name>rli-rohingya</name>
+      <language>rhg</language>
+      <license>MIT</license>
+      <author>Shofi Alom</author>
+      <icon>/usr/share/rli-keyboard/rli-keyboard.svg</icon>
+      <layout>us</layout>
+      <longname>RLI Rohingya Phonetic</longname>
+      <description>Rohingya Keyboard by RLI: a phonetic layout based on the US key positions</description>
+      <symbol>𐴌</symbol>
+      <rank>80</rank>
+    </engine>
+  </engines>
+</component>

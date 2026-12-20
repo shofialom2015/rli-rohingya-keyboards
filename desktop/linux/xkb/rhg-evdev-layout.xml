@@ -1,0 +1,13 @@
+<!-- RLI Rohingya Phonetic: add inside <layoutList> of /usr/share/X11/xkb/rules/evdev.xml (and base.xml),
+     or ~/.config/xkb/rules/evdev.xml. Done for you by linux/xkb/install-xkb.sh. -->
+<layout>
+  <configItem>
+    <name>rhg</name>
+    <shortDescription>rhg</shortDescription>
+    <description>Rohingya (RLI Rohingya Phonetic)</description>
+    <languageList>
+      <iso639Id>rhg</iso639Id>
+    </languageList>
+  </configItem>
+  <variantList/>
+</layout>

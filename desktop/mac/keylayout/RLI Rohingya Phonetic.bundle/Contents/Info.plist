@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleIdentifier</key>
+	<string>org.rohingyalanguageinstitute.keyboardlayout.rli-rohingya-phonetic</string>
+	<key>CFBundleName</key>
+	<string>RLI Rohingya Phonetic</string>
+	<key>CFBundlePackageType</key>
+	<string>BNDL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>2.0.0</string>
+	<key>CFBundleVersion</key>
+	<string>2.0.0</string>
+	<key>KLInfo_RLI Rohingya Phonetic</key>
+	<dict>
+		<key>TICapsLockLanguageSwitchCapable</key>
+		<true/>
+		<key>TISInputSourceID</key>
+		<string>org.rohingyalanguageinstitute.keylayout.rli-rohingya-phonetic</string>
+		<key>TISIntendedLanguage</key>
+		<string>rhg-Rohg</string>
+	</dict>
+	<key>NSHumanReadableCopyright</key>
+	<string>Designed by Shofi Alom, Founder of the Rohingya Language Institute</string>
+</dict>
+</plist>

@@ -1,0 +1,37 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Engine and layout checks (Linux)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install test libraries
+        run: sudo apt-get update && sudo apt-get install -y libm17n-dev m17n-db libxkbcommon0
+      - name: Layout fingerprint and generated files are up to date
+        working-directory: desktop
+        run: |
+          python3 layout/layout.py
+          python3 layout/gen.py
+          python3 layout/gen_layouts.py
+          python3 layout/gen_docs.py
+          git diff --exit-code
+      - name: Engine tests
+        working-directory: engine-rust/rsk-core
+        run: cargo test
+      - name: Desktop library tests
+        working-directory: desktop
+        run: cargo test -p rsk-desktop && cargo build --release -p rsk-desktop
+      - name: Every key of every edition
+        working-directory: desktop
+        run: |
+          gcc tests/m17ntest.c -o tests/m17ntest $(pkg-config --cflags --libs m17n-shell)
+          python3 tests/verify_all.py

@@ -1,0 +1,47 @@
+"""Writes expect.json for keylayout-test.swift from layoutD.json: (Mac key code, modifiers, text)."""
+import json, os, sys
+D = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+L = json.load(open(os.path.join(D, 'layout', 'layoutD.json'), encoding='utf-8'))
+sys.path.insert(0, os.path.join(D, 'tests'))
+MACK = {'Backquote':50,'Digit1':18,'Digit2':19,'Digit3':20,'Digit4':21,'Digit5':23,'Digit6':22,'Digit7':26,'Digit8':28,'Digit9':25,
+ 'Digit0':29,'Minus':27,'Equal':24,'KeyQ':12,'KeyW':13,'KeyE':14,'KeyR':15,'KeyT':17,'KeyY':16,'KeyU':32,'KeyI':34,'KeyO':31,
+ 'KeyP':35,'BracketLeft':33,'BracketRight':30,'Backslash':42,'KeyA':0,'KeyS':1,'KeyD':2,'KeyF':3,'KeyG':5,'KeyH':4,'KeyJ':38,
+ 'KeyK':40,'KeyL':37,'Semicolon':41,'Quote':39,'KeyZ':6,'KeyX':7,'KeyC':8,'KeyV':9,'KeyB':11,'KeyN':45,'KeyM':46,'Comma':43,
+ 'Period':47,'Slash':44}
+US = {'Backquote':('`','~'),'Minus':('-','_'),'Equal':('=','+'),'BracketLeft':('[','{'),'BracketRight':(']','}'),
+      'Backslash':('\\','|'),'Semicolon':(';',':'),'Quote':("'",'"'),'Comma':(',','<'),'Period':('.','>'),'Slash':('/','?')}
+for d, s in zip('1234567890', '!@#$%^&*()'): US['Digit'+d] = (d, s)
+for c in 'QWERTYUIOPASDFGHJKLZXCVBNM': US['Key'+c] = (c.lower(), c)
+SHIFT, OPTION = 0x200, 0x800      # Carbon shiftKey, optionKey
+SAKIN = '\U00010D22'
+out = []
+for code, (p, s, _) in L.items():
+    k = MACK[code]
+    alone = lambda x: '' if (x or '') == SAKIN else (x or '')     # Sakin key rule: Sakin key alone types nothing
+    out += [[[[k, 0]], alone(p)], [[[k, SHIFT]], alone(s)], [[[k, OPTION]], US[code][0]], [[[k, OPTION | SHIFT]], US[code][1]]]
+for i, k in enumerate([82, 83, 84, 85, 86, 87, 88, 89, 91, 92]):
+    out += [[[[k, 0]], chr(0x10D30 + i)], [[[k, OPTION]], str(i)]]
+# Automatic Sakin built into the layout: every letter, then space (Sakin rule), and some longer words
+TAKES = {0x10D01,0x10D02,0x10D03,0x10D04,0x10D07,0x10D08,0x10D09,0x10D0A,0x10D0F,0x10D10,0x10D12,0x10D13,0x10D16,0x10D17,0x10D19}
+for code, (p, s, _) in L.items():
+    for mods, ch in ((0, p), (SHIFT, s)):
+        if ch and 0x10D00 <= ord(ch) <= 0x10D1B:
+            out.append([[[MACK[code], mods], [49, 0]], ch + ('\U00010D22' if ord(ch) in TAKES else '') + ' '])
+B, V, E, Q, PERIOD = MACK['KeyB'], MACK['KeyV'], MACK['KeyE'], MACK['KeyQ'], MACK['Period']
+out += [[[[B, 0], [V, SHIFT], [49, 0]], '\U00010D01\U00010D27\U00010D22 '],      # Ba Thossi space -> Sakin
+        [[[B, 0], [E, SHIFT], [49, 0]], '\U00010D01\U00010D25 '],                   # Ba Tela space -> no Sakin
+        [[[B, 0], [Q, SHIFT], [49, 0]], '\U00010D01\U00010D22 '],                   # Sakin typed by hand: not doubled
+        [[[B, 0], [PERIOD, 0]], '\U00010D01\U00010D22\u06D4'],                     # full stop ends the word
+        [[[B, 0], [49, 0], [49, 0]], '\U00010D01\U00010D22  ']]                     # second space plain
+# Sakin key rule: the Sakin key (Shift+Q) types only right after the 15 Sakin letters (Thossi between is fine)
+for code, (p, s, _) in L.items():
+    for mods, ch in ((0, p), (SHIFT, s)):
+        if ch and 0x10D00 <= ord(ch) <= 0x10D1B:
+            out.append([[[MACK[code], mods], [Q, SHIFT]], ch + (SAKIN if ord(ch) in TAKES else '')])
+            out.append([[[MACK[code], mods], [V, SHIFT], [Q, SHIFT]], ch + '\U00010D27' + (SAKIN if ord(ch) in TAKES else '')])
+out += [[[[B, 0], [Q, SHIFT], [Q, SHIFT]], '\U00010D01' + SAKIN],               # no second Sakin
+        [[[B, 0], [E, SHIFT], [Q, SHIFT]], '\U00010D01\U00010D25'],               # after a tone mark: nothing
+        [[[Q, SHIFT], [49, 0]], ' '],                                            # start of the line: nothing
+        [[[B, 0], [49, 0], [Q, SHIFT]], '\U00010D01' + SAKIN + ' ']]             # after a space: nothing
+json.dump(out, open(sys.argv[1], 'w', encoding='utf-8'), ensure_ascii=False)
+print(len(out), 'expected key sequences')

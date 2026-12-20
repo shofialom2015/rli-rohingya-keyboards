@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=RLI Rohingya Phonetic setup
+Comment=Adds RLI Rohingya Phonetic to your input sources once, after installation
+Exec=/usr/lib/rli-keyboard/add-input-source.py
+Icon=/usr/share/rli-keyboard/rli-keyboard.svg
+NoDisplay=true
+X-GNOME-Autostart-Phase=Applications
+X-GNOME-Autostart-enabled=true

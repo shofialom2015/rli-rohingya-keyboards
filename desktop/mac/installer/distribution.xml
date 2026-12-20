@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<installer-gui-script minSpecVersion="2">
+    <title>RLI Rohingya Phonetic</title>
+    <organization>org.rohingyalanguageinstitute</organization>
+    <background file="background.png" alignment="bottomleft" scaling="none"/>
+    <background-darkAqua file="background.png" alignment="bottomleft" scaling="none"/>
+    <welcome file="welcome.html" mime-type="text/html"/>
+    <conclusion file="conclusion.html" mime-type="text/html"/>
+    <options customize="never" require-scripts="false" hostArchitectures="arm64,x86_64"/>
+    <domains enable_localSystem="true"/>
+    <os-version min="11.0"/>
+    <choices-outline><line choice="default"><line choice="com.shofialom.pkg.RLIRohingyaPhonetic"/></line></choices-outline>
+    <choice id="default"/>
+    <choice id="com.shofialom.pkg.RLIRohingyaPhonetic" visible="false"><pkg-ref id="com.shofialom.pkg.RLIRohingyaPhonetic"/></choice>
+    <pkg-ref id="com.shofialom.pkg.RLIRohingyaPhonetic" version="2.0.0" onConclusion="none">component.pkg</pkg-ref>
+</installer-gui-script>

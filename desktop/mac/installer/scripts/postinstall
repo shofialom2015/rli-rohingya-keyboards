@@ -1,0 +1,12 @@
+#!/bin/sh
+# RLI Rohingya Phonetic: after installing, turn the keyboard on for the person signed in, so it is in the input
+# menu at once. Runs as root from the installer; the work is done as that person. Never fails the install.
+# Designed and built by Shofi Alom, Rohingya Language Institute.
+APP="/Library/Input Methods/RLI Rohingya Phonetic.app"
+user=$(stat -f %Su /dev/console 2>/dev/null)
+if [ -n "$user" ] && [ "$user" != root ] && [ "$user" != loginwindow ]; then
+  uid=$(id -u "$user")
+  pkill -f "$APP/Contents/MacOS/RLIRohingyaPhonetic" 2>/dev/null || true   # an older copy that is still running
+  launchctl asuser "$uid" sudo -u "$user" "$APP/Contents/MacOS/RLIRohingyaPhonetic" --enable || true
+fi
+exit 0

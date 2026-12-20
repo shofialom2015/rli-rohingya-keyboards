@@ -1,0 +1,12 @@
+target/
+linux/pkg/
+windows/*.dll
+windows/*.exe
+windows/*.res
+mac/lib/*.a
+mac/build/
+
+web/rsk.wasm
+windows/out/
+linux/rli-engine
+tests/m17ntest

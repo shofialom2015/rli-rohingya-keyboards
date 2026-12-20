@@ -1,0 +1,59 @@
+#!/bin/bash
+# RLI Rohingya Phonetic for Mac. Run on a Mac with the Xcode command line tools:  bash build-mac.sh
+# Builds the input method "RLI Rohingya Phonetic.app" (automatic Sakin, Rust engine, Apple silicon + Intel),
+# then one installer package "RLI-Rohingya-Phonetic-2.0.0-macOS.pkg" that also carries the plain
+# keyboard layout bundle and the font. Designed and built by Shofi Alom, Rohingya Language Institute.
+#
+# Optional signing (the publisher's Apple Developer account; nothing secret is stored here):
+#   SIGN_APP="Developer ID Application: <name> (<team>)"  SIGN_PKG="Developer ID Installer: <name> (<team>)"
+#   NOTARY_PROFILE=<keychain profile made once with: xcrun notarytool store-credentials>
+#   --no-install  only build, do not install for this user
+set -e
+H=$(cd "$(dirname "$0")" && pwd); cd "$H"
+V=2.0.0; NAME="RLI Rohingya Phonetic"; APP="build/$NAME.app"
+rm -rf build; mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
+# Rust engine for both processors
+if [ ! -f lib/librsk_desktop-arm64.a ]; then
+  (cd .. && rustup target add aarch64-apple-darwin x86_64-apple-darwin >/dev/null &&
+   cargo build --release -q -p rsk-desktop --target aarch64-apple-darwin &&
+   cargo build --release -q -p rsk-desktop --target x86_64-apple-darwin)
+  mkdir -p lib
+  cp ../target/aarch64-apple-darwin/release/librsk_desktop.a lib/librsk_desktop-arm64.a
+  cp ../target/x86_64-apple-darwin/release/librsk_desktop.a lib/librsk_desktop-x86_64.a
+fi
+for A in arm64 x86_64; do
+  swiftc -O -target $A-apple-macos11.0 -import-objc-header rsk.h main.swift InputController.swift \
+    lib/librsk_desktop-$A.a -framework Cocoa -framework InputMethodKit -o build/RLIRohingyaPhonetic-$A
+done
+lipo -create build/RLIRohingyaPhonetic-arm64 build/RLIRohingyaPhonetic-x86_64 -output "$APP/Contents/MacOS/RLIRohingyaPhonetic"
+cp Info.plist "$APP/Contents/"
+cp rli.icns menu-icon.tiff "$APP/Contents/Resources/"
+codesign --force --deep --options runtime --timestamp --sign "${SIGN_APP:--}" "$APP"
+
+# Installer package: input method + font, for all users.
+# The plain layout bundle is NOT in the package: it has the same name, so the list would show "RLI Rohingya Phonetic" twice.
+# It is offered as its own download (zip) for people who want no program running.
+ROOT=build/pkgroot
+rm -rf "$ROOT"; mkdir -p "$ROOT/Library/Input Methods" "$ROOT/Library/Fonts"
+cp -R "$APP" "$ROOT/Library/Input Methods/"
+cp ../fonts/NotoSansHanifiRohingya-Regular.ttf ../fonts/NotoSansHanifiRohingya-Bold.ttf "$ROOT/Library/Fonts/"   # Google Noto, unchanged
+PKG="build/RLI-Rohingya-Phonetic-$V-macOS.pkg"
+# 1. component package, 2. installer with the RLI logo, welcome and finish pages (installer/)
+pkgbuild --root "$ROOT" --identifier com.shofialom.pkg.RLIRohingyaPhonetic --version $V \
+  --install-location / --scripts installer/scripts build/component.pkg   # postinstall turns the keyboard on
+productbuild --distribution installer/distribution.xml --resources installer --package-path build \
+  ${SIGN_PKG:+--sign "$SIGN_PKG"} "$PKG"
+if [ -n "${NOTARY_PROFILE:-}" ]; then
+  xcrun notarytool submit "$PKG" --keychain-profile "$NOTARY_PROFILE" --wait
+  xcrun stapler staple "$PKG"
+fi
+echo "Built: $APP and $PKG"
+if [ "${1:-}" != "--no-install" ]; then
+  mkdir -p ~/Library/Input\ Methods ~/Library/Keyboard\ Layouts ~/Library/Fonts
+  pkill -f "RLIRohingyaPhonetic" 2>/dev/null || true
+  rm -rf ~/Library/Input\ Methods/"$NAME.app"; cp -R "$APP" ~/Library/Input\ Methods/
+  cp ../fonts/NotoSansHanifiRohingya-Regular.ttf ../fonts/NotoSansHanifiRohingya-Bold.ttf ~/Library/Fonts/
+  "$HOME/Library/Input Methods/$NAME.app/Contents/MacOS/RLIRohingyaPhonetic" --enable &&
+    echo "Installed for this user and turned on: choose $NAME in the input menu (top right)." ||
+    echo "Installed for this user. If it is not in the input menu yet, log out and in once."
+fi
