@@ -5,17 +5,25 @@ use rsk_core::{put, Field};
 const SAKIN: &str = "\u{10D22}";
 fn typed(before: &str) -> bool {
     let e = put(before, SAKIN, Field::Text);
-    if e.insert.is_empty() { assert!(e.blocked.is_some()); false } else { assert_eq!(e.insert, SAKIN); true }
+    if e.insert.is_empty() {
+        assert!(e.blocked.is_some());
+        false
+    } else {
+        assert_eq!(e.insert, SAKIN);
+        true
+    }
 }
 
 #[test]
 fn after_each_of_the_15_letters() {
-    for c in [0x10D01, 0x10D02, 0x10D03, 0x10D04, 0x10D07, 0x10D08, 0x10D09, 0x10D0A, 0x10D0F, 0x10D10, 0x10D12,
-              0x10D13, 0x10D16, 0x10D17, 0x10D19] {
+    for c in [
+        0x10D01, 0x10D02, 0x10D03, 0x10D04, 0x10D07, 0x10D08, 0x10D09, 0x10D0A, 0x10D0F, 0x10D10, 0x10D12, 0x10D13,
+        0x10D16, 0x10D17, 0x10D19,
+    ] {
         let l = char::from_u32(c).unwrap().to_string();
         assert!(typed(&l), "{c:X}");
-        assert!(typed(&format!("{l}\u{10D27}")), "{c:X} + Thossi");          // Thossi in between
-        // Thossi pressed twice: looked past like the automatic Sakin does (penetration test, 20 Dec)
+        assert!(typed(&format!("{l}\u{10D27}")), "{c:X} + Thossi"); // Thossi in between
+                                                                    // Thossi pressed twice: looked past like the automatic Sakin does (penetration test, 20 Dec)
         assert!(typed(&format!("{l}\u{10D27}\u{10D27}")), "{c:X} + Thossi Thossi");
         let auto = put(&format!("{l}\u{10D27}\u{10D27}"), " ", Field::Text);
         assert_eq!(auto.insert, format!("{SAKIN} "), "{c:X}: automatic Sakin agrees");
@@ -26,15 +34,31 @@ fn after_each_of_the_15_letters() {
 #[test]
 fn nowhere_else() {
     // the 13 letters that never take Sakin (carrier, Ja, Cha, Da, Ra, Rda, Za, Ka, Ma, Na, Ya, Nga, Nya)
-    for c in [0x10D00, 0x10D05, 0x10D06, 0x10D0B, 0x10D0C, 0x10D0D, 0x10D0E, 0x10D11, 0x10D14, 0x10D15, 0x10D18,
-              0x10D1A, 0x10D1B] {
+    for c in [
+        0x10D00, 0x10D05, 0x10D06, 0x10D0B, 0x10D0C, 0x10D0D, 0x10D0E, 0x10D11, 0x10D14, 0x10D15, 0x10D18, 0x10D1A,
+        0x10D1B,
+    ] {
         let l = char::from_u32(c).unwrap().to_string();
         assert!(!typed(&l), "{c:X}");
         assert!(!typed(&format!("{l}\u{10D27}")), "{c:X} + Thossi");
     }
-    for v in 0x10D1D..=0x10D21 { assert!(!typed(&char::from_u32(v).unwrap().to_string()), "vowel {v:X}"); }
-    for d in 0x10D30..=0x10D39 { assert!(!typed(&char::from_u32(d).unwrap().to_string()), "digit {d:X}"); }
-    for b in ["", " ", "\n", "a", "\u{10D01}\u{10D22}", "\u{10D01} ", "\u{10D01}\u{10D25}", "\u{10D23}", "\u{10D01}\u{10D22}\u{10D27}"] {
+    for v in 0x10D1D..=0x10D21 {
+        assert!(!typed(&char::from_u32(v).unwrap().to_string()), "vowel {v:X}");
+    }
+    for d in 0x10D30..=0x10D39 {
+        assert!(!typed(&char::from_u32(d).unwrap().to_string()), "digit {d:X}");
+    }
+    for b in [
+        "",
+        " ",
+        "\n",
+        "a",
+        "\u{10D01}\u{10D22}",
+        "\u{10D01} ",
+        "\u{10D01}\u{10D25}",
+        "\u{10D23}",
+        "\u{10D01}\u{10D22}\u{10D27}",
+    ] {
         assert!(!typed(b), "{b:?}");
     }
 }
@@ -51,7 +75,9 @@ fn automatic_sakin_still_works() {
 fn built_in_word_list_is_the_shared_rneb_list() {
     // The RNEB word list (5,560 words) is not part of the public source; official builds add it (data/README.md).
     let n = rsk_core::suggest::BUILT_IN_WORDS.lines().filter(|l| !l.trim().is_empty()).count();
-    if n == 0 { return; }
+    if n == 0 {
+        return;
+    }
     assert_eq!(n, 5_560);
     for w in rsk_core::suggest::BUILT_IN_WORDS.lines() {
         assert!(!w.contains('\u{10D1C}'), "no Va in the list: {w}");

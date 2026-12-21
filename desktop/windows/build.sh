@@ -3,11 +3,11 @@
 # (MinGW + the Rust engine), then the installer with NSIS.
 # Designed and built by Shofi Alom, Rohingya Language Institute.
 set -e
-H=$(cd "$(dirname "$0")" && pwd); cd $H/..
+H=$(cd "$(dirname "$0")" && pwd); cd "$H/.."
 for T in x86_64 i686; do
   cargo build --release -q --target $T-pc-windows-gnu -p rsk-desktop
 done
-cd $H
+cd "$H"
 mkdir -p out
 for T in x86_64 i686; do
   $T-w64-mingw32-windres icon.rc -O coff -o out/icon-$T.res

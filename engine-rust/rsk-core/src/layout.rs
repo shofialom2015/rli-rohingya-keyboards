@@ -8,8 +8,29 @@ use crate::chars::*;
 /// The three letter rows, in the order the keys appear from left to right.
 /// US English key sizes (10, 9, 7 keys), the same places as the RLI Rohingya Phonetic computer layout.
 pub const LETTERS: [&[char]; 3] = [
-    &['\u{10D1B}', '\u{10D16}', '\u{10D20}', '\u{10D0C}', '\u{10D03}', '\u{10D18}', '\u{10D1F}', '\u{10D1E}', '\u{10D21}', '\u{10D02}'],
-    &['\u{10D1D}', '\u{10D0F}', '\u{10D0A}', '\u{10D09}', '\u{10D12}', '\u{10D07}', '\u{10D05}', '\u{10D11}', '\u{10D13}'],
+    &[
+        '\u{10D1B}',
+        '\u{10D16}',
+        '\u{10D20}',
+        '\u{10D0C}',
+        '\u{10D03}',
+        '\u{10D18}',
+        '\u{10D1F}',
+        '\u{10D1E}',
+        '\u{10D21}',
+        '\u{10D02}',
+    ],
+    &[
+        '\u{10D1D}',
+        '\u{10D0F}',
+        '\u{10D0A}',
+        '\u{10D09}',
+        '\u{10D12}',
+        '\u{10D07}',
+        '\u{10D05}',
+        '\u{10D11}',
+        '\u{10D13}',
+    ],
     &['\u{10D0E}', '\u{10D10}', '\u{10D06}', '\u{10D00}', '\u{10D01}', '\u{10D15}', '\u{10D14}'],
 ];
 
@@ -29,7 +50,18 @@ pub const BLANK: char = '\0';
 
 /// The numbers page: Rohingya digits 1 to 9 then 0.
 pub const NUMBERS: [&[char]; 3] = [
-    &['\u{10D31}', '\u{10D32}', '\u{10D33}', '\u{10D34}', '\u{10D35}', '\u{10D36}', '\u{10D37}', '\u{10D38}', '\u{10D39}', '\u{10D30}'],
+    &[
+        '\u{10D31}',
+        '\u{10D32}',
+        '\u{10D33}',
+        '\u{10D34}',
+        '\u{10D35}',
+        '\u{10D36}',
+        '\u{10D37}',
+        '\u{10D38}',
+        '\u{10D39}',
+        '\u{10D30}',
+    ],
     MID_ROW,
     PUNCT_ROW,
 ];
@@ -56,7 +88,7 @@ pub fn hold(key: char) -> Vec<String> {
             s(&[key, THOSSI]),
         ],
         '\u{10D15}' => vec![s(&[NAKHON_NA]), s(&[key, THOSSI])],
-        // The second letter of a key, the same as Shift on that key (option D).
+        // The second letter of a key, the same as Shift on that key (layout 1.0).
         '\u{10D0C}' => vec![s(&['\u{10D0D}']), s(&[key, THOSSI])],
         '\u{10D03}' => vec![s(&['\u{10D04}']), s(&[key, THOSSI])],
         '\u{10D0A}' => vec![s(&['\u{10D0B}']), s(&[key, THOSSI])],
@@ -68,8 +100,10 @@ pub fn hold(key: char) -> Vec<String> {
         COMMA => vec![",".into()],
         QUESTION => vec!["?".into()],
         SEMICOLON => vec![";".into()],
-        '-' => vec!["\u{2014}".into()], // no Tatweel (locked design, 19 Dec 2026)
-        c if ('\u{10D30}'..='\u{10D39}').contains(&c) => vec![((c as u32 - 0x10D30) as u8 + b'0') as char].iter().map(|c| c.to_string()).collect(),
+        '-' => vec!["\u{2014}".into()], // no Tatweel (layout 1.0)
+        c if ('\u{10D30}'..='\u{10D39}').contains(&c) => {
+            vec![(((c as u32 - 0x10D30) as u8 + b'0') as char).to_string()]
+        }
         _ => vec![],
     }
 }

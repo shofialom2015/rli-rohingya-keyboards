@@ -3,11 +3,30 @@
 use rsk_core::*;
 use std::time::Instant;
 struct R(u64);
-impl R { fn n(&mut self) -> u64 { self.0 ^= self.0 << 13; self.0 ^= self.0 >> 7; self.0 ^= self.0 << 17; self.0 } fn b(&mut self, k: usize) -> usize { (self.n() % k as u64) as usize } }
+impl R {
+    fn n(&mut self) -> u64 {
+        self.0 ^= self.0 << 13;
+        self.0 ^= self.0 >> 7;
+        self.0 ^= self.0 << 17;
+        self.0
+    }
+    fn b(&mut self, k: usize) -> usize {
+        (self.n() % k as u64) as usize
+    }
+}
 fn rc(r: &mut R) -> char {
     loop {
-        let u = match r.b(6) { 0 => 0x10D00 + r.b(0x40) as u32, 1 => 0x10D22 + r.b(6) as u32, 2 => 0x1F300 + r.b(0x700) as u32, 3 => r.b(0x80) as u32, 4 => r.b(0x30000) as u32, _ => [0x200D, 0xFE0F, 0x1F3FB, 0x20E3, 0x0640, 0x25CC, b'=' as u32, b'+' as u32, b'9' as u32][r.b(9)] };
-        if let Some(c) = char::from_u32(u) { return c; }
+        let u = match r.b(6) {
+            0 => 0x10D00 + r.b(0x40) as u32,
+            1 => 0x10D22 + r.b(6) as u32,
+            2 => 0x1F300 + r.b(0x700) as u32,
+            3 => r.b(0x80) as u32,
+            4 => r.b(0x30000) as u32,
+            _ => [0x200D, 0xFE0F, 0x1F3FB, 0x20E3, 0x0640, 0x25CC, b'=' as u32, b'+' as u32, b'9' as u32][r.b(9)],
+        };
+        if let Some(c) = char::from_u32(u) {
+            return c;
+        }
     }
 }
 fn main() {
@@ -22,13 +41,16 @@ fn main() {
         let f = if r.b(2) == 0 { Field::Text } else { Field::Plain };
         let e = put(&before, &inp, f);
         assert!(e.delete <= before.chars().count());
-        let dl = delete_len(&before); assert!(dl <= before.chars().count());
+        let dl = delete_len(&before);
+        assert!(dl <= before.chars().count());
         let _ = sg.suggest(&before, 3);
         let _ = calc::result(&before);
-        let sb = cursor::step_back(&before); assert!(sb <= before.len() && before.is_char_boundary(before.len() - sb) || sb <= before.chars().count());
+        let sb = cursor::step_back(&before);
+        assert!(sb <= before.len() && before.is_char_boundary(before.len() - sb) || sb <= before.chars().count());
         let _ = cursor::step_forward(&before);
         let _ = cursor::boundaries(&before);
-        worst = worst.max(t.elapsed().as_micros()); n += 1;
+        worst = worst.max(t.elapsed().as_micros());
+        n += 1;
     }
     println!("{n} fuzz cases, no panic, slowest call set {worst} microseconds");
 }

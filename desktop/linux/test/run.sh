@@ -2,16 +2,16 @@
 # Headless end-to-end test: real IBus daemon + our engine + a GTK text box, keys sent with xdotool.
 set -u
 export LC_ALL=C.UTF-8
-D=$(cd "$(dirname "$0")/.." && pwd); OUT=/tmp/rli-out.txt; rm -f $OUT
+D=$(cd "$(dirname "$0")/.." && pwd); OUT=/tmp/rli-out.txt; rm -f "$OUT"
 mkdir -p /tmp/rlicomp
 printf '#!/bin/sh\nexec %s "$@" 2>>/tmp/engine.log\n' "${ENGINE:-$D/rli-engine}" > /tmp/rlicomp/engine.sh; chmod +x /tmp/rlicomp/engine.sh
-sed "s#/usr/lib/rli-keyboard/rli-engine#/tmp/rlicomp/engine.sh#" $D/rli-keyboard.xml > /tmp/rlicomp/rli-keyboard.xml
+sed "s#/usr/lib/rli-keyboard/rli-engine#/tmp/rlicomp/engine.sh#" "$D/rli-keyboard.xml" > /tmp/rlicomp/rli-keyboard.xml
 Xvfb :99 -screen 0 1024x768x24 >/dev/null 2>&1 & XP=$!; export DISPLAY=:99; sleep 1
 export IBUS_COMPONENT_PATH=/tmp/rlicomp:/usr/share/ibus/component GTK_IM_MODULE=ibus
 ibus-daemon -r -n test --panel=disable --emoji-extension=disable >/tmp/ibusd.log 2>&1 & sleep 2
 ibus engine rli-rohingya; echo "engine: $(ibus engine)"
-${PY:-python3} $D/test/app.py $OUT & AP=$!; sleep 2
-X=xdotool; $X windowfocus --sync $($X search --onlyvisible --name RLITEST | head -1); $X key --delay 80 x; sleep 0.5; echo "after x: $(cat $OUT)"
+"${PY:-python3}" "$D/test/app.py" "$OUT" & AP=$!; sleep 2
+X=xdotool; $X windowfocus --sync "$($X search --onlyvisible --name RLITEST | head -1)"; $X key --delay 80 x; sleep 0.5; echo "after x: $(cat $OUT)"
 $X key --delay 80 b space          # Ba + space -> Ba Sakin space (automatic Sakin)
 $X key --delay 80 shift+q m shift+q b shift+q shift+q space   # Sakin key: after space nothing, after Ma nothing, after Ba once
 $X key --delay 80 k a shift+e      # Ka, vowel A, Tela (Shift+E)

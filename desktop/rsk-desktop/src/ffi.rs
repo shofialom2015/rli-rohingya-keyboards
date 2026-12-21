@@ -4,33 +4,6 @@
 use crate::*;
 use std::ffi::{c_char, CStr, CString};
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn ffi_round_trip() {
-        let r = rsk_press(c"\u{10D01}".as_ptr(), 2, 57, 0, 0);
-        assert_eq!(r.action, 2);
-        let s = unsafe { CStr::from_ptr(r.insert) }.to_str().unwrap().to_owned();
-        rsk_free(r.insert);
-        assert_eq!(s, "\u{10D22} ");
-        let r = rsk_press(std::ptr::null(), 0, 0x50, 1, 0);
-        assert_eq!(r.action, 1);
-        // The public source ships no word list (engine-rust/rsk-core/data/README.md): suggestions are checked only
-        // when a list is built in.
-        if rsk_core::suggest::BUILT_IN_WORDS.trim().is_empty() { return; }
-        let p = rsk_suggest(c"\u{10D11}".as_ptr(), 3, 0);
-        assert!(!p.is_null());
-        let list = unsafe { CStr::from_ptr(p) }.to_str().unwrap().to_owned();
-        rsk_free(p);
-        let first = CString::new(list.split('\u{1}').next().unwrap()).unwrap();
-        let r = rsk_pick(c"\u{10D11}".as_ptr(), first.as_ptr());
-        assert_eq!((r.action, r.delete_chars, r.delete_utf16), (2, 1, 2));
-        rsk_free(r.insert);
-        assert!(rsk_suggest(c"\u{10D11}".as_ptr(), 3, 1).is_null());
-    }
-}
-
 /// Answer to a key press.
 #[repr(C)]
 pub struct RskResult {
@@ -44,11 +17,15 @@ pub struct RskResult {
     pub insert: *mut c_char,
 }
 
-fn text(p: *const c_char) -> String {
+/// Reads the text before the cursor (or a chosen word) from the shell.
+///
+/// # Safety
+/// `p` must be null or point to a NUL-terminated string that stays valid for the duration of the call.
+unsafe fn text(p: *const c_char) -> String {
     if p.is_null() {
         return String::new();
     }
-    // SAFETY: the shell passes a valid NUL-terminated string that lives for the call.
+    // SAFETY: guaranteed by the caller (see above).
     let s = unsafe { CStr::from_ptr(p) }.to_string_lossy();
     // Only the end matters to the rules: keep the last 64 characters.
     let n = s.chars().count();
@@ -63,7 +40,12 @@ fn field(f: i32) -> Field {
 }
 fn result(before: &str, e: Option<Edit>, swallow: bool) -> RskResult {
     match e {
-        None => RskResult { action: if swallow { 1 } else { 0 }, delete_chars: 0, delete_utf16: 0, insert: std::ptr::null_mut() },
+        None => RskResult {
+            action: if swallow { 1 } else { 0 },
+            delete_chars: 0,
+            delete_utf16: 0,
+            insert: std::ptr::null_mut(),
+        },
         Some(e) => RskResult {
             action: 2,
             delete_chars: e.delete as u32,
@@ -76,13 +58,22 @@ fn result(before: &str, e: Option<Edit>, swallow: bool) -> RskResult {
 /// A key press. `platform`: 0 Windows, 1 Mac, 2 Linux. `mods`: bit 0 Shift, bit 1 AltGr/Option.
 /// `field`: 0 ordinary text, 1 password/address/number (nothing added automatically).
 /// Ctrl, Alt (not AltGr) and Cmd shortcuts must not be sent here.
+///
+/// # Safety
+/// `before` must be null or point to a NUL-terminated string that stays valid for the duration of the call.
 #[no_mangle]
-pub extern "C" fn rsk_press(before: *const c_char, platform: i32, code: u32, mods: u32, field_kind: i32) -> RskResult {
+pub unsafe extern "C" fn rsk_press(
+    before: *const c_char,
+    platform: i32,
+    code: u32,
+    mods: u32,
+    field_kind: i32,
+) -> RskResult {
     // A panic must never cross into the host application: on any internal error the key is passed on unchanged.
-    std::panic::catch_unwind(|| press_inner(before, platform, code, mods, field_kind)).unwrap_or_else(|_| result("", None, false))
+    std::panic::catch_unwind(|| press_inner(&text(before), platform, code, mods, field_kind))
+        .unwrap_or_else(|_| result("", None, false))
 }
-fn press_inner(before: *const c_char, platform: i32, code: u32, mods: u32, field_kind: i32) -> RskResult {
-    let b = text(before);
+fn press_inner(b: &str, platform: i32, code: u32, mods: u32, field_kind: i32) -> RskResult {
     let p = match platform {
         0 => Platform::Windows,
         1 => Platform::Mac,
@@ -90,18 +81,21 @@ fn press_inner(before: *const c_char, platform: i32, code: u32, mods: u32, field
     };
     let m = Mods { shift: mods & 1 != 0, altgr: mods & 2 != 0 };
     match key_index(p, code) {
-        None => result(&b, None, false),
-        Some(k) => match press(&b, k, m, field(field_kind)) {
-            Outcome::PassThrough => result(&b, None, false),
-            Outcome::Swallow => result(&b, None, true),
-            Outcome::Type(e) => result(&b, Some(e), false),
+        None => result(b, None, false),
+        Some(k) => match press(b, k, m, field(field_kind)) {
+            Outcome::PassThrough => result(b, None, false),
+            Outcome::Swallow => result(b, None, true),
+            Outcome::Type(e) => result(b, Some(e), false),
         },
     }
 }
 
 /// Before Enter or Tab goes to the application: the automatic Sakin, if any. Action 0 = nothing to do.
+///
+/// # Safety
+/// `before` must be null or point to a NUL-terminated string that stays valid for the duration of the call.
 #[no_mangle]
-pub extern "C" fn rsk_end_of_line(before: *const c_char, field_kind: i32) -> RskResult {
+pub unsafe extern "C" fn rsk_end_of_line(before: *const c_char, field_kind: i32) -> RskResult {
     std::panic::catch_unwind(|| {
         let b = text(before);
         let e = end_of_line(&b, field(field_kind));
@@ -112,8 +106,11 @@ pub extern "C" fn rsk_end_of_line(before: *const c_char, field_kind: i32) -> Rsk
 
 /// Word suggestions (same list and rules as the phone), separated by U+0001,
 /// or null when there are none. `field` as in [`rsk_press`]. Free with [`rsk_free`].
+///
+/// # Safety
+/// `before` must be null or point to a NUL-terminated string that stays valid for the duration of the call.
 #[no_mangle]
-pub extern "C" fn rsk_suggest(before: *const c_char, max: u32, field_kind: i32) -> *mut c_char {
+pub unsafe extern "C" fn rsk_suggest(before: *const c_char, max: u32, field_kind: i32) -> *mut c_char {
     std::panic::catch_unwind(|| {
         let v = suggestions(&text(before), max as usize, field(field_kind));
         if v.is_empty() {
@@ -125,8 +122,12 @@ pub extern "C" fn rsk_suggest(before: *const c_char, max: u32, field_kind: i32) 
 }
 
 /// The edit for a chosen suggestion: always action 2 (delete, then insert).
+///
+/// # Safety
+/// `before` and `choice` must each be null or point to a NUL-terminated string that stays valid for the duration
+/// of the call.
 #[no_mangle]
-pub extern "C" fn rsk_pick(before: *const c_char, choice: *const c_char) -> RskResult {
+pub unsafe extern "C" fn rsk_pick(before: *const c_char, choice: *const c_char) -> RskResult {
     std::panic::catch_unwind(|| {
         let b = text(before);
         let c = text(choice);
@@ -136,10 +137,13 @@ pub extern "C" fn rsk_pick(before: *const c_char, choice: *const c_char) -> RskR
 }
 
 /// Frees a string returned by this library.
+///
+/// # Safety
+/// `p` must be null or a string returned by this library that has not been freed yet.
 #[no_mangle]
-pub extern "C" fn rsk_free(p: *mut c_char) {
+pub unsafe extern "C" fn rsk_free(p: *mut c_char) {
     if !p.is_null() {
-        // SAFETY: p came from CString::into_raw in this library and is freed once.
+        // SAFETY: guaranteed by the caller: p came from CString::into_raw in this library and is freed once.
         drop(unsafe { CString::from_raw(p) });
     }
 }
@@ -152,8 +156,11 @@ pub extern "C" fn rsk_version() -> *const c_char {
 
 /// Web page: one key by key number (index into the key table), or 9999 for "end of line" (Enter).
 /// Returns "action\tdelete_chars\tinsert" (free with `rsk_free`).
+///
+/// # Safety
+/// `before` must be null or point to a NUL-terminated string that stays valid for the duration of the call.
 #[no_mangle]
-pub extern "C" fn rsk_web_press(before: *const c_char, key: u32, mods: u32, field_kind: i32) -> *mut c_char {
+pub unsafe extern "C" fn rsk_web_press(before: *const c_char, key: u32, mods: u32, field_kind: i32) -> *mut c_char {
     let out = std::panic::catch_unwind(|| {
         let b = text(before);
         let f = field(field_kind);
@@ -184,10 +191,46 @@ pub extern "C" fn rsk_alloc(n: usize) -> *mut u8 {
 }
 
 /// Web page: frees memory from `rsk_alloc`.
+///
+/// # Safety
+/// `p` must be null or a block returned by [`rsk_alloc`] for the same `n`, not yet freed.
 #[no_mangle]
-pub extern "C" fn rsk_dealloc(p: *mut u8, n: usize) {
+pub unsafe extern "C" fn rsk_dealloc(p: *mut u8, n: usize) {
     if !p.is_null() {
-        // SAFETY: p and n come from rsk_alloc.
+        // SAFETY: guaranteed by the caller (see above).
         drop(unsafe { Vec::from_raw_parts(p, n.max(1), n.max(1)) });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn ffi_round_trip() {
+        // SAFETY: every pointer below is a valid NUL-terminated string or a string returned by this library.
+        unsafe {
+            let r = rsk_press(c"\u{10D01}".as_ptr(), 2, 57, 0, 0);
+            assert_eq!(r.action, 2);
+            let s = CStr::from_ptr(r.insert).to_str().unwrap().to_owned();
+            rsk_free(r.insert);
+            assert_eq!(s, "\u{10D22} ");
+            let r = rsk_press(std::ptr::null(), 0, 0x50, 1, 0);
+            assert_eq!(r.action, 1);
+            // The public source ships no word list (engine-rust/rsk-core/data/README.md): suggestions are checked only
+            // when a list is built in.
+            if rsk_core::suggest::BUILT_IN_WORDS.trim().is_empty() {
+                return;
+            }
+            let p = rsk_suggest(c"\u{10D11}".as_ptr(), 3, 0);
+            assert!(!p.is_null());
+            let list = CStr::from_ptr(p).to_str().unwrap().to_owned();
+            rsk_free(p);
+            let first = CString::new(list.split('\u{1}').next().unwrap()).unwrap();
+            let r = rsk_pick(c"\u{10D11}".as_ptr(), first.as_ptr());
+            assert_eq!((r.action, r.delete_chars, r.delete_utf16), (2, 1, 2));
+            rsk_free(r.insert);
+            assert!(rsk_suggest(c"\u{10D11}".as_ptr(), 3, 1).is_null());
+        }
     }
 }
