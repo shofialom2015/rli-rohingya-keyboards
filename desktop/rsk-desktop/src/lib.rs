@@ -161,26 +161,46 @@ mod tests {
         keymap::KEYS.iter().position(|x| x.0 == id).unwrap()
     }
     #[test]
-    fn option_d_locked_layout() {
+    fn layout_matches_frozen_layout_1_0() {
         // Every key of the frozen layout 1.0 (layoutD.json), plain and Shift.
         let want: &[(&str, Option<&str>, Option<&str>)] = &[
             ("OEM_3", None, None),
-            ("Q", Some("\u{10D1B}"), Some("\u{10D22}")), ("W", Some("\u{10D16}"), Some("\u{10D17}")),
-            ("E", Some("\u{10D20}"), Some("\u{10D25}")), ("R", Some("\u{10D0C}"), Some("\u{10D0D}")),
-            ("T", Some("\u{10D03}"), Some("\u{10D04}")), ("Y", Some("\u{10D18}"), Some("\u{10D19}")),
-            ("U", Some("\u{10D1F}"), None), ("I", Some("\u{10D1E}"), None), ("O", Some("\u{10D21}"), None),
-            ("P", Some("\u{10D02}"), None), ("OEM_4", Some("]"), Some("}")), ("OEM_6", Some("["), Some("{")),
+            ("Q", Some("\u{10D1B}"), Some("\u{10D22}")),
+            ("W", Some("\u{10D16}"), Some("\u{10D17}")),
+            ("E", Some("\u{10D20}"), Some("\u{10D25}")),
+            ("R", Some("\u{10D0C}"), Some("\u{10D0D}")),
+            ("T", Some("\u{10D03}"), Some("\u{10D04}")),
+            ("Y", Some("\u{10D18}"), Some("\u{10D19}")),
+            ("U", Some("\u{10D1F}"), None),
+            ("I", Some("\u{10D1E}"), None),
+            ("O", Some("\u{10D21}"), None),
+            ("P", Some("\u{10D02}"), None),
+            ("OEM_4", Some("]"), Some("}")),
+            ("OEM_6", Some("["), Some("{")),
             ("OEM_5", Some("\\"), Some("|")),
-            ("A", Some("\u{10D1D}"), Some("\u{10D26}")), ("S", Some("\u{10D0F}"), None),
-            ("D", Some("\u{10D0A}"), Some("\u{10D0B}")), ("F", Some("\u{10D09}"), None),
-            ("G", Some("\u{10D12}"), Some("\u{10D1A}")), ("H", Some("\u{10D07}"), Some("\u{10D24}")),
-            ("J", Some("\u{10D05}"), None), ("K", Some("\u{10D11}"), Some("\u{10D08}")), ("L", Some("\u{10D13}"), None),
-            ("OEM_1", Some("\u{61B}"), Some(":")), ("OEM_7", Some("'"), Some("\"")),
-            ("Z", Some("\u{10D0E}"), None), ("X", Some("\u{10D10}"), None), ("C", Some("\u{10D06}"), None),
-            ("V", Some("\u{10D00}"), Some("\u{10D27}")), ("B", Some("\u{10D01}"), None),
-            ("N", Some("\u{10D15}"), Some("\u{10D23}")), ("M", Some("\u{10D14}"), None),
-            ("OEM_COMMA", Some("\u{60C}"), Some(">")), ("OEM_PERIOD", Some("\u{6D4}"), Some("<")),
-            ("OEM_2", Some("/"), Some("\u{61F}")), ("K9", Some("\u{10D39}"), Some(")")), ("K0", Some("\u{10D30}"), Some("(")),
+            ("A", Some("\u{10D1D}"), Some("\u{10D26}")),
+            ("S", Some("\u{10D0F}"), None),
+            ("D", Some("\u{10D0A}"), Some("\u{10D0B}")),
+            ("F", Some("\u{10D09}"), None),
+            ("G", Some("\u{10D12}"), Some("\u{10D1A}")),
+            ("H", Some("\u{10D07}"), Some("\u{10D24}")),
+            ("J", Some("\u{10D05}"), None),
+            ("K", Some("\u{10D11}"), Some("\u{10D08}")),
+            ("L", Some("\u{10D13}"), None),
+            ("OEM_1", Some("\u{61B}"), Some(":")),
+            ("OEM_7", Some("'"), Some("\"")),
+            ("Z", Some("\u{10D0E}"), None),
+            ("X", Some("\u{10D10}"), None),
+            ("C", Some("\u{10D06}"), None),
+            ("V", Some("\u{10D00}"), Some("\u{10D27}")),
+            ("B", Some("\u{10D01}"), None),
+            ("N", Some("\u{10D15}"), Some("\u{10D23}")),
+            ("M", Some("\u{10D14}"), None),
+            ("OEM_COMMA", Some("\u{60C}"), Some(">")),
+            ("OEM_PERIOD", Some("\u{6D4}"), Some("<")),
+            ("OEM_2", Some("/"), Some("\u{61F}")),
+            ("K9", Some("\u{10D39}"), Some(")")),
+            ("K0", Some("\u{10D30}"), Some("(")),
         ];
         for (id, p, s) in want {
             let x = keymap::KEYS[k(id)];
@@ -262,7 +282,9 @@ mod tests {
 
     #[test]
     fn suggestions_like_the_phone() {
-        if rsk_core::suggest::BUILT_IN_WORDS.trim().is_empty() { return; } // no word list in the public source
+        if rsk_core::suggest::BUILT_IN_WORDS.trim().is_empty() {
+            return;
+        } // no word list in the public source
         let w = suggestions("\u{10D11}", 3, Field::Text);
         assert!(!w.is_empty() && w.len() <= 3, "{:?}", w);
         let ph = rsk_core::Suggester::built_in();

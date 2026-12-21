@@ -4,7 +4,8 @@
 set -e
 H=$(cd "$(dirname "$0")" && pwd); T=${TARGET:-}; CC=${CC:-gcc}
 LIB=$H/../target/${T:+$T/}release/librsk_desktop.a
+# shellcheck disable=SC2046  # pkg-config prints several flags that must split into words
 $CC -O2 -Wall -Wextra -fstack-protector-strong -D_FORTIFY_SOURCE=2 -fPIE -pie -Wl,-z,relro,-z,now \
-  -o $H/rli-engine $H/rli-engine.c $(pkg-config --cflags --libs ibus-1.0) $LIB -lpthread -ldl -lm
-strip $H/rli-engine
+  -o "$H/rli-engine" "$H/rli-engine.c" $(pkg-config --cflags --libs ibus-1.0) "$LIB" -lpthread -ldl -lm
+strip "$H/rli-engine"
 echo "built $H/rli-engine"

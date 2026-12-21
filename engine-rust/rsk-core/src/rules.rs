@@ -167,7 +167,11 @@ fn auto_sakin(a: &mut Vec<char>, field: Field) -> bool {
     }
     if let Some(j) = last_base(a) {
         // A letter that carries a tone mark is in vowel use: no Sakin.
-        if is_consonant(a[j]) && takes_sakin(a[j]) && a.last() != Some(&SAKIN) && !a[j + 1..].iter().any(|&m| is_tone(m)) {
+        if is_consonant(a[j])
+            && takes_sakin(a[j])
+            && a.last() != Some(&SAKIN)
+            && !a[j + 1..].iter().any(|&m| is_tone(m))
+        {
             a.push(SAKIN);
             return true;
         }
@@ -176,17 +180,8 @@ fn auto_sakin(a: &mut Vec<char>, field: Field) -> bool {
 }
 
 fn diff(before: &[char], after: &[char], blocked: Option<Block>, sakin_added: bool) -> Edit {
-    let common = before
-        .iter()
-        .zip(after.iter())
-        .take_while(|(x, y)| x == y)
-        .count();
-    Edit {
-        delete: before.len() - common,
-        insert: after[common..].iter().collect(),
-        blocked,
-        sakin_added,
-    }
+    let common = before.iter().zip(after.iter()).take_while(|(x, y)| x == y).count();
+    Edit { delete: before.len() - common, insert: after[common..].iter().collect(), blocked, sakin_added }
 }
 
 /// Types `input` (one key, or one choice of a hold menu) after `before`.

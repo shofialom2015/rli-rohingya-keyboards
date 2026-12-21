@@ -2,26 +2,26 @@
 # Builds rli-rohingya-phonetic_<ver>_<arch>.deb (Ubuntu, Debian, Mint, Pop!_OS: any system with IBus).
 # Contains: native IBus engine (C + Rust typing engine, one file), m17n method, XKB symbols, GNOME on-screen keyboard file, font.
 set -e
-H=$(cd "$(dirname "$0")" && pwd); V=2.0.0; A=${ARCH:-amd64}; T=${TARGET:-}
-[ -x $H/rli-engine ] || $H/build-engine.sh
+H=$(cd "$(dirname "$0")" && pwd); V=2.0.0; A=${ARCH:-amd64}
+[ -x "$H/rli-engine" ] || "$H/build-engine.sh"
 R=$(mktemp -d)/rli-rohingya-phonetic_${V}_$A
-install -Dm755 $H/rli-engine $R/usr/lib/rli-keyboard/rli-engine
-install -Dm644 $H/rli-keyboard.xml $R/usr/share/ibus/component/rli-keyboard.xml
-install -Dm644 $H/rli-keyboard.svg $R/usr/share/rli-keyboard/rli-keyboard.svg
-install -Dm644 $H/m17n/rhg-rli-phonetic.mim $R/usr/share/m17n/rhg-rli-phonetic.mim
-install -Dm644 $H/xkb/symbols/rhg $R/usr/share/X11/xkb/symbols/rhg
-install -Dm644 $H/xkb/rhg-evdev-layout.xml $R/usr/share/rli-keyboard/rhg-evdev-layout.xml
-install -Dm755 $H/xkb/install-xkb.sh $R/usr/share/rli-keyboard/install-xkb.sh
-install -Dm644 $H/gnome-osk/rhg.json $R/usr/share/rli-keyboard/gnome-osk/rhg.json
+install -Dm755 "$H/rli-engine" "$R/usr/lib/rli-keyboard/rli-engine"
+install -Dm644 "$H/rli-keyboard.xml" "$R/usr/share/ibus/component/rli-keyboard.xml"
+install -Dm644 "$H/rli-keyboard.svg" "$R/usr/share/rli-keyboard/rli-keyboard.svg"
+install -Dm644 "$H/m17n/rhg-rli-phonetic.mim" "$R/usr/share/m17n/rhg-rli-phonetic.mim"
+install -Dm644 "$H/xkb/symbols/rhg" "$R/usr/share/X11/xkb/symbols/rhg"
+install -Dm644 "$H/xkb/rhg-evdev-layout.xml" "$R/usr/share/rli-keyboard/rhg-evdev-layout.xml"
+install -Dm755 "$H/xkb/install-xkb.sh" "$R/usr/share/rli-keyboard/install-xkb.sh"
+install -Dm644 "$H/gnome-osk/rhg.json" "$R/usr/share/rli-keyboard/gnome-osk/rhg.json"
 for f in NotoSansHanifiRohingya-Regular.ttf NotoSansHanifiRohingya-Bold.ttf; do   # Google Noto, unchanged
-  install -Dm644 $H/../fonts/$f $R/usr/share/fonts/truetype/rli-keyboard/$f
+  install -Dm644 "$H/../fonts/$f" "$R/usr/share/fonts/truetype/rli-keyboard/$f"
 done
-install -Dm644 $H/../fonts/OFL.txt $R/usr/share/doc/rli-rohingya-phonetic/OFL-font.txt
-install -Dm644 $H/README-LINUX.txt $R/usr/share/doc/rli-rohingya-phonetic/README.txt
-install -Dm755 $H/add-input-source.py $R/usr/lib/rli-keyboard/add-input-source.py
-install -Dm644 $H/rli-rohingya-phonetic-setup.desktop $R/etc/xdg/autostart/rli-rohingya-phonetic-setup.desktop
-mkdir -p $R/DEBIAN
-cat > $R/DEBIAN/control <<C
+install -Dm644 "$H/../fonts/OFL.txt" "$R/usr/share/doc/rli-rohingya-phonetic/OFL-font.txt"
+install -Dm644 "$H/README-LINUX.txt" "$R/usr/share/doc/rli-rohingya-phonetic/README.txt"
+install -Dm755 "$H/add-input-source.py" "$R/usr/lib/rli-keyboard/add-input-source.py"
+install -Dm644 "$H/rli-rohingya-phonetic-setup.desktop" "$R/etc/xdg/autostart/rli-rohingya-phonetic-setup.desktop"
+mkdir -p "$R/DEBIAN"
+cat > "$R/DEBIAN/control" <<C
 Package: rli-rohingya-phonetic
 Version: $V
 Architecture: $A
@@ -39,7 +39,7 @@ Description: RLI Rohingya Phonetic (Rohingya Keyboard by RLI)
  engine as the phone app (automatic Sakin). IBus engine, m17n method and XKB layout.
  Designed and built by Shofi Alom. Nothing typed is stored or sent.
 C
-cat > $R/DEBIAN/postinst <<'C'
+cat > "$R/DEBIAN/postinst" <<'C'
 #!/bin/sh
 set -e
 command -v fc-cache >/dev/null && fc-cache -f /usr/share/fonts/truetype/rli-keyboard || true
@@ -57,7 +57,7 @@ for bus in /run/user/*/bus; do
 done
 echo "RLI Rohingya Phonetic installed: it is added to your input sources (now, or at your next login). Switch with Super+Space."
 C
-cat > $R/DEBIAN/postrm <<'C'
+cat > "$R/DEBIAN/postrm" <<'C'
 #!/bin/sh
 set -e
 if [ "$1" = remove ] || [ "$1" = purge ]; then
@@ -71,7 +71,7 @@ P
   done
 fi
 C
-chmod 755 $R/DEBIAN/postinst $R/DEBIAN/postrm
-mkdir -p $H/pkg
-dpkg-deb --root-owner-group --build $R $H/pkg/ >/dev/null
-ls $H/pkg/
+chmod 755 "$R/DEBIAN/postinst" "$R/DEBIAN/postrm"
+mkdir -p "$H/pkg"
+dpkg-deb --root-owner-group --build "$R" "$H/pkg/" >/dev/null
+ls "$H/pkg/"

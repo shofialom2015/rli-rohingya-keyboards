@@ -96,10 +96,7 @@ pub fn takes_sakin(c: char) -> bool {
 
 /// A character that ends a word. Automatic Sakin is decided when one is typed.
 pub fn is_separator(c: char) -> bool {
-    matches!(
-        c,
-        ' ' | '\n' | COMMA | QUESTION | FULL_STOP | SEMICOLON | '.' | '!' | '?' | ':' | ','
-    )
+    matches!(c, ' ' | '\n' | COMMA | QUESTION | FULL_STOP | SEMICOLON | '.' | '!' | '?' | ':' | ',')
 }
 
 /// English name of a letter, used in messages such as "Ka does not take Sakin.".
