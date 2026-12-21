@@ -34,8 +34,8 @@ Section: utils
 Priority: optional
 Homepage: https://www.rohingyalanguageinstitute.org
 Description: RLI Rohingya Phonetic (Rohingya Keyboard by RLI)
- Official Rohingya Script keyboard of the Rohingya Language
- Institute: a phonetic layout based on the US key positions, with the same typing
+ Rohingya Script keyboard with the standard layout published by the
+ Rohingya Language Institute: a phonetic layout based on the US key positions, with the same typing
  engine as the phone app (automatic Sakin). IBus engine, m17n method and XKB layout.
  Designed and built by Shofi Alom. Nothing typed is stored or sent.
 C

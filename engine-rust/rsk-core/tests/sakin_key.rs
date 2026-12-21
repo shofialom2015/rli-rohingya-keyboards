@@ -73,7 +73,7 @@ fn automatic_sakin_still_works() {
 
 #[test]
 fn built_in_word_list_is_the_shared_rneb_list() {
-    // The RNEB word list (5,560 words) is not part of the public source; official builds add it (data/README.md).
+    // The RNEB word list (5,560 words) is not part of the public source; the RLI installers add it (data/README.md).
     let n = rsk_core::suggest::BUILT_IN_WORDS.lines().filter(|l| !l.trim().is_empty()).count();
     if n == 0 {
         return;

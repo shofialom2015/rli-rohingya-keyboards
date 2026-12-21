@@ -55,7 +55,7 @@ VIAddVersionKey "ProductVersion" "${VERSION}"
 !define MUI_HEADERIMAGE_UNBITMAP "art\header.bmp"
 
 !define MUI_WELCOMEPAGE_TITLE "Welcome to ${NAME} Setup"
-!define MUI_WELCOMEPAGE_TEXT "Rohingya Keyboard by RLI.$\r$\n$\r$\nSetup will install the official Rohingya Script keyboard of the Rohingya Language Institute: a phonetic layout based on the US key positions, with Sakin added automatically at the end of a word.$\r$\n$\r$\nIt adds the language Rohingya to Windows. Nothing you type is stored or sent.$\r$\n$\r$\nDesigned and built by Shofi Alom.$\r$\n$\r$\nClick Next to continue."
+!define MUI_WELCOMEPAGE_TEXT "Rohingya Keyboard by RLI.$\r$\n$\r$\nSetup will install the Rohingya Script keyboard with the standard layout published by the Rohingya Language Institute: a phonetic layout based on the US key positions, with Sakin added automatically at the end of a word.$\r$\n$\r$\nIt adds the language Rohingya to Windows. Nothing you type is stored or sent.$\r$\n$\r$\nDesigned and built by Shofi Alom.$\r$\n$\r$\nClick Next to continue."
 !insertmacro MUI_PAGE_WELCOME
 !define MUI_PAGE_HEADER_TEXT "Important information"
 !define MUI_PAGE_HEADER_SUBTEXT "Please read the following before installing ${NAME}."

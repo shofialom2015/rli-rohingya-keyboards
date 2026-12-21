@@ -6,8 +6,9 @@ RLI Rohingya Phonetic runs inside every program a person types in, so its securi
 
 - No network code: the keyboards never connect to the internet.
 - Nothing typed is stored or sent. Text is processed in memory only.
-- The Rust engine contains no unsafe code; every call from the system shells is crash-safe.
-- Official installers are code-signed before they are distributed.
+- The typing engine (`rsk-core`) contains no unsafe code. The thin C interface the system shells call documents
+  its safety contract on every function and never lets an internal error reach the host program.
+- Installers published on the Releases page are code-signed.
 
 ## Reporting a vulnerability
 

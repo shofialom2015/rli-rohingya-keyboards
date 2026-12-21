@@ -2,7 +2,7 @@
 //!
 //! Designed by Shofi Alom, Founder of the Rohingya Language Institute.
 //!
-//! The official computer layout ([`keymap`]) on top of the same engine as the
+//! The standard computer layout ([`keymap`]) on top of the same engine as the
 //! phone keyboard (`rsk-core`): automatic Sakin, the long dash, three dots.
 //! Each platform shell (Windows TSF, macOS InputMethodKit, Linux IBus) only
 //! turns its own key code into a key number, gives the text before the cursor
