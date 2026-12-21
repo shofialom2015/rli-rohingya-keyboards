@@ -6,7 +6,9 @@
 **A free, open-source keyboard for the Rohingya Script on Windows, macOS and Linux, with the standard layout
 published by the Rohingya Language Institute (RLI).**
 
-Published by **Shofi Alom**, Founder of the Rohingya Language Institute | Senior Electrical Engineering Student, Western Michigan University | Software Developer | Rohingya Linguist and Advocate\
+Designed, developed, and built by **Shofi Alom**\
+Founder of the Rohingya Language Institute | Senior Electrical Engineering Student, Western Michigan University | Software Developer | Rohingya Linguist and Advocate\
+Published by Shofi Alom\
 [www.shofialom.com](https://www.shofialom.com) · [www.rohingyalanguageinstitute.org](https://www.rohingyalanguageinstitute.org)
 
 ---
@@ -108,9 +110,10 @@ licence, with the same layout and the same typing engine.
 
 ## Word list
 
-The suggestion word list of the Rohingya National Education Board (RNEB) is not part of this public source. Builds
-from this source type exactly the same but offer no word suggestions
-([details](engine-rust/rsk-core/data/README.md)). The RLI installers include the RNEB list.
+The suggestion word list was compiled by Shofi Alom in collaboration with the Rohingya National Education Board
+(RNEB), of which he has been a senior member for seven years. The word list is not included in this repository.
+Builds from this source type exactly the same but offer no word suggestions
+([details](engine-rust/rsk-core/data/README.md)). The RLI installers include the word list.
 
 ## Privacy and security
 
@@ -129,9 +132,14 @@ is a published standard and changes only through the Rohingya Language Institute
 Free and open source under the **MIT License** ([`LICENSE`](LICENSE)). Anyone may use, change and share the code;
 every copy must keep the copyright notice crediting **Shofi Alom**.
 
-The font in `desktop/fonts` is Google's Noto Sans Hanifi Rohingya, unchanged, under the SIL Open Font License
-([`desktop/fonts/OFL.txt`](desktop/fonts/OFL.txt)). The names "RLI", "RLI Rohingya Phonetic" and "Rohingya Language
-Institute" identify the keyboards published by the Institute and are not granted by the licence.
+Credits:
+
+- Word list: Shofi Alom, in collaboration with the Rohingya National Education Board (RNEB)
+- Typeface: Noto Sans Hanifi Rohingya, by Google, licensed under the SIL Open Font License, Version 1.1
+  ([`desktop/fonts/OFL.txt`](desktop/fonts/OFL.txt))
+
+The names "RLI", "RLI Rohingya Phonetic" and "Rohingya Language Institute" identify the keyboards published by the
+Institute and are not granted by the licence.
 
 ---
 

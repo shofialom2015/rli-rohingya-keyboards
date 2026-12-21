@@ -22,7 +22,7 @@ reference is in [`docs/layout.md`](../docs/layout.md).
 | Marks | Any other mark may follow any letter, in any order. |
 | Hidden characters | None. No direction marks, Tatweel, ZWJ or ZWNJ are ever added. |
 | Two hyphens | `--` becomes a long dash (—). |
-| Word suggestions | From the RNEB word list when it is built in (not part of this public source). |
+| Word suggestions | From the word list compiled by Shofi Alom in collaboration with RNEB, when it is built in (not included in this repository). |
 | Privacy | No network code. Nothing typed is stored or sent. |
 
 ## Editions
