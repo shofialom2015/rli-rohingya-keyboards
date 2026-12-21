@@ -1,0 +1,58 @@
+name: Problem report
+description: Report a key that types the wrong character, an installer problem or any other fault.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for the report. Please do not report security problems here; use the Security tab instead.
+  - type: dropdown
+    id: system
+    attributes:
+      label: System
+      options:
+        - Windows
+        - macOS
+        - Linux
+    validations:
+      required: true
+  - type: input
+    id: system-version
+    attributes:
+      label: System version
+      placeholder: Windows 11 24H2, macOS 15, Ubuntu 24.04
+    validations:
+      required: true
+  - type: input
+    id: keyboard-version
+    attributes:
+      label: Keyboard version
+      placeholder: 2.0.0
+    validations:
+      required: true
+  - type: input
+    id: program
+    attributes:
+      label: Program you were typing in
+      placeholder: Microsoft Word, Google Chrome, LibreOffice Writer
+    validations:
+      required: true
+  - type: textarea
+    id: keys
+    attributes:
+      label: Keys you pressed
+      description: List the keys in order, including Shift.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: What appeared
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true

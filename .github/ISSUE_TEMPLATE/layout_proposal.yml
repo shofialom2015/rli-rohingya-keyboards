@@ -1,0 +1,23 @@
+name: Layout proposal
+description: Propose a change for a future version of the layout standard.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The key layout is a published standard and is the same on every device. Proposals are reviewed and decided
+        by the Rohingya Language Institute for a future layout version.
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposal
+      description: The key or rule you propose to change, and the change.
+    validations:
+      required: true
+  - type: textarea
+    id: reason
+    attributes:
+      label: Reason
+      description: Why the change helps people who write Rohingya. Examples of words are welcome.
+    validations:
+      required: true
