@@ -3,7 +3,7 @@
 A free, open-source Rohingya Script keyboard for Windows, macOS and Linux, with the standard layout published by the
 Rohingya Language Institute.
 
-Designed and built by Shofi Alom, Founder of the Rohingya Language Institute and Electrical Engineering Student.
+Published by Shofi Alom, Founder of the Rohingya Language Institute | Electrical Engineering Student | Rohingya Linguist and Advocate | Software Developer
 
 - [Key reference](layout.html)
 - [Privacy policy](privacy.html)
