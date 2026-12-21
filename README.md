@@ -1,11 +1,28 @@
-# RLI Rohingya Keyboards
+# RLI Rohingya Phonetic
 
-**The official keyboards of the Rohingya Language Institute for the Rohingya Script (Hanifi Rohingya).**
+[![CI](https://github.com/shofialom2015/rli-rohingya-keyboards/actions/workflows/ci.yml/badge.svg)](https://github.com/shofialom2015/rli-rohingya-keyboards/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+
+**A free, open-source keyboard for the Rohingya Script on Windows, macOS and Linux, with the standard layout
+published by the Rohingya Language Institute (RLI).**
 
 Designed and built by **Shofi Alom**, Founder of the Rohingya Language Institute and Electrical Engineering Student.
 [www.shofialom.com](https://www.shofialom.com) · [www.rohingyalanguageinstitute.org](https://www.rohingyalanguageinstitute.org)
 
 ---
+
+## Contents
+
+- [About the script](#about-the-script)
+- [About the keyboard](#about-the-keyboard)
+- [Supported systems](#supported-systems)
+- [Install](#install)
+- [Build from source](#build-from-source)
+- [Repository layout](#repository-layout)
+- [Word list](#word-list)
+- [Privacy and security](#privacy-and-security)
+- [Contributing](#contributing)
+- [Licence and credit](#licence-and-credit)
 
 ## About the script
 
@@ -14,8 +31,8 @@ from right to left and is encoded in Unicode in the block **Hanifi Rohingya, U+1
 
 ## About the keyboard
 
-**RLI Rohingya Phonetic** is a **QWERTY-based phonetic keyboard**: every Rohingya letter sits on the English (US
-QWERTY) key that has the same or the closest sound. Anyone who can type English can type Rohingya at once.
+RLI Rohingya Phonetic is a **QWERTY-based phonetic keyboard**: every Rohingya letter sits on the English (US QWERTY)
+key with the same or the closest sound, so anyone who can type English can type Rohingya at once.
 
 | Key | Types | | Key | Types |
 | --- | --- | --- | --- | --- |
@@ -26,37 +43,86 @@ QWERTY) key that has the same or the closest sound. Anyone who can type English 
 - **Shift** gives the second letter or mark of a key (Thossi, Tela, Har Bhai, Taana, Sakin, Nakhon Na, Kinna Wa,
   Kinna Ya and more).
 - **Sakin** is added automatically at the end of a word, following the Institute's Sakin rule.
-- The number row types **Rohingya digits** (𐴰 to 𐴹).
+- The number row and the number pad type **Rohingya digits** (𐴰 to 𐴹).
 - **Right Alt** (AltGr, or Option on a Mac) types English, so a quick English word never needs a keyboard switch.
+- **No hidden characters**: no direction marks, Tatweel, ZWJ or ZWNJ are ever added.
 - **One layout on every device**: Windows, macOS, Linux, Android, iPhone and iPad.
 
-## What is in this repository
+The complete key reference is in [`docs/layout.md`](docs/layout.md).
 
-This first release holds the computer keyboard for Windows, macOS and Linux. The Android, iPhone and iPad, browser
-and other RLI keyboards will be added here under the same licence, all with one layout and one typing engine.
+## Supported systems
+
+| System | Edition |
+| --- | --- |
+| Windows 10 and 11 | Text Services Framework keyboard for 64-bit and 32-bit programs, Settings app and installer |
+| macOS 11 or later | Input method (Apple silicon and Intel) and a keyboard layout bundle |
+| Linux | IBus engine (Debian package), m17n input method, XKB layout and GNOME on-screen keyboard |
+
+Every edition is generated from one layout file and checked key by key against it. Details:
+[`desktop/README.md`](desktop/README.md).
+
+## Install
+
+Signed installers for Windows, macOS and Linux will be published on the
+[Releases](https://github.com/shofialom2015/rli-rohingya-keyboards/releases) page. Until then, build from source as
+described below. Step-by-step installation for each system is in
+[`desktop/README.md`](desktop/README.md#installing).
+
+## Build from source
+
+Requirements on Linux (Ubuntu 24.04 tested): Rust (stable), Python 3, `gcc`, `pkg-config`; for the Linux engine
+`libibus-1.0-dev`; for the Windows edition `mingw-w64` and `nsis`. The macOS edition is built on a Mac with the Xcode
+command line tools.
+
+```sh
+# Typing engine
+cd engine-rust/rsk-core && cargo test
+
+# Desktop library and every layout file
+cd ../../desktop
+cargo test -p rsk-desktop && cargo build --release -p rsk-desktop
+python3 tests/verify_all.py          # checks every key of every edition
+
+# Packages
+bash linux/build-engine.sh && bash linux/build-deb.sh    # Linux
+bash windows/build.sh                                    # Windows (cross-compiled)
+bash mac/build-mac.sh                                    # macOS (on a Mac)
+```
+
+## Repository layout
 
 | Folder | Contents |
 | --- | --- |
 | `engine-rust/rsk-core` | The typing engine (Rust): spelling rules, automatic Sakin, word suggestions. No network, no storage, no unsafe code. |
 | `desktop/layout` | The layout (`layoutD.json`) and the generators for every system's layout file. |
-| `desktop/rsk-desktop` | The engine as a library for the Windows, macOS and Linux keyboards. |
+| `desktop/rsk-desktop` | The engine as a library with a C interface for the Windows, macOS and Linux keyboards. |
 | `desktop/windows` | Windows keyboard (Text Services Framework, C++), Settings app, installer and signing scripts. |
-| `desktop/mac` | macOS keyboard layout and input method (Swift), installer. |
-| `desktop/linux` | Linux IBus engine (C), m17n and XKB files, Debian package. |
+| `desktop/mac` | macOS input method (Swift), keyboard layout bundle and installer. |
+| `desktop/linux` | Linux IBus engine (C), m17n and XKB files, GNOME on-screen keyboard, Debian package. |
+| `desktop/fonts` | Google's Noto Sans Hanifi Rohingya, unchanged, with its licence. |
 | `desktop/tests` | Checks every key of every edition against the layout. |
-| `docs` | Key reference ([`layout.md`](docs/layout.md)), privacy policy and website pages. |
+| `docs` | Key reference, privacy policy and project website pages. |
 
-Full key reference: [`docs/layout.md`](docs/layout.md). How to build and test: [`desktop/README.md`](desktop/README.md).
-Contributing: [`CONTRIBUTING.md`](CONTRIBUTING.md). Security: [`SECURITY.md`](SECURITY.md). Changes: [`CHANGELOG.md`](CHANGELOG.md).
+The Android, iPhone and iPad, browser and other RLI keyboards will be added to this repository under the same
+licence, with the same layout and the same typing engine.
 
-**Word list:** the suggestion word list of the Rohingya National Education Board (RNEB) is not part of this public
-source. Builds from this source type the same but offer no word suggestions
-([details](engine-rust/rsk-core/data/README.md)). The official RLI installers include the RNEB list.
+## Word list
 
-## Privacy
+The suggestion word list of the Rohingya National Education Board (RNEB) is not part of this public source. Builds
+from this source type exactly the same but offer no word suggestions
+([details](engine-rust/rsk-core/data/README.md)). The RLI installers include the RNEB list.
 
-The keyboard has no network code. Nothing you type is stored or sent anywhere.
-[Privacy policy](docs/privacy.md).
+## Privacy and security
+
+The keyboard has no network code. Nothing you type is stored or sent anywhere. See the
+[privacy policy](docs/privacy.md) and the [security policy](SECURITY.md), which explains how to report a
+vulnerability privately.
+
+## Contributing
+
+Issues and pull requests are welcome. Please read [`CONTRIBUTING.md`](CONTRIBUTING.md) first: the key layout itself
+is a published standard and changes only through the Rohingya Language Institute. Changes are listed in
+[`CHANGELOG.md`](CHANGELOG.md).
 
 ## Licence and credit
 
@@ -65,4 +131,8 @@ every copy must keep the copyright notice crediting **Shofi Alom**.
 
 The font in `desktop/fonts` is Google's Noto Sans Hanifi Rohingya, unchanged, under the SIL Open Font License
 ([`desktop/fonts/OFL.txt`](desktop/fonts/OFL.txt)). The names "RLI", "RLI Rohingya Phonetic" and "Rohingya Language
-Institute" identify the official keyboards and are not granted by the licence.
+Institute" identify the keyboards published by the Institute and are not granted by the licence.
+
+---
+
+© 2026 Shofi Alom, Founder of the Rohingya Language Institute.

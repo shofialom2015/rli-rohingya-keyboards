@@ -3,7 +3,7 @@ Rohingya Keyboard by RLI
 Designed and built by Shofi Alom, Founder of the Rohingya Language Institute and Electrical Engineering Student.
 www.shofialom.com · www.rohingyalanguageinstitute.org
 
-This installs the official RLI Rohingya Phonetic keyboard (a phonetic layout
+This installs the RLI Rohingya Phonetic keyboard (a phonetic layout
 based on the US key positions), with the same typing engine as the phone app.
 It works in 64-bit and 32-bit programs.
 
