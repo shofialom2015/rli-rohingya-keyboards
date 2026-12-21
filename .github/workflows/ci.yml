@@ -9,6 +9,26 @@ permissions:
   contents: read
 
 jobs:
+  lint:
+    name: Formatting and lint
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rust formatting
+        run: |
+          (cd engine-rust/rsk-core && cargo fmt --check)
+          (cd desktop && cargo fmt --check)
+      - name: Rust lint
+        run: |
+          (cd engine-rust/rsk-core && cargo clippy --all-targets -- -D warnings)
+          (cd desktop && cargo clippy -p rsk-desktop --all-targets -- -D warnings)
+      - name: Python lint and formatting
+        run: |
+          pipx run ruff==0.16.9 check .
+          pipx run ruff==0.16.9 format --check .
+      - name: Shell scripts
+        run: git ls-files '*.sh' | xargs shellcheck
+
   test:
     name: Engine and layout checks (Linux)
     runs-on: ubuntu-24.04

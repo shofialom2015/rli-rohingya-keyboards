@@ -28,8 +28,17 @@ issues and are decided by the Rohingya Language Institute.
    cd ../../desktop && cargo test -p rsk-desktop && cargo build --release -p rsk-desktop && python3 tests/verify_all.py
    ```
 
-3. Keep the keyboards free of network code, analytics and hidden characters.
-4. By contributing, you agree that your contribution is licensed under the MIT License of this repository.
+3. Keep the code formatted and free of lint warnings (the same checks run on every pull request):
+
+   ```sh
+   (cd engine-rust/rsk-core && cargo fmt --check && cargo clippy --all-targets -- -D warnings)
+   (cd desktop && cargo fmt --check && cargo clippy -p rsk-desktop --all-targets -- -D warnings)
+   ruff check . && ruff format --check .
+   git ls-files '*.sh' | xargs shellcheck
+   ```
+
+4. Keep the keyboards free of network code, analytics and hidden characters.
+5. By contributing, you agree that your contribution is licensed under the MIT License of this repository.
 
 ## Writing
 
