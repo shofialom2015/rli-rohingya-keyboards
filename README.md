@@ -6,7 +6,7 @@
 **A free, open-source keyboard for the Rohingya Script on Windows, macOS and Linux, with the standard layout
 published by the Rohingya Language Institute (RLI).**
 
-Designed and built by **Shofi Alom**, Founder of the Rohingya Language Institute and Electrical Engineering Student.
+Published by **Shofi Alom**, Founder of the Rohingya Language Institute | Electrical Engineering Student | Software Developer | Rohingya Linguist and Advocate\
 [www.shofialom.com](https://www.shofialom.com) · [www.rohingyalanguageinstitute.org](https://www.rohingyalanguageinstitute.org)
 
 ---
