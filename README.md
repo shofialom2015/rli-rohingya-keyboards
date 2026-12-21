@@ -3,8 +3,9 @@
 [![CI](https://github.com/shofialom2015/rli-rohingya-keyboards/actions/workflows/ci.yml/badge.svg)](https://github.com/shofialom2015/rli-rohingya-keyboards/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
-**A free, open-source keyboard for the Rohingya Script on Windows, macOS and Linux, with the standard layout
-published by the Rohingya Language Institute (RLI).**
+**A free, open-source keyboard for the Rohingya Script on every device: Windows, macOS and Linux computers, Android
+phones and tablets, iPhone and iPad, Chromebooks and web browsers, with the standard layout published by the
+Rohingya Language Institute (RLI).**
 
 Designed, developed, and built by **Shofi Alom**\
 Founder of the Rohingya Language Institute | Senior Electrical Engineering Student, Western Michigan University | Software Developer | Rohingya Linguist and Advocate\
@@ -48,19 +49,26 @@ key with the same or the closest sound, so anyone who can type English can type 
 - The number row and the number pad type **Rohingya digits** (𐴰 to 𐴹).
 - **Right Alt** (AltGr, or Option on a Mac) types English, so a quick English word never needs a keyboard switch.
 - **No hidden characters**: no direction marks, Tatweel, ZWJ or ZWNJ are ever added.
-- **One layout on every device**: Windows, macOS, Linux, Android, iPhone and iPad.
+- **One layout on every device**: Windows, macOS, Linux, Android, iPhone and iPad, Chromebooks and web browsers.
 
 The complete key reference is in [`docs/layout.md`](docs/layout.md).
 
 ## Supported systems
 
-| System | Edition |
-| --- | --- |
-| Windows 10 and 11 | Text Services Framework keyboard for 64-bit and 32-bit programs, Settings app and installer |
-| macOS 11 or later | Input method (Apple silicon and Intel) and a keyboard layout bundle |
-| Linux | IBus engine (Debian package), m17n input method, XKB layout and GNOME on-screen keyboard |
+RLI Rohingya Phonetic is one keyboard for every device. Each edition uses the same layout and the same typing
+engine.
 
-Every edition is generated from one layout file and checked key by key against it. Details:
+| System | Edition | Source in this repository |
+| --- | --- | --- |
+| Windows 10 and 11 | Text Services Framework keyboard for 64-bit and 32-bit programs, Settings app and installer | Yes |
+| macOS 11 or later | Input method (Apple silicon and Intel) and a keyboard layout bundle | Yes |
+| Linux | IBus engine (Debian package), m17n input method, XKB layout and GNOME on-screen keyboard | Yes |
+| Android phones and tablets | Keyboard app | Planned |
+| iPhone and iPad | Keyboard app | Planned |
+| Chromebooks (ChromeOS) | Keyboard extension | Planned |
+| Web browsers | Browser extension | Planned |
+
+Every computer edition is generated from one layout file and checked key by key against it. Details:
 [`desktop/README.md`](desktop/README.md).
 
 ## Install
@@ -105,8 +113,8 @@ bash mac/build-mac.sh                                    # macOS (on a Mac)
 | `desktop/tests` | Checks every key of every edition against the layout. |
 | `docs` | Key reference, privacy policy and project website pages. |
 
-The Android, iPhone and iPad, browser and other RLI keyboards will be added to this repository under the same
-licence, with the same layout and the same typing engine.
+The Android, iPhone and iPad, Chromebook and browser editions will be added to this repository under the same
+licence and the same author credit, with the same layout and the same typing engine.
 
 ## Word list
 
