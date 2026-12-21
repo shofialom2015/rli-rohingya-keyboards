@@ -1,7 +1,7 @@
 # Contributing
 
-Thank you for helping the Rohingya Script keyboards. RLI Rohingya Phonetic is maintained by the Rohingya Language
-Institute; the project lead is Shofi Alom.
+Thank you for helping the Rohingya Script keyboards. RLI Rohingya Phonetic is designed, developed, published and
+maintained by Shofi Alom, Founder of the Rohingya Language Institute.
 
 ## Reporting a problem
 
@@ -15,7 +15,7 @@ Open an issue with:
 
 The key layout (`desktop/layout/layoutD.json`, layout 1.0) is a published standard: one layout on every device.
 Pull requests that move, add or remove keys are not accepted. Proposals for a future layout version are welcome as
-issues and are decided by the Rohingya Language Institute.
+issues and are decided by the publisher, Shofi Alom.
 
 ## Code changes
 

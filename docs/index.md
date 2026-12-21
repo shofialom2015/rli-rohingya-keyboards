@@ -1,8 +1,7 @@
 # RLI Rohingya Phonetic
 
 A free, open-source Rohingya Script keyboard for every device: Windows, macOS and Linux computers, Android phones
-and tablets, iPhone and iPad, Chromebooks and web browsers, with the standard layout published by the Rohingya
-Language Institute.
+and tablets, iPhone and iPad, Chromebooks and web browsers, with the standard layout published by Shofi Alom.
 
 Designed, developed, and built by Shofi Alom, Founder of the Rohingya Language Institute | Senior Electrical Engineering Student, Western Michigan University | Software Developer | Rohingya Linguist and Advocate
 

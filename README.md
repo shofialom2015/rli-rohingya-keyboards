@@ -4,8 +4,8 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
 **A free, open-source keyboard for the Rohingya Script on every device: Windows, macOS and Linux computers, Android
-phones and tablets, iPhone and iPad, Chromebooks and web browsers, with the standard layout published by the
-Rohingya Language Institute (RLI).**
+phones and tablets, iPhone and iPad, Chromebooks and web browsers, with the standard layout published by Shofi
+Alom.**
 
 Designed, developed, and built by **Shofi Alom**\
 Founder of the Rohingya Language Institute | Senior Electrical Engineering Student, Western Michigan University | Software Developer | Rohingya Linguist and Advocate\
@@ -45,7 +45,7 @@ key with the same or the closest sound, so anyone who can type English can type 
 
 - **Shift** gives the second letter or mark of a key (Thossi, Tela, Har Bhai, Taana, Sakin, Nakhon Na, Kinna Wa,
   Kinna Ya and more).
-- **Sakin** is added automatically at the end of a word, following the Institute's Sakin rule.
+- **Sakin** is added automatically at the end of a word, following the Sakin rule of the standard layout.
 - The number row and the number pad type **Rohingya digits** (𐴰 to 𐴹).
 - **Right Alt** (AltGr, or Option on a Mac) types English, so a quick English word never needs a keyboard switch.
 - **No hidden characters**: no direction marks, Tatweel, ZWJ or ZWNJ are ever added.
@@ -132,7 +132,7 @@ vulnerability privately.
 ## Contributing
 
 Issues and pull requests are welcome. Please read [`CONTRIBUTING.md`](CONTRIBUTING.md) first: the key layout itself
-is a published standard and changes only through the Rohingya Language Institute. Changes are listed in
+is a published standard and changes only through its publisher, Shofi Alom. Changes are listed in
 [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Licence and credit
@@ -146,8 +146,8 @@ Credits:
 - Typeface: Noto Sans Hanifi Rohingya, by Google, licensed under the SIL Open Font License, Version 1.1
   ([`desktop/fonts/OFL.txt`](desktop/fonts/OFL.txt))
 
-The names "RLI", "RLI Rohingya Phonetic" and "Rohingya Language Institute" identify the keyboards published by the
-Institute and are not granted by the licence.
+The names "RLI", "RLI Rohingya Phonetic" and "Rohingya Language Institute" identify the keyboards published by
+Shofi Alom and are not granted by the licence.
 
 ---
 

@@ -6,7 +6,7 @@ body:
     attributes:
       value: |
         The key layout is a published standard and is the same on every device. Proposals are reviewed and decided
-        by the Rohingya Language Institute for a future layout version.
+        by the publisher, Shofi Alom, for a future layout version.
   - type: textarea
     id: proposal
     attributes:
