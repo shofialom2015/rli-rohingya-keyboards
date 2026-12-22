@@ -9,9 +9,9 @@
 	<key>CFBundlePackageType</key>
 	<string>BNDL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>2.0.0</string>
+	<string>2.0.7</string>
 	<key>CFBundleVersion</key>
-	<string>2.0.0</string>
+	<string>2.0.7</string>
 	<key>KLInfo_RLI Rohingya Phonetic</key>
 	<dict>
 		<key>TICapsLockLanguageSwitchCapable</key>
@@ -22,6 +22,6 @@
 		<string>rhg-Rohg</string>
 	</dict>
 	<key>NSHumanReadableCopyright</key>
-	<string>Designed by Shofi Alom, Founder of the Rohingya Language Institute</string>
+	<string>Designed, developed, and built by Shofi Alom, Founder of the Rohingya Language Institute</string>
 </dict>
 </plist>

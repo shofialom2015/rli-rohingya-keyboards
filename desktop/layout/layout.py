@@ -1,5 +1,5 @@
 """RLI Rohingya Phonetic: computer layout 1.0 (frozen 19 Dec 2026).
-Designed by Shofi Alom, Founder of the Rohingya Language Institute.
+Designed, developed, and built by Shofi Alom, Founder of the Rohingya Language Institute.
 
 Reads layoutD.json (the frozen layout; its SHA-256 fingerprint is checked below) and writes
 layout.json, the table every platform build is generated from.

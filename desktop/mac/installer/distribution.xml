@@ -12,5 +12,5 @@
     <choices-outline><line choice="default"><line choice="com.shofialom.pkg.RLIRohingyaPhonetic"/></line></choices-outline>
     <choice id="default"/>
     <choice id="com.shofialom.pkg.RLIRohingyaPhonetic" visible="false"><pkg-ref id="com.shofialom.pkg.RLIRohingyaPhonetic"/></choice>
-    <pkg-ref id="com.shofialom.pkg.RLIRohingyaPhonetic" version="2.0.0" onConclusion="none">component.pkg</pkg-ref>
+    <pkg-ref id="com.shofialom.pkg.RLIRohingyaPhonetic" version="2.0.9" onConclusion="none">component.pkg</pkg-ref>
 </installer-gui-script>

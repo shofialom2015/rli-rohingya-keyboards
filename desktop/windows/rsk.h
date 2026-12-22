@@ -1,4 +1,4 @@
-// C interface of the RLI engine (rsk-desktop). Designed by Shofi Alom.
+// C interface of the RLI engine (rsk-desktop). Designed, developed, and built by Shofi Alom, Founder of the Rohingya Language Institute.
 #pragma once
 #include <stdint.h>
 #ifdef __cplusplus

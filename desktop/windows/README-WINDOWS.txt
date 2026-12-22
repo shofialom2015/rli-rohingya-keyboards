@@ -1,7 +1,11 @@
 RLI Rohingya Phonetic for Windows 10 and 11
 Rohingya Keyboard by RLI
-Designed and built by Shofi Alom, Founder of the Rohingya Language Institute and Electrical Engineering Student.
+Designed, developed, and built by Shofi Alom
+Founder of the Rohingya Language Institute | Senior Electrical Engineering Student, Western Michigan University | Software Developer | Rohingya Linguist and Advocate
+Published by Shofi Alom
 www.shofialom.com · www.rohingyalanguageinstitute.org
+Word list: Shofi Alom, in collaboration with the Rohingya National Education Board (RNEB)
+© 2026 Shofi Alom, Founder of the Rohingya Language Institute
 
 This installs the RLI Rohingya Phonetic keyboard (a phonetic layout
 based on the US key positions), with the same typing engine as the phone app.
@@ -9,7 +13,9 @@ It works in 64-bit and 32-bit programs.
 
 After installing:
  1. Press Windows key + Space to switch keyboards, or click the language
-    button on the taskbar, and choose "RLI Rohingya Phonetic" (Rohingya).
+    button on the taskbar, and choose "RLI Rohingya Phonetic". It is listed
+    under English (United States), because Windows has no name for the
+    Rohingya language. English stays first and stays your default.
  2. Letters sit on their sound keys (B = Ba, K = Ka, M = Ma ...). Shift gives
     the second letter or mark of a key (Shift+V Thossi, Shift+E Tela,
     Shift+H Har Bhai, Shift+A Taana, Shift+Q Sakin, Shift+N Nakhon Na).
@@ -18,9 +24,8 @@ After installing:
  4. AltGr (right Alt) types English, on its usual US key.
  5. Sakin is added automatically at the end of a word, following the RLI
     Sakin rule, exactly as on the phone.
-    Shift+Q types a Sakin only right after a letter that takes Sakin
-    (Ba Pa Tha Ta Ha Kha Fa Dha Sa Sha Ga La Wa Kinna Wa Kinna Ya);
-    anywhere else it types nothing. No hidden marks are ever added.
+    Shift+Q types a Sakin wherever you press it, after any letter.
+    No hidden marks are ever added.
  6. Word suggestions appear under the word you type, like on the phone:
     click one, or press Up arrow, then Left/Right and Enter (Esc closes).
  7. Line direction, like Arabic and Urdu: when you switch to RLI Rohingya
@@ -37,8 +42,8 @@ After installing:
     "switch language" shortcut.
 
 Privacy: nothing you type is stored or sent anywhere. The keyboard has no
-network code. The installer adds the language "Rohingya" to your language
-list and installs Google's font "Noto Sans Hanifi Rohingya" (unchanged,
-SIL Open Font License), the same font as Google Docs and Android.
+network code. The installer adds the keyboard to your keyboard list (under
+English (United States)) and installs the font "RLI Sans" for Rohingya Script text
+(SIL Open Font License).
 
 To remove: Settings > Apps > Installed apps > RLI Rohingya Phonetic > Uninstall.

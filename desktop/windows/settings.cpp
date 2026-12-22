@@ -1,5 +1,5 @@
 // RLI Rohingya Phonetic Settings: the small settings window in the Start menu.
-// Designed and built by Shofi Alom, Founder of the Rohingya Language Institute.
+// Designed, developed, and built by Shofi Alom, Founder of the Rohingya Language Institute.
 // Two switches, saved for the current user only (the keyboard reads them as you type, no restart needed):
 //   HKCU\Software\Rohingya Language Institute\RLI Rohingya Phonetic  Suggestions (DWORD), AutoDirection (DWORD)
 // No network code; nothing typed is read here.
@@ -64,9 +64,12 @@ static LRESULT CALLBACK proc(HWND h, UINT m, WPARAM w, LPARAM l) {
       add(h, L"BUTTON", L"Guide", BS_PUSHBUTTON | WS_TABSTOP, 180, 358, 90, 30, ID_GUIDE, g_font);
       add(h, L"BUTTON", L"Website", BS_PUSHBUTTON | WS_TABSTOP, 280, 358, 90, 30, ID_SITE, g_font);
       add(h, L"BUTTON", L"Close", BS_DEFPUSHBUTTON | WS_TABSTOP, 410, 358, 90, 30, ID_CLOSE, g_font);
-      add(h, L"STATIC", L"Designed and built by Shofi Alom, Founder of the Rohingya Language Institute and Electrical Engineering Student.",
-          SS_LEFT, 20, 402, 480, 34, 0, g_small);
-      add(h, L"STATIC", L"www.shofialom.com  \x00B7  www.rohingyalanguageinstitute.org", SS_LEFT, 20, 438, 480, 20, 0, g_small);
+      add(h, L"STATIC", L"Designed, developed, and built by Shofi Alom, Founder of the Rohingya Language Institute.",
+          SS_LEFT, 20, 400, 480, 36, 0, g_small);
+      add(h, L"STATIC", L"Word list: Shofi Alom, in collaboration with the Rohingya National Education Board (RNEB).",
+          SS_LEFT, 20, 438, 480, 36, 0, g_small);
+      add(h, L"STATIC", L"www.shofialom.com  \x00B7  www.rohingyalanguageinstitute.org", SS_LEFT, 20, 476, 480, 20, 0, g_small);
+      add(h, L"STATIC", L"\x00A9 2026 Shofi Alom, Founder of the Rohingya Language Institute", SS_LEFT, 20, 498, 480, 20, 0, g_small);
       return 0;
     }
     case WM_PAINT: {
@@ -93,7 +96,32 @@ static LRESULT CALLBACK proc(HWND h, UINT m, WPARAM w, LPARAM l) {
   return DefWindowProcW(h, m, w, l);
 }
 
-int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
+// "--ensure-language": started at every sign-in (HKLM Run, set by Setup). For a user who does not have Rohingya
+// with RLI Rohingya Phonetic yet (for example another user of the PC), it runs add-language.ps1 -User once,
+// hidden, with that user's own rights. Afterwards it only reads one registry value and exits.
+static int ensure_language() {
+  DWORD v = 0, sz = sizeof v;
+  if (RegGetValueW(HKEY_CURRENT_USER, KEY, L"LanguageReady", RRF_RT_REG_DWORD, nullptr, &v, &sz) == ERROR_SUCCESS && v == 1) return 0;
+  WCHAR exe[MAX_PATH]; GetModuleFileNameW(nullptr, exe, MAX_PATH);
+  std::wstring dir = exe; dir = dir.substr(0, dir.find_last_of(L'\\'));
+  WCHAR sys[MAX_PATH]; GetSystemDirectoryW(sys, MAX_PATH);
+  std::wstring cmd = L"\"" + std::wstring(sys) + L"\\WindowsPowerShell\\v1.0\\powershell.exe\" -NoProfile -NonInteractive "
+                     L"-ExecutionPolicy Bypass -WindowStyle Hidden -File \"" + dir + L"\\add-language.ps1\" -Dir \"" + dir + L"\" -User";
+  STARTUPINFOW si = {sizeof si}; si.dwFlags = STARTF_USESHOWWINDOW; si.wShowWindow = SW_HIDE;
+  PROCESS_INFORMATION pi = {};
+  if (!CreateProcessW(nullptr, &cmd[0], nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, dir.c_str(), &si, &pi)) return 1;
+  WaitForSingleObject(pi.hProcess, 120000);
+  DWORD code = 1; GetExitCodeProcess(pi.hProcess, &code);
+  CloseHandle(pi.hThread); CloseHandle(pi.hProcess);
+  return (int)code;
+}
+
+int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR args, int show) {
+#ifdef ENSURE_ONLY
+  (void)args; (void)inst; (void)show;
+  return ensure_language();
+#else
+  if (args && wcsstr(args, L"--ensure-language")) return ensure_language();
   // One window only: a second start brings the open one to the front.
   HWND open = FindWindowW(L"RLIRohingyaPhoneticSettings", nullptr);
   if (open) { ShowWindow(open, SW_RESTORE); SetForegroundWindow(open); return 0; }
@@ -109,7 +137,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
   wc.hCursor = LoadCursor(nullptr, IDC_ARROW); wc.hbrBackground = GetSysColorBrush(COLOR_WINDOW);
   wc.lpszClassName = L"RLIRohingyaPhoneticSettings";
   RegisterClassExW(&wc);
-  RECT r = {0, 0, S(520), S(468)};
+  RECT r = {0, 0, S(520), S(530)};
   DWORD style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX;
   AdjustWindowRect(&r, style, FALSE);
   HWND h = CreateWindowExW(WS_EX_CONTROLPARENT, wc.lpszClassName, L"RLI Rohingya Phonetic Settings", style,
@@ -120,4 +148,5 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
     if (!IsDialogMessageW(h, &msg)) { TranslateMessage(&msg); DispatchMessageW(&msg); }
   }
   return 0;
+#endif
 }

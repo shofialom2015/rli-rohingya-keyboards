@@ -1,5 +1,5 @@
 # RLI Rohingya Phonetic: sign everything and build the signed Setup on a Windows PC.
-# Designed and built by Shofi Alom, Founder of the Rohingya Language Institute. No secret is stored in this file.
+# Designed, developed, and built by Shofi Alom, Founder of the Rohingya Language Institute. No secret is stored in this file.
 #
 # Works with any code-signing certificate that Windows can see: Certum SimplySign (cloud, through SimplySign Desktop),
 # a USB token, or SSL.com eSigner CKA. Run it in PowerShell from the "windows" folder of the signing kit:

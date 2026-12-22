@@ -1,0 +1,12 @@
+#!/bin/sh
+# RLI Rohingya Phonetic: before installing, remove the Noto Sans Hanifi Rohingya fonts (Regular and Bold) that
+# versions 2.0.0 to 2.0.8 of this package placed in /Library/Fonts (RLI Sans replaces them). Only files this package
+# installed are removed, as shown by its installer receipt. Never fails the install.
+# Designed, developed, and built by Shofi Alom, Founder of the Rohingya Language Institute.
+files=$(pkgutil --files com.shofialom.pkg.RLIRohingyaPhonetic 2>/dev/null)
+for old in Library/Fonts/NotoSansHanifiRohingya-Regular.ttf Library/Fonts/NotoSansHanifiRohingya-Bold.ttf; do
+  if printf '%s\n' "$files" | grep -qx "$old"; then
+    rm -f "/$old"
+  fi
+done
+exit 0

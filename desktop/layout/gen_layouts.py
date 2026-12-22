@@ -1,5 +1,5 @@
 """RLI Rohingya Phonetic: writes every static (no-engine) layout from layout.json.
-Designed by Shofi Alom, Founder of the Rohingya Language Institute.
+Designed, developed, and built by Shofi Alom, Founder of the Rohingya Language Institute.
 
   windows/klc/RLIRohg.klc                         Microsoft Keyboard Layout Creator source
   mac/keylayout/RLI Rohingya Phonetic.bundle      macOS keyboard layout bundle (.keylayout + icon)
@@ -22,8 +22,8 @@ L = json.load(open(os.path.join(H, 'layout.json'), encoding='utf-8'))
 KEYS = [k for r in L['rows'] for k in r] + [L['space']]
 PAD = L['numpad']
 NAME = 'RLI Rohingya Phonetic'
-CREDIT = 'Designed by Shofi Alom, Founder of the Rohingya Language Institute'
-VERSION = '2.0.0'
+CREDIT = 'Designed, developed, and built by Shofi Alom, Founder of the Rohingya Language Institute'
+VERSION = '2.0.7'
 
 
 def mk(p):
@@ -111,7 +111,7 @@ def write_klc():
 
 COPYRIGHT\t"{CREDIT}"
 
-COMPANY\t"Rohingya Language Institute"
+COMPANY\t"Shofi Alom"
 
 LOCALENAME\t"en-US"
 
@@ -287,12 +287,8 @@ for c in (122, 120, 99, 118, 96, 97, 98, 100, 101, 109, 103, 111, 105, 107, 113,
 
 
 def xesc(s):
-    return ''.join(
-        f'&#x{ord(c):04X};'
-        if ord(c) < 0x20 or ord(c) == 0x7F
-        else {'&': '&amp;', '"': '&quot;', '<': '&lt;', '>': '&gt;', "'": '&apos;'}.get(c, c)
-        for c in s
-    )
+    # macOS types nothing for named entities (&amp; &quot; ...) in a .keylayout: always numeric references
+    return ''.join(f'&#x{ord(c):04X};' if ord(c) < 0x20 or ord(c) == 0x7F or c in '&"<>\'' else c for c in s)
 
 
 # Automatic Sakin inside the plain Mac layout, with a two-state machine (Apple TN2056 actions):
@@ -336,13 +332,10 @@ def action_id(out):
 def mac_actions():
     out = [
         '  <actions>',
-        '    <action id="aNothing"><when state="none" next="none"/><when state="S" next="S"/></action>',
+        '    <action id="aNothing"><when state="none" output=""/><when state="S" output="" next="S"/></action>',
     ]
     for o, aid in sorted(ACTIONS.items(), key=lambda x: x[1]):
-        if o == MAC_SAKIN:
-            # Sakin key rule: the Sakin key types only right after the 15 Sakin letters (Thossi between is fine)
-            ws = ['<when state="none" next="none"/>', f'<when state="S" output="{xesc(o)}" next="none"/>']
-        elif o in MAC_TAKES:
+        if o in MAC_TAKES:
             ws = [f'<when state="none" output="{xesc(o)}" next="S"/>', f'<when state="S" output="{xesc(o)}" next="S"/>']
         elif o == MAC_THOSSI:
             ws = [f'<when state="none" output="{xesc(o)}"/>', f'<when state="S" output="{xesc(o)}" next="S"/>']
@@ -670,9 +663,6 @@ def write_m17n():
             elif out == '-':
                 # two hyphens make a long dash, as in the phone app
                 rules.append(f'  ({mstr(keych)} (cond ((= @-1 0x2D) (delete @-1) (insert 0x2014)) (1 (insert "-"))))')
-            elif out == chr(SAKIN):
-                # Sakin key rule: the Sakin key types only after the 15 Sakin letters (Thossi between is fine)
-                rules.append(f'  ({mstr(keych)} (sakin-if-needed))')
             elif out in SEPS:
                 rules.append(f'  ({mstr(keych)} (sep {mstr(out)}))')
             else:
@@ -696,12 +686,12 @@ def write_m17n():
 ;; Automatic Sakin (forever Sakin rule): at the end of a word (space, ، ؟ ۔ ؛ . ! ? : ,) a Sakin is
 ;; added after Ba Pa Tha Ta Ha Kha Fa Dha Sa Sha Ga La Wa Kinna-Wa Kinna-Ya, also when Thossi sits on the
 ;; letter, never when a tone mark (Tela, Har Bhai, Taana) is on it. Needs surrounding text from the app.
-;; The Sakin key (Q) types a Sakin only right after one of those 15 letters (Thossi between is fine), else nothing.
+;; The Sakin key (Shift+Q) types a Sakin wherever it is pressed, after any letter.
 ;; Enter is left to the application (m17n cannot add a Sakin and still pass Enter on); the RLI IBus engine does it.
 
 (input-method rhg rli-phonetic)
 
-(description "{NAME}: Rohingya phonetic keyboard of the Rohingya Language Institute.
+(description "{NAME}: Rohingya phonetic keyboard published by Shofi Alom.
 Letters on their sound keys of the US layout, Shift for the second letter or mark,
 Rohingya digits, automatic Sakin. {CREDIT}.")
 

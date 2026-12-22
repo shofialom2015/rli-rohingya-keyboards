@@ -1,7 +1,7 @@
 # RLI Rohingya Phonetic for computers
 
-Version 2.0.0 for Windows, macOS and Linux. Designed and built by Shofi Alom, Founder of the Rohingya Language
-Institute.
+Version 2.0.9 for Windows, macOS and Linux. Designed, developed, and built by Shofi Alom, Founder of the Rohingya
+Language Institute. Published by Shofi Alom.
 
 Every edition is generated from one file, `layout/layoutD.json` (layout 1.0). `layout/layout.py` checks its SHA-256
 fingerprint before anything is generated, so a build can never drift from the published layout. The full key
@@ -18,11 +18,11 @@ reference is in [`docs/layout.md`](../docs/layout.md).
 | Brackets | Mirrored, as in Urdu, so they display correctly in right-to-left text. |
 | AltGr / Option | Types the ordinary US English character of the key, with or without Shift. The grave key types English only. |
 | Automatic Sakin | Added at the end of a word (space, Enter or punctuation) after the 15 letters that take Sakin: Ba, Pa, Tha, Ta, Ha, Kha, Fa, Dha, Sa, Sha, Ga, La, Wa, Kinna Wa and Kinna Ya. Never after the other 13 letters, and never when a tone mark is on the letter. |
-| Sakin key | Shift+Q types Sakin only directly after one of those 15 letters (a Thossi in between is allowed); anywhere else it types nothing. |
+| Sakin key | Shift+Q types a Sakin wherever it is pressed, like every other mark. |
 | Marks | Any other mark may follow any letter, in any order. |
 | Hidden characters | None. No direction marks, Tatweel, ZWJ or ZWNJ are ever added. |
 | Two hyphens | `--` becomes a long dash (—). |
-| Word suggestions | From the word list compiled by Shofi Alom in collaboration with RNEB, when it is built in (not included in this repository). |
+| Word suggestions | From the word list by Shofi Alom, in collaboration with the Rohingya National Education Board (RNEB), when it is built in (not included in this repository). |
 | Privacy | No network code. Nothing typed is stored or sent. |
 
 ## Editions
@@ -38,7 +38,8 @@ reference is in [`docs/layout.md`](../docs/layout.md).
 | Linux | XKB layout `rhg` (X11 and Wayland) | `linux/xkb/` | No |
 | Linux | GNOME on-screen keyboard | `linux/gnome-osk/` | Not applicable |
 
-All editions install Google's Noto Sans Hanifi Rohingya font, unchanged (SIL Open Font License, see `fonts/`).
+All editions install the RLI Sans font, based on Google's Noto Sans Hanifi Rohingya (SIL Open Font License, see
+[`fonts/SOURCE.md`](fonts/SOURCE.md)).
 
 ## Building
 
@@ -87,5 +88,5 @@ macOS layout bundle.
   Switch keyboards with Windows key + Space. Remove it in Settings > Apps. Silent install: `/S`.
 - **macOS**: install the `.pkg`, or copy the layout bundle to `~/Library/Keyboard Layouts`, then add it in System
   Settings > Keyboard > Text Input.
-- **Linux**: `sudo apt install ./rli-rohingya-phonetic_2.0.0_amd64.deb`, sign out and in, then Settings > Keyboard >
+- **Linux**: `sudo apt install ./rli-rohingya-phonetic_2.0.9_amd64.deb`, sign out and in, then Settings > Keyboard >
   Input Sources > Rohingya > RLI Rohingya Phonetic.

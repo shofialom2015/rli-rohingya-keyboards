@@ -93,24 +93,10 @@ pub fn why(before: &[char], ch: char) -> Option<Block> {
         None => before,
     };
     let last = before.last().copied();
-    if ch == SAKIN {
-        // The only restriction (Sakin key rule):
-        // the Sakin key types only right after one of the 15 Sakin letters, with or without a Thossi
-        // in between. After anything else (the 13 letters, a vowel, a digit, a space, the start of a
-        // line, another Sakin) it types nothing. Thossi is looked past (also when pressed twice),
-        // exactly as the automatic Sakin does, so both always agree.
-        let mut k = before.len();
-        while k > 0 && before[k - 1] == THOSSI {
-            k -= 1;
-        }
-        return match k.checked_sub(1).map(|i| before[i]) {
-            Some(b) if takes_sakin(b) => None,
-            Some(b) if is_consonant(b) || b == CARRIER => Some(Block::NoSakinAfter(b)),
-            _ => Some(Block::SakinNeedsConsonant),
-        };
-    }
+    // The Sakin key is free: it types a Sakin wherever it is pressed, like every other mark.
+    // The automatic Sakin is a separate rule (see `auto_sakin`).
     if FREE_MARKS {
-        // No other limitations (Shofi Alom, 17 Dec 2026): every other mark is typed exactly as pressed.
+        // No limitations: every mark is typed exactly as pressed.
         return None;
     }
     if last == Some(NAKHON_NA) && (ch == THOSSI || ch == SAKIN) {

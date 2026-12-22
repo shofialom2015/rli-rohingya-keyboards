@@ -78,8 +78,8 @@ SAKIN = '\U00010d22'
 
 
 def alone(x):
-    """Sakin key rule: the Sakin key alone types nothing."""
-    return '' if (x or '') == SAKIN else (x or '')
+    """What a key types on its own: the Sakin key types a Sakin wherever it is pressed, like every other key."""
+    return x or ''
 
 
 out = []
@@ -123,19 +123,19 @@ out += [
     [[[B, 0], [PERIOD, 0]], '\U00010d01\U00010d22\u06d4'],  # full stop ends the word
     [[[B, 0], [49, 0], [49, 0]], '\U00010d01\U00010d22  '],
 ]  # second space plain
-# Sakin key rule: the Sakin key (Shift+Q) types only right after the 15 Sakin letters (Thossi between is fine)
+# The Sakin key (Shift+Q) types a Sakin wherever it is pressed
 for code, (p, s, _) in L.items():
     for mods, ch in ((0, p), (SHIFT, s)):
         if ch and 0x10D00 <= ord(ch) <= 0x10D1B:
-            out.append([[[MACK[code], mods], [Q, SHIFT]], ch + (SAKIN if ord(ch) in TAKES else '')])
-            out.append(
-                [[[MACK[code], mods], [V, SHIFT], [Q, SHIFT]], ch + '\U00010d27' + (SAKIN if ord(ch) in TAKES else '')]
-            )
+            out.append([[[MACK[code], mods], [Q, SHIFT]], ch + SAKIN])
+            out.append([[[MACK[code], mods], [V, SHIFT], [Q, SHIFT]], ch + '\U00010d27' + SAKIN])
+            # typed by hand after one of the 13: no automatic Sakin is added on top at the space
+            out.append([[[MACK[code], mods], [Q, SHIFT], [49, 0]], ch + SAKIN + ' '])
 out += [
-    [[[B, 0], [Q, SHIFT], [Q, SHIFT]], '\U00010d01' + SAKIN],  # no second Sakin
-    [[[B, 0], [E, SHIFT], [Q, SHIFT]], '\U00010d01\U00010d25'],  # after a tone mark: nothing
-    [[[Q, SHIFT], [49, 0]], ' '],  # start of the line: nothing
-    [[[B, 0], [49, 0], [Q, SHIFT]], '\U00010d01' + SAKIN + ' '],
-]  # after a space: nothing
+    [[[B, 0], [Q, SHIFT], [Q, SHIFT]], '\U00010d01' + SAKIN + SAKIN],  # pressed twice: twice
+    [[[B, 0], [E, SHIFT], [Q, SHIFT]], '\U00010d01\U00010d25' + SAKIN],  # after a tone mark
+    [[[Q, SHIFT], [49, 0]], SAKIN + ' '],  # start of the line
+    [[[B, 0], [49, 0], [Q, SHIFT]], '\U00010d01' + SAKIN + ' ' + SAKIN],
+]  # after a space
 json.dump(out, open(sys.argv[1], 'w', encoding='utf-8'), ensure_ascii=False)
 print(len(out), 'expected key sequences')

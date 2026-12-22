@@ -1,6 +1,6 @@
 //! RLI Rohingya Phonetic for computers (Windows, Mac, Linux).
 //!
-//! Designed by Shofi Alom, Founder of the Rohingya Language Institute.
+//! Designed, developed, and built by Shofi Alom, Founder of the Rohingya Language Institute.
 //!
 //! The standard computer layout ([`keymap`]) on top of the same engine as the
 //! phone keyboard (`rsk-core`): automatic Sakin, the long dash, three dots.
@@ -299,5 +299,22 @@ mod tests {
         assert_eq!(s.len(), 1);
         assert!(s[0].starts_with("= "));
         assert_eq!(pick("4+5=", &s[0]).delete, 0);
+    }
+
+    #[test]
+    fn founder_name_is_offered_whole() {
+        // The one two-word entry of the shared list: the founder's full name. The public source has no word list.
+        let Some(full) = rsk_core::suggest::BUILT_IN_WORDS.lines().find(|l| l.contains(' ')) else {
+            return;
+        };
+        let first = full.split(' ').next().unwrap();
+        let begin = |n: usize| first.chars().take(n).collect::<String>();
+        let s = |b: &str| suggestions(b, 3, Field::Text);
+        assert_eq!(s(&begin(2)).get(2).map(String::as_str), Some(full));
+        assert_eq!(s(&begin(3))[..2], [full.to_string(), first.to_string()]);
+        assert_eq!(s(&begin(4)).first().map(String::as_str), Some(full));
+        let e = pick(&format!("x {}", begin(3)), full);
+        assert_eq!(e.delete, 3);
+        assert_eq!(e.insert, format!("{full} "));
     }
 }
