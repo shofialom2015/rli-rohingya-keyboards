@@ -1,0 +1,56 @@
+name: RohingyaKeyboard
+options:
+  bundleIdPrefix: com.shofialom
+  xcodeVersion: "26.5"
+  deploymentTarget:
+    iOS: "15.0"
+settings:
+  base:
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "14"
+    SWIFT_VERSION: "5.0"
+    TARGETED_DEVICE_FAMILY: "1,2"
+    ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS: "YES"
+    ENABLE_USER_SCRIPT_SANDBOXING: "YES"
+    LOCALIZATION_PREFERS_STRING_CATALOGS: "YES"
+    STRING_CATALOG_GENERATE_SYMBOLS: "YES"
+    DEVELOPMENT_TEAM: ""
+targets:
+  RohingyaKeyboard:
+    type: application
+    platform: iOS
+    sources:
+      - App
+      - Shared
+      - path: Resources
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.shofialom.rohingyakeyboard
+        PRODUCT_NAME: RohingyaKeyboard
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        INFOPLIST_FILE: App/Info.plist
+    dependencies:
+      - target: RohingyaKeyboardExtension
+        embed: true
+      - framework: RskCore.xcframework
+        embed: false
+  RohingyaKeyboardExtension:
+    type: app-extension
+    platform: iOS
+    sources:
+      - Keyboard
+      - Shared
+      - path: Resources/RLISans-Regular.ttf
+        buildPhase: resources
+      - path: Resources/RLISans-OFL.txt
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.shofialom.rohingyakeyboard.keyboard
+        PRODUCT_NAME: RohingyaKeyboardExtension
+        INFOPLIST_FILE: Keyboard/Info.plist
+        APPLICATION_EXTENSION_API_ONLY: YES
+    dependencies:
+      - framework: RskCore.xcframework
+        embed: false

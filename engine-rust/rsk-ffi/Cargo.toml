@@ -1,0 +1,20 @@
+[package]
+name = "rsk-ffi"
+version = "1.0.0"
+edition = "2021"
+description = "C interface of the Rohingya Script keyboard engine for the iPhone keyboard."
+authors = ["Shofi Alom"]
+publish = false
+
+[lib]
+crate-type = ["staticlib", "rlib"]
+
+[dependencies]
+rsk-core = { path = "../rsk-core" }
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+overflow-checks = true
