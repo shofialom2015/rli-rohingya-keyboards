@@ -1,7 +1,8 @@
 // Real Windows typing test for RLI Rohingya Phonetic (run after the installer, on Windows 10/11).
 // Turns the RLI keyboard on for this program, types real key presses (SendInput) into a Win32 edit box
 // and compares the text with the layout. Exit code 0 = PASS.
-// Designed by Shofi Alom, Rohingya Language Institute. Build: see .github/workflows/desktop-keyboards.yml
+// Designed, developed, and built by Shofi Alom, Founder of the Rohingya Language Institute.
+// Build: see .github/workflows/desktop-keyboards.yml
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <msctf.h>
@@ -79,7 +80,7 @@ int main() {
   // Real picture of the window as proof (tsftest.bmp next to the program)
   {
     SendMessageW(w, WM_SETFONT, (WPARAM)CreateFontW(-40, 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0,
-                 L"Noto Sans Hanifi Rohingya"), TRUE);
+                 L"RLI Sans"), TRUE);
     pump(400);
     RECT rc; GetWindowRect(w, &rc); int W = rc.right - rc.left, Hh = rc.bottom - rc.top;
     HDC sdc = GetDC(nullptr), mdc = CreateCompatibleDC(sdc); HBITMAP bmp = CreateCompatibleBitmap(sdc, W, Hh);

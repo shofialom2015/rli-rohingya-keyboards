@@ -1,12 +1,30 @@
-# Font: Noto Sans Hanifi Rohingya (Google), unchanged
+# Fonts
 
-Decision (Shofi Alom, 19 Dec 2026): the keyboards install Google's own **Noto Sans Hanifi Rohingya**, unchanged,
-so text typed on a computer looks the same as in Google Docs, on Android and in PDFs made from them.
+## RLI Sans (Regular): the font for Rohingya Script text
 
-- Version 2.102 (latest), Regular and Bold, hinted TrueType, from the official Noto site repository:
-  github.com/notofonts/notofonts.github.io, fonts/NotoSansHanifiRohingya/hinted/ttf/
-  (the same version Google Fonts serves: google/fonts ofl/notosanshanifirohingya METADATA.pb, v2.102).
-- Licence: SIL Open Font License 1.1 (OFL.txt). Copyright 2022 The Noto Project Authors.
-- Replaces "Rohingya Keyboard RLI" (a renamed Noto with RLI mark spacing), which the installers now remove.
-55227f7c88a06112c9277bedd50fe4666a71171167d2bac5937125ea61b8cf96  fonts/NotoSansHanifiRohingya-Bold.ttf
-ce453eaf8807a9a410cdc2ebeb7ae009e90b9e611342ac239aa59b794bdcefdb  fonts/NotoSansHanifiRohingya-Regular.ttf
+The keyboards install **RLI Sans**, published by Shofi Alom, Founder of the Rohingya Language Institute.
+
+- RLI Sans 1.000 is Google's Noto Sans Hanifi Rohingya 2.102 Regular with three corrected drawings: Ma at the end of
+  a word without the tail at the end of the tall stroke, and the vowel carrier joined to the letter before it (two
+  forms). Za is unchanged. All glyph widths, vertical metrics and units per em are the same as the base font.
+- The join is made by the font's `calt` and `rclt` features. They are on by default in Windows, macOS and Linux text
+  rendering. Ship the file whole: never subset it without these features.
+- Family name `RLI Sans`, PostScript name `RLISans-Regular`. Regular weight only.
+- Licence: SIL Open Font License 1.1 (OFL.txt). Copyright 2022 The Noto Project Authors; modifications copyright
+  2026 Shofi Alom. The name "Noto" is not used for the modified font.
+
+## Bold
+
+There is no corrected bold weight yet. No bold font is installed: applications make bold from RLI Sans, as on Android
+and iPhone, so bold text keeps the corrected shapes. (Installing Google's Noto Bold alone would leave a family with
+only a Bold face, which font fallback could pick for plain text.)
+
+## Earlier fonts
+
+- Noto Sans Hanifi Rohingya Regular and Bold 2.102 (keyboards 2.0.0 to 2.0.8): replaced by RLI Sans; the installers
+  remove the copies they installed and leave any other copy alone.
+- "Rohingya Keyboard RLI" (2.0.0 test builds): replaced; the installers remove it.
+
+## Fingerprints (SHA-256)
+
+8ad4c684b3198660b4afaaa0561a0cb6591c79e3f2c4508827c7fb9b3ce6b518  fonts/RLISans-Regular.ttf

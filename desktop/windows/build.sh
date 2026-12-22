@@ -1,7 +1,7 @@
 #!/bin/bash
 # Builds RLI Rohingya Phonetic for Windows: the TSF keyboard DLL for 64-bit and 32-bit apps
 # (MinGW + the Rust engine), then the installer with NSIS.
-# Designed and built by Shofi Alom, Rohingya Language Institute.
+# Designed, developed, and built by Shofi Alom, Founder of the Rohingya Language Institute.
 set -e
 H=$(cd "$(dirname "$0")" && pwd); cd "$H/.."
 for T in x86_64 i686; do
@@ -19,10 +19,15 @@ done
 x86_64-w64-mingw32-windres settings.rc -O coff -o out/settings.res
 x86_64-w64-mingw32-g++ -O2 -std=c++17 -municode -mwindows -static -Wall -o out/RLIRohingyaPhoneticSettings.exe \
   settings.cpp out/settings.res -lcomctl32 -lshell32 -ladvapi32 -lgdi32 -luser32 -s
+# Language helper (no window): puts the keyboard in the person's Windows keyboard list with Windows' own functions
+# (input.dll InstallLayoutOrTip) and checks it is there (EnumEnabledLayoutOrTip). Setup runs it as administrator
+# and, through Explorer, as the signed-in person; the Run key runs it at each sign-in until it has succeeded once.
+x86_64-w64-mingw32-g++ -O2 -std=c++17 -municode -mwindows -static -Wall -o out/RLIRohingyaPhoneticAddLanguage.exe \
+  addlang.cpp out/settings.res -lshell32 -ladvapi32 -s
 # Signing (optional): RLI_SIGN=<script that signs one file>, e.g. sign/sign-osslsigncode.sh or sign/sign-jsign.sh.
-# Every file is signed: both keyboard files, the Settings app, then (inside makensis) the uninstaller and Setup.
+# Every file is signed: both keyboard files, the Settings app, the language helper, then (inside makensis) the uninstaller and Setup.
 if [ -n "${RLI_SIGN:-}" ]; then
-  for f in out/RLIRohingyaPhonetic-x86_64.dll out/RLIRohingyaPhonetic-i686.dll out/RLIRohingyaPhoneticSettings.exe; do "$RLI_SIGN" "$f"; done
+  for f in out/RLIRohingyaPhonetic-x86_64.dll out/RLIRohingyaPhonetic-i686.dll out/RLIRohingyaPhoneticSettings.exe out/RLIRohingyaPhoneticAddLanguage.exe; do "$RLI_SIGN" "$f"; done
   # NSIS helper files that Setup unpacks and runs: signed copies replace NSIS's own (the Store wants every PE signed)
   NSISPLUG=${NSISPLUG:-/usr/share/nsis/Plugins/x86-unicode}; mkdir -p out/plugins
   for p in System nsExec nsDialogs; do cp "$NSISPLUG/$p.dll" out/plugins/; "$RLI_SIGN" out/plugins/$p.dll; done

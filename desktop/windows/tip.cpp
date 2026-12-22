@@ -1,5 +1,5 @@
 // RLI Rohingya Phonetic for Windows: a Text Services Framework (TSF) keyboard.
-// Designed and built by Shofi Alom, Founder of the Rohingya Language Institute.
+// Designed, developed, and built by Shofi Alom, Founder of the Rohingya Language Institute.
 // The typing rules come from the same Rust engine as the phone keyboard (rsk.h).
 // Nothing typed is stored or sent; this DLL has no network code.
 #define WIN32_LEAN_AND_MEAN
@@ -131,7 +131,7 @@ static void sug_draw(Suggestions &s, TextService *owner, const RECT *caret) {
     SetWindowLongPtrW(s.wnd, sizeof(LONG_PTR), (LONG_PTR)owner);
     HDC sc = GetDC(nullptr); s.dpi = GetDeviceCaps(sc, LOGPIXELSY); ReleaseDC(nullptr, sc);
     if (s.dpi < 96) s.dpi = 96;
-    s.font = CreateFontW(-MulDiv(22, s.dpi, 96), 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, L"Noto Sans Hanifi Rohingya");
+    s.font = CreateFontW(-MulDiv(22, s.dpi, 96), 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, L"RLI Sans");
   }
   HDC dc = GetDC(s.wnd); HGDIOBJ old = SelectObject(dc, s.font);
   int x = 1, h = MulDiv(40, s.dpi, 96);
@@ -549,7 +549,7 @@ static Factory g_factory;
 static LANGID configured_langid() {
   DWORD v = 0, sz = sizeof v;
   if (RegGetValueW(HKEY_LOCAL_MACHINE, CONFIG_KEY, L"LangId", RRF_RT_REG_DWORD, nullptr, &v, &sz) == ERROR_SUCCESS && v) return (LANGID)v;
-  return 0x2000;  // first "transient" language id, used for languages Windows has no fixed id for (Rohingya)
+  return 0x0409;  // not set by Setup: English (United States), a language every Windows knows by name
 }
 static std::wstring guid_str(REFGUID g) { WCHAR b[64]; StringFromGUID2(g, b, 64); return b; }
 
@@ -573,11 +573,21 @@ static HRESULT register_tip(bool add) {
   ITfInputProcessorProfileMgr *pm = nullptr;
   hr = CoCreateInstance(CLSID_TF_InputProcessorProfiles, nullptr, CLSCTX_INPROC_SERVER, IID_ITfInputProcessorProfileMgr, (void **)&pm);
   if (FAILED(hr)) return hr;
+  // Registered under all four transient numbers Windows may lend Rohingya (plus the number Setup found, if it is
+  // another), so the keyboard is ready for every user of the PC. NOT switched on by default: a keyboard switched on
+  // for a number no language owns is shown by Windows under a made-up "Private use (qaa-Latn)" language
+  // (version 2.0.0). It IS switched on by default for the one number Setup chose: English (United States) 0x0409
+  // (only if Windows refuses that, the keyboard's own language number). Being switched on by
+  // default is what put 2.0.0 in every list on real PCs; 2.0.1-2.0.3 (all FALSE) were missing on real PCs.
+  LANGID ids[6] = {0x2000, 0x2400, 0x2800, 0x2C00, 0x0409, configured_langid()};
+  int n = (ids[5] == 0x2000 || ids[5] == 0x2400 || ids[5] == 0x2800 || ids[5] == 0x2C00 || ids[5] == 0x0409) ? 5 : 6;
+  hr = S_OK;
   if (add) {
     WCHAR path[MAX_PATH]; GetModuleFileNameW(g_inst, path, MAX_PATH);
-    hr = pm->RegisterProfile(CLSID_RLI, configured_langid(), GUID_PROFILE, NAME, (ULONG)wcslen(NAME), path, (ULONG)wcslen(path), 0, nullptr, 0, TRUE, 0);
+    for (int i = 0; i < n && SUCCEEDED(hr); i++)
+      hr = pm->RegisterProfile(CLSID_RLI, ids[i], GUID_PROFILE, NAME, (ULONG)wcslen(NAME), path, (ULONG)wcslen(path), 0, nullptr, 0, ids[i] == ids[5] ? TRUE : FALSE, 0);
   } else {
-    hr = pm->UnregisterProfile(CLSID_RLI, configured_langid(), GUID_PROFILE, 0);
+    for (int i = 0; i < n; i++) pm->UnregisterProfile(CLSID_RLI, ids[i], GUID_PROFILE, 0);
   }
   pm->Release();
   if (FAILED(hr) && add) return hr;

@@ -1,5 +1,5 @@
 // Rohingya Keyboard by RLI for Mac (InputMethodKit).
-// Designed and built by Shofi Alom, Founder of the Rohingya Language Institute.
+// Designed, developed, and built by Shofi Alom, Founder of the Rohingya Language Institute.
 import Cocoa
 import InputMethodKit
 import Carbon
@@ -31,7 +31,7 @@ let server = IMKServer(name: connectionName, bundleIdentifier: Bundle.main.bundl
 _ = server
 /// Word suggestions (same list and rules as the phone keyboard) in Apple's own one-row candidate window.
 let candidatesWindow = IMKCandidates(server: server, panelType: kIMKSingleRowSteppingCandidatePanel)
-if let f = NSFont(name: "Noto Sans Hanifi Rohingya", size: 18) {
+if let f = NSFont(name: "RLISans-Regular", size: 18) {
     candidatesWindow?.setAttributes([NSAttributedString.Key.font: f])
 }
 NSApplication.shared.run()

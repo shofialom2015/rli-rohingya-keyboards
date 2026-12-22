@@ -1,9 +1,13 @@
 RLI Rohingya Phonetic for Linux
 Rohingya Keyboard by RLI
-Designed and built by Shofi Alom, Founder of the Rohingya Language Institute and Electrical Engineering Student.
+Designed, developed, and built by Shofi Alom
+Founder of the Rohingya Language Institute | Senior Electrical Engineering Student, Western Michigan University | Software Developer | Rohingya Linguist and Advocate
+Published by Shofi Alom
 www.shofialom.com · www.rohingyalanguageinstitute.org
+Word list: Shofi Alom, in collaboration with the Rohingya National Education Board (RNEB)
+© 2026 Shofi Alom, Founder of the Rohingya Language Institute
 
-Install:  sudo apt install ./rli-rohingya-phonetic_2.0.0_amd64.deb
+Install:  sudo apt install ./rli-rohingya-phonetic_2.0.9_amd64.deb
 That is all: "RLI Rohingya Phonetic" is added to your input sources by itself (at once if
 you are signed in, otherwise at your next login; once only, so if you remove it, it stays
 removed). Switch keyboards with Super+Space, or with the language menu at the top right.

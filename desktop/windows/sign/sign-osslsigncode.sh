@@ -1,6 +1,6 @@
 #!/bin/bash
 # Signs one Windows file (exe/dll) with osslsigncode, then checks the signature.
-# Designed and built by Shofi Alom, Rohingya Language Institute. No secret is stored in this file.
+# Designed, developed, and built by Shofi Alom, Founder of the Rohingya Language Institute. No secret is stored in this file.
 #
 # Certificate in a .pfx/.p12 file:      RLI_PFX=/path/cert.pfx  RLI_PFX_PASS_FILE=/path/password.txt
 # Certificate on a token / HSM (PKCS#11): RLI_PKCS11_MODULE=/usr/lib/.../opensc-pkcs11.so

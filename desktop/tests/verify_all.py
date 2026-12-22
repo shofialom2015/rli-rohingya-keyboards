@@ -1,5 +1,6 @@
 """RLI Rohingya Phonetic: checks EVERY computer build against the frozen layout 1.0 (layoutD.json).
-Designed by Shofi Alom, Rohingya Language Institute.  Run from desktop/:  python3 tests/verify_all.py
+Designed, developed, and built by Shofi Alom, Founder of the Rohingya Language Institute.
+Run from desktop/:  python3 tests/verify_all.py
 
 Checks, key by key, plain + Shift (+ AltGr/Option = English US, number pad = Rohingya digits):
   1 engine (librsk_desktop.so, Linux key codes)       5 macOS .keylayout (XML)
@@ -9,6 +10,7 @@ Checks, key by key, plain + Shift (+ AltGr/Option = English US, number pad = Roh
   9 random typing: m17n and engine give the same text (auto Sakin) on thousands of random key runs
 Exit code 0 only when every check passes."""
 
+import atexit
 import ctypes
 import hashlib
 import json
@@ -178,11 +180,11 @@ def eng(before, plat, code, mods):
 
 
 def alone(x):
-    return None if x == '\U00010d22' else x  # Sakin key rule: the Sakin key alone types nothing
+    return x  # every key types as pressed on its own, the Sakin key included
 
 
 def alone_e(x):
-    return '' if x == '\U00010d22' else x  # the engine answers that with an empty insert
+    return x
 
 
 for code, (p, s, _) in LOCK.items():
@@ -229,12 +231,8 @@ for c in TAKES | NEVER:
     out = eng(chr(c), 2, 57, 0)
     want = chr(c) + ('\U00010d22' if c in TAKES else '') + ' '
     check('3 Sakin rule', out == want, f'engine {chr(c)} U+{c:X}: {show(out)}')
-    for pre in (chr(c), chr(c) + '\U00010d27'):  # Sakin key rule: Sakin key (Shift+Q) after each letter
-        check(
-            '3 Sakin rule',
-            eng(pre, 2, EV['KeyQ'], 1) == pre + ('\U00010d22' if c in TAKES else ''),
-            f'Sakin key after {show(pre)}',
-        )
+    for pre in (chr(c), chr(c) + '\U00010d27'):  # the Sakin key (Shift+Q) types a Sakin after every letter
+        check('3 Sakin rule', eng(pre, 2, EV['KeyQ'], 1) == pre + '\U00010d22', f'Sakin key after {show(pre)}')
     check(
         '3 Sakin rule',
         eng(chr(c) + '\U00010d27', 2, 57, 0) == chr(c) + '\U00010d27' + ('\U00010d22' if c in TAKES else '') + ' ',
@@ -419,18 +417,28 @@ if km:
     check('6 Linux XKB', xtype([57], [])[0] == ' ', 'space')
 
 # 7 m17n --------------------------------------------------------------------------------------
-# Build the test program first: gcc tests/m17ntest.c -o tests/m17ntest $(pkg-config --cflags --libs m17n-shell)
+# tests/m17ntest is built from tests/m17ntest.c when libm17n is present. It reads the input method from a private
+# temporary home (.m17n.d), so the copy in this repository is tested, never one installed for the user.
 M = os.environ.get('M17NTEST', os.path.join(D, 'tests', 'm17ntest'))
-# The test program finds the input method in $HOME/.m17n.d: use a private home holding this folder's .mim
-MHOME = tempfile.mkdtemp(prefix='rli-m17n-')
-os.makedirs(os.path.join(MHOME, '.m17n.d'))
-shutil.copy(os.path.join(D, 'linux', 'm17n', 'rhg-rli-phonetic.mim'), os.path.join(MHOME, '.m17n.d'))
-MENV = dict(os.environ, HOME=MHOME)
+if not os.path.exists(M) and shutil.which('gcc'):
+    subprocess.run(
+        [
+            'sh',
+            '-c',
+            f'gcc -O2 -o "{M}" "{M}.c" $(pkg-config --cflags --libs m17n-shell 2>/dev/null || echo -lm17n -lm17n-core)',
+        ],
+        capture_output=True,
+    )
+M17N_HOME = tempfile.mkdtemp(prefix='rli-m17n-')
+atexit.register(shutil.rmtree, M17N_HOME, True)
+os.makedirs(os.path.join(M17N_HOME, '.m17n.d'))
+shutil.copy(os.path.join(D, 'linux', 'm17n', 'rhg-rli-phonetic.mim'), os.path.join(M17N_HOME, '.m17n.d'))
+M17N_ENV = dict(os.environ, HOME=M17N_HOME)
 
 
 def m17n(seq):
     inp = '\n'.join(' ' if k == ' ' else k for k in seq) + '\nPRINT\n'
-    return subprocess.run([M], input=inp.encode(), capture_output=True, env=MENV).stdout.decode().rstrip('\n')
+    return subprocess.run([M], input=inp.encode(), capture_output=True, env=M17N_ENV).stdout.decode().rstrip('\n')
 
 
 if os.path.exists(M):
@@ -532,9 +540,11 @@ if PEN:
     seed = int(os.environ.get('PEN_SEED', str(int(time.time()))))
     print('penetration test seed', seed)
     prnd = random.Random(seed)
-    WORDS = open(
-        os.path.join(os.path.dirname(D), 'engine-rust', 'rsk-core', 'data', 'words.txt'), encoding='utf-8'
-    ).read().split() or ['\U00010d01\U00010d1d\U00010d0e']  # public source has no word list
+    WORDS = (
+        open(os.path.join(os.path.dirname(D), 'engine-rust', 'rsk-core', 'data', 'words.txt'), encoding='utf-8')
+        .read()
+        .split()
+    )
     BAD = {
         '\u200e': 'LRM',
         '\u200f': 'RLM',
@@ -557,6 +567,12 @@ if PEN:
         + [('KeyQ', 1, 0)] * 10
     )
 
+    def auto_ok(t, i):
+        j = i - 1
+        while j >= 0 and t[j] == TH:
+            j -= 1
+        return j >= 0 and ord(t[j]) in TAKES
+
     def sakin_ok(t):
         for i, ch in enumerate(t):
             if ch != SK:
@@ -577,16 +593,32 @@ if PEN:
         seq = [prnd.choice(pkeys) for _ in range(prnd.randint(1, 20))]
         text, st, mtext, alone = prefix, 'none', '', ''
         for c, sh, al in seq:
-            r = eng(text, 2, 57 if c == ' ' else EV[c], sh | (al << 1))
-            text = text if r is None else r
-            r = eng(alone, 2, 57 if c == ' ' else EV[c], sh | (al << 1))
-            alone = alone if r is None else r
+            for which in (0, 1):
+                t0 = text if which == 0 else alone
+                r = eng(t0, 2, 57 if c == ' ' else EV[c], sh | (al << 1))
+                t1 = t0 if r is None else r
+                if (c, sh, al) == ('KeyQ', 1, 0):
+                    # The Sakin key types one Sakin wherever it is pressed, and nothing else
+                    check('11 penetration', t1 == t0 + SK, f'Sakin key {show(t0)} -> {show(t1)} seq {seq}')
+                elif t1.count(SK) > t0.count(SK):
+                    # Any other key: a Sakin it adds is the automatic one, only after the 15 letters
+                    # (Thossi is looked past)
+                    k = len(os.path.commonprefix([t0, t1]))
+                    new = [i for i in range(k, len(t1)) if t1[i] == SK]
+                    check(
+                        '11 penetration',
+                        all(auto_ok(t1, i) for i in new),
+                        f'automatic Sakin {show(t0)} -> {show(t1)} seq {seq}',
+                    )
+                if which == 0:
+                    text = t1
+                else:
+                    alone = t1
             o, st = mac_press(sh + 2 * al, 49 if c == ' ' else MACK[c], st)
             mtext += o
         for t in (text, alone):
             bad = [BAD[ch] for ch in t if ch in BAD]
             check('11 penetration', not bad, f'hidden/forbidden {bad} in {show(t)} seq {seq}')
-            check('11 penetration', sakin_ok(t) and SK + SK not in t, f'Sakin rule {show(t)} seq {seq}')
         if '--' not in mtext and '...' not in mtext:
             check('11 penetration', mtext == alone, f'Mac {show(mtext)} engine {show(alone)} seq {seq}')
         if os.path.exists(M) and n % 10 == 0 and TH * 5 not in _e(seq):

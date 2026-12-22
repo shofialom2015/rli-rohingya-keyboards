@@ -1,5 +1,5 @@
 // RLI Rohingya Phonetic for Linux: native IBus input method (C shell over the Rust engine).
-// Rohingya Keyboard by RLI. Designed and built by Shofi Alom, Founder of the Rohingya Language Institute.
+// Rohingya Keyboard by RLI. Designed, developed, and built by Shofi Alom, Founder of the Rohingya Language Institute.
 // The typing rules (layout, automatic Sakin) come from the same Rust engine as every other system
 // (librsk_desktop, linked in statically). Nothing typed is stored or sent; this program has no network code.
 #include <ibus.h>
@@ -219,7 +219,7 @@ int main(int argc, char **argv) {
   if (by_ibus) {
     ibus_bus_request_name(bus, "org.rli.RohingyaKeyboard", 0);
   } else {
-    IBusComponent *c = ibus_component_new("org.rli.RohingyaKeyboard", "RLI Rohingya Phonetic", "2.0.0",
+    IBusComponent *c = ibus_component_new("org.rli.RohingyaKeyboard", "RLI Rohingya Phonetic", "2.0.9",
                                           "MIT", "Shofi Alom",
                                           "https://www.rohingyalanguageinstitute.org", "", "rli-keyboard");
     ibus_component_add_engine(c, ibus_engine_desc_new("rli-rohingya", "RLI Rohingya Phonetic",

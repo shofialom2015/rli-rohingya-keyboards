@@ -1,5 +1,5 @@
-//! Sakin key rule: the Sakin key types only right after one
-//! of the 15 Sakin letters, with or without a Thossi in between. Anywhere else it types nothing.
+//! Sakin key: Shift+Q types a Sakin wherever it is pressed, like every other mark.
+//! The automatic Sakin is a separate rule: only after the 15 Sakin letters, at the end of a word.
 use rsk_core::{put, Field};
 
 const SAKIN: &str = "\u{10D22}";
@@ -22,31 +22,32 @@ fn after_each_of_the_15_letters() {
     ] {
         let l = char::from_u32(c).unwrap().to_string();
         assert!(typed(&l), "{c:X}");
-        assert!(typed(&format!("{l}\u{10D27}")), "{c:X} + Thossi"); // Thossi in between
-                                                                    // Thossi pressed twice: looked past like the automatic Sakin does (penetration test, 20 Dec)
+        assert!(typed(&format!("{l}\u{10D27}")), "{c:X} + Thossi");
         assert!(typed(&format!("{l}\u{10D27}\u{10D27}")), "{c:X} + Thossi Thossi");
-        let auto = put(&format!("{l}\u{10D27}\u{10D27}"), " ", Field::Text);
-        assert_eq!(auto.insert, format!("{SAKIN} "), "{c:X}: automatic Sakin agrees");
         assert!(typed(&format!("\u{10D00}\u{10D1D}{l}")), "{c:X} in a word");
     }
 }
 
 #[test]
-fn nowhere_else() {
-    // the 13 letters that never take Sakin (carrier, Ja, Cha, Da, Ra, Rda, Za, Ka, Ma, Na, Ya, Nga, Nya)
+fn also_after_the_13_letters_and_anywhere_else() {
+    // the 13 letters that never take the AUTOMATIC Sakin (carrier, Ja, Cha, Da, Ra, Rda, Za, Ka, Ma, Na, Ya, Nga, Nya):
+    // the Sakin key types after them too
     for c in [
         0x10D00, 0x10D05, 0x10D06, 0x10D0B, 0x10D0C, 0x10D0D, 0x10D0E, 0x10D11, 0x10D14, 0x10D15, 0x10D18, 0x10D1A,
         0x10D1B,
     ] {
         let l = char::from_u32(c).unwrap().to_string();
-        assert!(!typed(&l), "{c:X}");
-        assert!(!typed(&format!("{l}\u{10D27}")), "{c:X} + Thossi");
+        assert!(typed(&l), "{c:X}");
+        assert!(typed(&format!("{l}\u{10D27}")), "{c:X} + Thossi");
+        // ...but the automatic Sakin still never comes after them
+        let auto = put(&l, " ", Field::Text);
+        assert!(!auto.sakin_added, "{c:X}: no automatic Sakin");
     }
     for v in 0x10D1D..=0x10D21 {
-        assert!(!typed(&char::from_u32(v).unwrap().to_string()), "vowel {v:X}");
+        assert!(typed(&char::from_u32(v).unwrap().to_string()), "vowel {v:X}");
     }
     for d in 0x10D30..=0x10D39 {
-        assert!(!typed(&char::from_u32(d).unwrap().to_string()), "digit {d:X}");
+        assert!(typed(&char::from_u32(d).unwrap().to_string()), "digit {d:X}");
     }
     for b in [
         "",
@@ -59,7 +60,7 @@ fn nowhere_else() {
         "\u{10D23}",
         "\u{10D01}\u{10D22}\u{10D27}",
     ] {
-        assert!(!typed(b), "{b:?}");
+        assert!(typed(b), "{b:?}");
     }
 }
 
@@ -72,13 +73,14 @@ fn automatic_sakin_still_works() {
 }
 
 #[test]
-fn built_in_word_list_is_the_shared_rneb_list() {
-    // The RNEB word list (5,560 words) is not part of the public source; the RLI installers add it (data/README.md).
+fn built_in_word_list_is_the_shared_list() {
+    // The word list is not part of the public source; the RLI builds add it (data/README.md).
+    // When it is present it must be the shared list of 5,563 entries.
     let n = rsk_core::suggest::BUILT_IN_WORDS.lines().filter(|l| !l.trim().is_empty()).count();
     if n == 0 {
         return;
     }
-    assert_eq!(n, 5_560);
+    assert_eq!(n, 5_563);
     for w in rsk_core::suggest::BUILT_IN_WORDS.lines() {
         assert!(!w.contains('\u{10D1C}'), "no Va in the list: {w}");
     }

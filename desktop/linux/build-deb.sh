@@ -2,8 +2,9 @@
 # Builds rli-rohingya-phonetic_<ver>_<arch>.deb (Ubuntu, Debian, Mint, Pop!_OS: any system with IBus).
 # Contains: native IBus engine (C + Rust typing engine, one file), m17n method, XKB symbols, GNOME on-screen keyboard file, font.
 set -e
-H=$(cd "$(dirname "$0")" && pwd); V=2.0.0; A=${ARCH:-amd64}
-[ -x "$H/rli-engine" ] || "$H/build-engine.sh"
+H=$(cd "$(dirname "$0")" && pwd); V=2.0.9; A=${ARCH:-amd64}; T=${TARGET:-}
+# The engine is always rebuilt, so an old engine binary can never be packed.
+(cd "$H/.." && cargo build --release -p rsk-desktop ${T:+--target "$T"} >/dev/null) && "$H/build-engine.sh"
 R=$(mktemp -d)/rli-rohingya-phonetic_${V}_$A
 install -Dm755 "$H/rli-engine" "$R/usr/lib/rli-keyboard/rli-engine"
 install -Dm644 "$H/rli-keyboard.xml" "$R/usr/share/ibus/component/rli-keyboard.xml"
@@ -13,9 +14,7 @@ install -Dm644 "$H/xkb/symbols/rhg" "$R/usr/share/X11/xkb/symbols/rhg"
 install -Dm644 "$H/xkb/rhg-evdev-layout.xml" "$R/usr/share/rli-keyboard/rhg-evdev-layout.xml"
 install -Dm755 "$H/xkb/install-xkb.sh" "$R/usr/share/rli-keyboard/install-xkb.sh"
 install -Dm644 "$H/gnome-osk/rhg.json" "$R/usr/share/rli-keyboard/gnome-osk/rhg.json"
-for f in NotoSansHanifiRohingya-Regular.ttf NotoSansHanifiRohingya-Bold.ttf; do   # Google Noto, unchanged
-  install -Dm644 "$H/../fonts/$f" "$R/usr/share/fonts/truetype/rli-keyboard/$f"
-done
+install -Dm644 "$H/../fonts/RLISans-Regular.ttf" "$R/usr/share/fonts/truetype/rli-keyboard/RLISans-Regular.ttf"  # see ../fonts/SOURCE.md
 install -Dm644 "$H/../fonts/OFL.txt" "$R/usr/share/doc/rli-rohingya-phonetic/OFL-font.txt"
 install -Dm644 "$H/README-LINUX.txt" "$R/usr/share/doc/rli-rohingya-phonetic/README.txt"
 install -Dm755 "$H/add-input-source.py" "$R/usr/lib/rli-keyboard/add-input-source.py"
@@ -25,7 +24,7 @@ cat > "$R/DEBIAN/control" <<C
 Package: rli-rohingya-phonetic
 Version: $V
 Architecture: $A
-Maintainer: Rohingya Language Institute <info@shofialom.com>
+Maintainer: Shofi Alom <info@shofialom.com>
 Depends: ibus (>= 1.5), libibus-1.0-5 (>= 1.5), libc6, python3
 Suggests: ibus-m17n | fcitx5-m17n
 Replaces: rli-keyboard
@@ -34,10 +33,12 @@ Section: utils
 Priority: optional
 Homepage: https://www.rohingyalanguageinstitute.org
 Description: RLI Rohingya Phonetic (Rohingya Keyboard by RLI)
- Rohingya Script keyboard with the standard layout published by the
+ The standard keyboard layout published by Shofi Alom, Founder of the
  Rohingya Language Institute: a phonetic layout based on the US key positions, with the same typing
  engine as the phone app (automatic Sakin). IBus engine, m17n method and XKB layout.
- Designed and built by Shofi Alom. Nothing typed is stored or sent.
+ Designed, developed, and built by Shofi Alom. Word list: Shofi Alom, in
+ collaboration with the Rohingya National Education Board (RNEB).
+ Nothing typed is stored or sent.
 C
 cat > "$R/DEBIAN/postinst" <<'C'
 #!/bin/sh

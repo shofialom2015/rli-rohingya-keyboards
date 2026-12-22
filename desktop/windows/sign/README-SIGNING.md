@@ -14,6 +14,7 @@ All files are signed with SHA-256 and an RFC 3161 timestamp, so signatures stay 
 | --- | --- |
 | `RLIRohingyaPhonetic-x86_64.dll`, `RLIRohingyaPhonetic-i686.dll` | The keyboard for 64-bit and 32-bit programs |
 | `RLIRohingyaPhoneticSettings.exe` | The Settings app |
+| `RLIRohingyaPhoneticAddLanguage.exe` | Adds the keyboard to the Windows keyboard list |
 | `System.dll`, `nsExec.dll`, `nsDialogs.dll` | NSIS helper files that Setup unpacks and runs |
 | `Uninstall.exe` | Signed by NSIS while the installer is built |
 | `RLI-Rohingya-Phonetic-<version>-Windows-Setup.exe` | The installer |

@@ -1,7 +1,7 @@
 #!/bin/sh
 # Lists the XKB layout "Rohingya (RLI Rohingya Phonetic)" in Settings > Keyboard (GNOME, KDE, Xfce ...).
 # Run as root. Adds one <layout> entry to evdev.xml and base.xml, marked so it can be removed cleanly.
-# Remove again:  sudo install-xkb.sh --remove     Designed by Shofi Alom, Rohingya Language Institute.
+# Remove again:  sudo install-xkb.sh --remove     Designed, developed, and built by Shofi Alom, Founder of the Rohingya Language Institute.
 set -e
 D=$(cd "$(dirname "$0")" && pwd)
 SYM=/usr/share/X11/xkb/symbols/rhg

@@ -9,11 +9,21 @@ let bundle = URL(fileURLWithPath: args[1])
 let expect = try! JSONSerialization.jsonObject(with: Data(contentsOf: URL(fileURLWithPath: args[2]))) as! [[Any]]
 let st = TISRegisterInputSource(bundle as CFURL)
 print("register:", st)
-let id = "org.rohingyalanguageinstitute.keylayout.rli-rohingya-phonetic"
+// Find the layout by its bundle id (macOS makes the source id "<bundle id>.keylayout.<name>"), or by its name.
+let bundleID = Bundle(url: bundle)?.bundleIdentifier ?? "org.rohingyalanguageinstitute.keyboardlayout.rli-rohingya-phonetic"
+func prop(_ s: TISInputSource, _ k: CFString) -> String? {
+    guard let p = TISGetInputSourceProperty(s, k) else { return nil }
+    return Unmanaged<CFString>.fromOpaque(p).takeUnretainedValue() as String
+}
 var src: TISInputSource? = nil
 for _ in 0..<20 {
-    let list = TISCreateInputSourceList([kTISPropertyInputSourceID as String: id] as CFDictionary, true)?.takeRetainedValue() as? [TISInputSource] ?? []
-    if let s = list.first { src = s; break }
+    let all = TISCreateInputSourceList(nil, true)?.takeRetainedValue() as? [TISInputSource] ?? []
+    src = all.first { s in
+        let sid = prop(s, kTISPropertyInputSourceID) ?? ""
+        return (sid.hasPrefix(bundleID) || prop(s, kTISPropertyLocalizedName) == "RLI Rohingya Phonetic")
+            && TISGetInputSourceProperty(s, kTISPropertyUnicodeKeyLayoutData) != nil
+    }
+    if src != nil { print("found:", prop(src!, kTISPropertyInputSourceID) ?? "?"); break }
     Thread.sleep(forTimeInterval: 0.5)
 }
 guard let s = src, let raw = TISGetInputSourceProperty(s, kTISPropertyUnicodeKeyLayoutData) else {

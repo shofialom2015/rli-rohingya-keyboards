@@ -1,6 +1,6 @@
 #!/usr/bin/python3 -I
 """RLI Rohingya Phonetic: puts the keyboard in the person's input list, once, at their first login after install.
-Designed and built by Shofi Alom, Founder of the Rohingya Language Institute.
+Designed, developed, and built by Shofi Alom, Founder of the Rohingya Language Institute.
 Runs as the person (from /etc/xdg/autostart). GNOME/Ubuntu: Settings > Keyboard > Input Sources.
 Other desktops with IBus (Mint, Xfce, MATE ...): the IBus engine list. Done once: if the person removes the
 keyboard later, it is not added again. Nothing typed is read here; no network.
