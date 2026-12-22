@@ -1,0 +1,23 @@
+[package]
+name = "rsk-android"
+version = "1.0.0"
+edition = "2021"
+description = "JNI bridge between the Android keyboard and the Rohingya Script keyboard engine (rsk-core)."
+authors = ["Shofi Alom"]
+publish = false
+
+[lib]
+name = "rsk"
+crate-type = ["cdylib"]
+
+[dependencies]
+rsk-core = { path = "../rsk-core" }
+jni = { version = "0.21", default-features = false }
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "unwind"
+overflow-checks = true
+strip = false

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Only one connection exists in the whole application: the anonymous statistics message to shofialom.com.
+     Plain HTTP is refused everywhere, and only certificates from the system store are trusted
+     (certificates installed by a user or by an interception proxy are not accepted). -->
+<network-security-config>
+  <base-config cleartextTrafficPermitted="false">
+    <trust-anchors><certificates src="system"/></trust-anchors>
+  </base-config>
+  <domain-config cleartextTrafficPermitted="false">
+    <domain includeSubdomains="true">shofialom.com</domain>
+    <trust-anchors><certificates src="system"/></trust-anchors>
+  </domain-config>
+</network-security-config>

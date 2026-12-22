@@ -1,0 +1,38 @@
+plugins { id 'com.android.application' }
+def props = new Properties()
+def pf = System.getenv('RLS_KEYSTORE_PROPS')
+if (pf) { new File(pf).withInputStream { props.load(it) } }
+android {
+  ndkVersion "27.2.12479018"
+  namespace 'com.shofialom.rohingyakeyboard'
+  compileSdk 36
+  defaultConfig {
+    ndk { debugSymbolLevel "SYMBOL_TABLE" }
+    applicationId 'com.shofialom.rohingyakeyboard'
+    minSdk 24
+    targetSdk 36
+    versionCode 47
+    versionName '1.0'
+  }
+  signingConfigs {
+    release {
+      if (pf) {
+        storeFile file(props['storeFile'])
+        storePassword props['storePassword']; keyAlias props['keyAlias']; keyPassword props['keyPassword']
+      }
+    }
+  }
+  buildTypes {
+    release {
+      debuggable false
+      minifyEnabled true
+      shrinkResources true
+      proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+      // Release signing only when RLS_KEYSTORE_PROPS points at a properties file outside the repository.
+      if (pf) signingConfig signingConfigs.release
+    }
+  }
+  packagingOptions { jniLibs { useLegacyPackaging = false } }
+  lint { abortOnError false }
+  compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
