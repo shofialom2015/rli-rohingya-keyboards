@@ -1,4 +1,4 @@
-# RLI Rohingya Phonetic
+# RLI Rohingya Phonetic Keyboard
 
 A free, open-source Rohingya Script keyboard for every device: Windows, macOS and Linux computers, Android phones
 and tablets, iPhone and iPad, Chromebooks and web browsers, with the standard layout published by Shofi Alom.

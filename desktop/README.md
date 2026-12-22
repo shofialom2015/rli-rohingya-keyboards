@@ -1,4 +1,4 @@
-# RLI Rohingya Phonetic for computers
+# RLI Rohingya Phonetic Keyboard for computers
 
 Version 2.0.9 for Windows, macOS and Linux.
 

@@ -1,4 +1,4 @@
-# RLI Rohingya Phonetic for Android
+# RLI Rohingya Phonetic Keyboard for Android
 
 The Android keyboard app (phones and tablets, Android 7.0 or later), with the same layout and the same typing engine
 as every other edition.

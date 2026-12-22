@@ -1,4 +1,4 @@
-RLI Rohingya Phonetic for Windows 10 and 11
+RLI Rohingya Phonetic Keyboard for Windows 10 and 11
 Rohingya Keyboard by RLI
 Designed, developed, and built by Shofi Alom
 Founder of the Rohingya Language Institute | Senior Electrical Engineering Student, Western Michigan University | Software Developer | Rohingya Linguist and Advocate
@@ -7,7 +7,7 @@ www.shofialom.com · www.rohingyalanguageinstitute.org
 Word list: Shofi Alom, in collaboration with the Rohingya National Education Board (RNEB)
 © 2026 Shofi Alom, Founder of the Rohingya Language Institute
 
-This installs the RLI Rohingya Phonetic keyboard (a phonetic layout
+This installs the RLI Rohingya Phonetic Keyboard (a phonetic layout
 based on the US key positions), with the same typing engine as the phone app.
 It works in 64-bit and 32-bit programs.
 

@@ -1,6 +1,6 @@
 # Security policy
 
-RLI Rohingya Phonetic runs inside every program a person types in, so its security matters.
+RLI Rohingya Phonetic Keyboard runs inside every program a person types in, so its security matters.
 
 ## Design
 
