@@ -16,11 +16,14 @@ jobs:
       - uses: actions/checkout@v4
       - name: Rust formatting
         run: |
-          (cd engine-rust/rsk-core && cargo fmt --check)
-          (cd desktop && cargo fmt --check)
+          for d in engine-rust/rsk-core engine-rust/rsk-ffi engine-rust/rsk-android desktop; do
+            (cd "$d" && cargo fmt --check)
+          done
       - name: Rust lint
         run: |
           (cd engine-rust/rsk-core && cargo clippy --all-targets -- -D warnings)
+          (cd engine-rust/rsk-ffi && cargo clippy --all-targets -- -D warnings)
+          (cd engine-rust/rsk-android && cargo clippy --all-targets -- -D warnings)
           (cd desktop && cargo clippy -p rsk-desktop --all-targets -- -D warnings)
       - name: Python lint and formatting
         run: |
@@ -47,6 +50,9 @@ jobs:
       - name: Engine tests
         working-directory: engine-rust/rsk-core
         run: cargo test
+      - name: iPhone and iPad engine interface tests
+        working-directory: engine-rust/rsk-ffi
+        run: cargo test
       - name: Desktop library tests
         working-directory: desktop
         run: cargo test -p rsk-desktop && cargo build --release -p rsk-desktop
@@ -55,3 +61,33 @@ jobs:
         run: |
           gcc tests/m17ntest.c -o tests/m17ntest $(pkg-config --cflags --libs m17n-shell)
           python3 tests/verify_all.py
+
+  browser:
+    name: Browser, Chromebook and Keyman checks
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: browser
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Generated files are up to date
+        run: |
+          python3 tools/gen.py
+          python3 tools/keyman.py
+          git diff --exit-code
+      - name: Build the packages
+        run: python3 tools/build.py
+      - name: Install Playwright with Chromium
+        run: npm install --no-save playwright && npx playwright install --with-deps chromium
+      - name: Engine and Chromebook input method
+        run: |
+          node tests/random-penetration.cjs engine 60
+          node tests/chromeos-ime-test.cjs
+          node tests/random-penetration.cjs chromeos 60
+      - name: Browser extension in Chromium
+        run: |
+          node tests/ext-features.cjs
+          node tests/hub-nokey.cjs

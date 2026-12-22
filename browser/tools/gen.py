@@ -5,7 +5,13 @@ Source of truth: desktop/layout/layoutD.json (layout 1.0; its SHA-256 fingerprin
 The layout is read, never edited.
 Designed, developed, and built by Shofi Alom, Founder of the Rohingya Language Institute.
 """
-import hashlib, json, os, sys
+
+import base64
+import hashlib
+import json
+import os
+import sys
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 LAYOUT = os.environ.get('RLI_LAYOUT', os.path.join(ROOT, '..', 'desktop', 'layout', 'layoutD.json'))
@@ -18,38 +24,106 @@ for k, v in L.items():
     assert v[2] is None, k  # AltGr/Option level is English everywhere
 
 # Standard US English positions (used for AltGr / Option = English)
-EN = {'Backquote': ['`', '~'], 'Minus': ['-', '_'], 'Equal': ['=', '+'], 'BracketLeft': ['[', '{'], 'BracketRight': [']', '}'],
-      'Backslash': ['\\', '|'], 'Semicolon': [';', ':'], 'Quote': ["'", '"'], 'Comma': [',', '<'], 'Period': ['.', '>'], 'Slash': ['/', '?']}
-for i, s in zip('1234567890', '!@#$%^&*()'):
+EN = {
+    'Backquote': ['`', '~'],
+    'Minus': ['-', '_'],
+    'Equal': ['=', '+'],
+    'BracketLeft': ['[', '{'],
+    'BracketRight': [']', '}'],
+    'Backslash': ['\\', '|'],
+    'Semicolon': [';', ':'],
+    'Quote': ["'", '"'],
+    'Comma': [',', '<'],
+    'Period': ['.', '>'],
+    'Slash': ['/', '?'],
+}
+for i, s in zip('1234567890', '!@#$%^&*()', strict=False):
     EN['Digit' + i] = [i, s]
 for c in 'abcdefghijklmnopqrstuvwxyz':
     EN['Key' + c.upper()] = [c, c.upper()]
 assert set(EN) == set(L), set(EN) ^ set(L)
 
 # Sakin rule: these 15 letters take Sakin at the end of a word
-AUTO = '\U00010D01\U00010D02\U00010D03\U00010D04\U00010D07\U00010D08\U00010D09\U00010D0A\U00010D0F\U00010D10\U00010D12\U00010D13\U00010D16\U00010D17\U00010D19'
-NEVER = '\U00010D00\U00010D05\U00010D06\U00010D0B\U00010D0C\U00010D0D\U00010D0E\U00010D11\U00010D14\U00010D15\U00010D18\U00010D1A\U00010D1B'
+AUTO = ''.join(
+    chr(0x10D00 + i) for i in (0x01, 0x02, 0x03, 0x04, 0x07, 0x08, 0x09, 0x0A, 0x0F, 0x10, 0x12, 0x13, 0x16, 0x17, 0x19)
+)
+NEVER = ''.join(
+    chr(0x10D00 + i) for i in (0x00, 0x05, 0x06, 0x0B, 0x0C, 0x0D, 0x0E, 0x11, 0x14, 0x15, 0x18, 0x1A, 0x1B)
+)
 assert len(AUTO) == 15 and len(NEVER) == 13 and not set(AUTO) & set(NEVER)
-SAKIN = '\U00010D22'
-SEPS = '\u060C\u061F\u06D4\u061B.!?:,'   # engine is_separator (plus space and Enter)
+SAKIN = '\U00010d22'
+SEPS = '\u060c\u061f\u06d4\u061b.!?:,'  # engine is_separator (plus space and Enter)
 DIGITS = [chr(0x10D30 + i) for i in range(10)]
 
 # RLI names of every Rohingya character. The letter U+10D0D is "Rda".
-NAMES = {0x10D00: 'Vowel carrier A', 0x10D01: 'Ba', 0x10D02: 'Pa', 0x10D03: 'Tha', 0x10D04: 'Ta', 0x10D05: 'Ja', 0x10D06: 'Cha',
-         0x10D07: 'Ha', 0x10D08: 'Kha', 0x10D09: 'Fa', 0x10D0A: 'Dha', 0x10D0B: 'Da', 0x10D0C: 'Ra', 0x10D0D: 'Rda', 0x10D0E: 'Za',
-         0x10D0F: 'Sa', 0x10D10: 'Sha', 0x10D11: 'Ka', 0x10D12: 'Ga', 0x10D13: 'La', 0x10D14: 'Ma', 0x10D15: 'Na', 0x10D16: 'Wa',
-         0x10D17: 'Kinna Wa', 0x10D18: 'Ya', 0x10D19: 'Kinna Ya', 0x10D1A: 'Nga', 0x10D1B: 'Nya', 0x10D1D: 'Vowel A', 0x10D1E: 'Vowel I',
-         0x10D1F: 'Vowel U', 0x10D20: 'Vowel E', 0x10D21: 'Vowel O', 0x10D22: 'Sakin', 0x10D23: 'Nakhon Na', 0x10D24: 'Harbhai',
-         0x10D25: 'Tela', 0x10D26: 'Taana', 0x10D27: 'Thossi', 0x060C: 'Rohingya comma', 0x06D4: 'Rohingya full stop',
-         0x061B: 'Rohingya semicolon', 0x061F: 'Rohingya question mark'}
-for i in range(10): NAMES[0x10D30 + i] = 'Rohingya digit %d' % i
+NAMES = {
+    0x10D00: 'Vowel carrier A',
+    0x10D01: 'Ba',
+    0x10D02: 'Pa',
+    0x10D03: 'Tha',
+    0x10D04: 'Ta',
+    0x10D05: 'Ja',
+    0x10D06: 'Cha',
+    0x10D07: 'Ha',
+    0x10D08: 'Kha',
+    0x10D09: 'Fa',
+    0x10D0A: 'Dha',
+    0x10D0B: 'Da',
+    0x10D0C: 'Ra',
+    0x10D0D: 'Rda',
+    0x10D0E: 'Za',
+    0x10D0F: 'Sa',
+    0x10D10: 'Sha',
+    0x10D11: 'Ka',
+    0x10D12: 'Ga',
+    0x10D13: 'La',
+    0x10D14: 'Ma',
+    0x10D15: 'Na',
+    0x10D16: 'Wa',
+    0x10D17: 'Kinna Wa',
+    0x10D18: 'Ya',
+    0x10D19: 'Kinna Ya',
+    0x10D1A: 'Nga',
+    0x10D1B: 'Nya',
+    0x10D1D: 'Vowel A',
+    0x10D1E: 'Vowel I',
+    0x10D1F: 'Vowel U',
+    0x10D20: 'Vowel E',
+    0x10D21: 'Vowel O',
+    0x10D22: 'Sakin',
+    0x10D23: 'Nakhon Na',
+    0x10D24: 'Harbhai',
+    0x10D25: 'Tela',
+    0x10D26: 'Taana',
+    0x10D27: 'Thossi',
+    0x060C: 'Rohingya comma',
+    0x06D4: 'Rohingya full stop',
+    0x061B: 'Rohingya semicolon',
+    0x061F: 'Rohingya question mark',
+}
+for i in range(10):
+    NAMES[0x10D30 + i] = f'Rohingya digit {i}'
 for v in L.values():
     for c in v[:2]:
-        if c and ord(c) >= 0x10D00: assert ord(c) in NAMES, hex(ord(c))
-data = {'names': {chr(k): v for k, v in NAMES.items()}, 'layout': {k: [v[0], v[1]] for k, v in L.items()}, 'english': EN, 'auto': AUTO, 'sakin': SAKIN, 'seps': SEPS,
-        'numpad': {'Numpad%d' % i: DIGITS[i] for i in range(10)}}
-json.dump(data, open(os.path.join(ROOT, 'shared', 'rli-data.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
-js = '/* Generated by tools/gen.py from layoutD.json (sha256 %s). Do not edit by hand.\n   RLI Rohingya Phonetic by Shofi Alom, Founder of the Rohingya Language Institute. */\nvar RLI_DATA = %s;\n' % (SHA[:16], json.dumps(data, ensure_ascii=False))
+        if c and ord(c) >= 0x10D00:
+            assert ord(c) in NAMES, hex(ord(c))
+data = {
+    'names': {chr(k): v for k, v in NAMES.items()},
+    'layout': {k: [v[0], v[1]] for k, v in L.items()},
+    'english': EN,
+    'auto': AUTO,
+    'sakin': SAKIN,
+    'seps': SEPS,
+    'numpad': {f'Numpad{i}': DIGITS[i] for i in range(10)},
+}
+json.dump(
+    data, open(os.path.join(ROOT, 'shared', 'rli-data.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=1
+)
+js = (
+    f'/* Generated by tools/gen.py from layoutD.json (sha256 {SHA[:16]}). Do not edit by hand.\n'
+    '   RLI Rohingya Phonetic by Shofi Alom, Founder of the Rohingya Language Institute. */\n'
+    f'var RLI_DATA = {json.dumps(data, ensure_ascii=False)};\n'
+)
 open(os.path.join(ROOT, 'shared', 'rli-data.js'), 'w', encoding='utf-8').write(js)
 print('rli-data written:', len(L), 'keys')
 
@@ -57,19 +131,28 @@ print('rli-data written:', len(L), 'keys')
 # The list is not part of the public source; without it the keyboards type the same but offer no suggestions.
 WP = os.path.join(ROOT, 'shared', 'words.txt')
 W = open(WP, encoding='utf-8').read() if os.path.exists(WP) else ''
-hdr = ('/* Word list of RLI Rohingya Phonetic, best words first (empty in the public source).\n'
-       '   Do not edit by hand: copy the list to shared/words.txt and run tools/gen.py.\n'
-       '   Word list: Shofi Alom, in collaboration with the Rohingya National Education Board (RNEB). Keyboard: Designed, developed, and built by Shofi Alom, Founder of the Rohingya Language Institute. */\n')
-open(os.path.join(ROOT, 'shared', 'rli-words.js'), 'w', encoding='utf-8').write(hdr + 'var RLI_WORDS = ' + json.dumps(W, ensure_ascii=False) + ';\n')
+hdr = (
+    '/* Word list of RLI Rohingya Phonetic, best words first (empty in the public source).\n'
+    '   Do not edit by hand: copy the list to shared/words.txt and run tools/gen.py.\n'
+    '   Word list: Shofi Alom, in collaboration with the Rohingya National Education Board (RNEB). '
+    'Keyboard: Designed, developed, and built by Shofi Alom, Founder of the Rohingya Language Institute. */\n'
+)
+open(os.path.join(ROOT, 'shared', 'rli-words.js'), 'w', encoding='utf-8').write(
+    hdr + 'var RLI_WORDS = ' + json.dumps(W, ensure_ascii=False) + ';\n'
+)
 print('rli-words written:', len(W.splitlines()), 'words')
 
 # Public keys of the RLI Keyboard Hub (same file as rsk-core data/hub-keys.txt). Empty until the hub is live:
 # then the extension and ChromeOS send nothing at all. With a key, signed word packs are accepted (shared/rli-hub.js).
-import base64
-K = [l.strip() for l in open(os.path.join(ROOT, 'shared', 'hub-keys.txt'), encoding='utf-8') if l.strip() and not l.strip().startswith('#')]
+K = [
+    line.strip()
+    for line in open(os.path.join(ROOT, 'shared', 'hub-keys.txt'), encoding='utf-8')
+    if line.strip() and not line.strip().startswith('#')
+]
 for k in K:
     assert len(base64.b64decode(k, validate=True)) == 32, 'bad hub key: ' + k
 open(os.path.join(ROOT, 'shared', 'rli-hub-keys.js'), 'w', encoding='utf-8').write(
     '/* Public keys of the RLI Keyboard Hub. Do not edit by hand: edit shared/hub-keys.txt and run tools/gen.py. */\n'
-    'var RLI_HUB_KEYS = ' + json.dumps(K) + ';\n')
+    'var RLI_HUB_KEYS = ' + json.dumps(K) + ';\n'
+)
 print('hub keys written:', len(K))

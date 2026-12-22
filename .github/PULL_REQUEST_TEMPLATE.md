@@ -11,4 +11,5 @@
 - [ ] The key layout is unchanged.
 - [ ] Generated files were regenerated, not edited by hand.
 - [ ] Tests, formatting and lint checks pass.
-- [ ] No network code, analytics or hidden characters were added.
+- [ ] Typed text is never stored or sent, and no hidden characters were added.
+- [ ] No signing key, password, token or word list is included.

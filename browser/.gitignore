@@ -5,3 +5,4 @@ safari/xcode/
 
 # The word list is not part of the public source (see README.md)
 shared/words.txt
+tests/*-result.txt

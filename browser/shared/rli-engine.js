@@ -7,16 +7,6 @@
 var RLI = (function (D) {
   'use strict';
   var MARK = /[\u{10D24}-\u{10D27}]/u; /* Harbhai, Tela, Taana, Thossi: looked past when deciding Sakin */
-  var THOSSI = '\u{10D27}';
-
-  /* Locked change 4: may the Sakin key type here? Only right after one of the 15 Sakin letters,
-     with or without Thossi between. Not after the 13 other letters, a vowel, a digit, a space,
-     the start of a line, another Sakin or any other mark. */
-  function sakinKeyOk(before) {
-    var a = Array.from(before || ''), j = a.length - 1;
-    while (j >= 0 && a[j] === THOSSI) j--;
-    return j >= 0 && D.auto.indexOf(a[j]) !== -1;
-  }
 
   /* Sakin to add before a word ends, given the text before the caret. '' when none. */
   function sakinFor(before) {
@@ -49,6 +39,6 @@ var RLI = (function (D) {
     return { text: ch, pass: false };
   }
 
-  return { press: press, sakinFor: sakinFor, sakinKeyOk: sakinKeyOk, data: D };
+  return { press: press, sakinFor: sakinFor, data: D };
 })(typeof RLI_DATA !== 'undefined' ? RLI_DATA : (typeof require === 'function' ? require('./rli-data.json') : null));
 if (typeof module !== 'undefined') module.exports = RLI;
