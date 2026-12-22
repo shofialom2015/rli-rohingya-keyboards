@@ -2,7 +2,10 @@
 
 The iPhone and iPad keyboard app, with the same layout and the same typing engine as every other edition.
 
-Designed, developed, and built by Shofi Alom, Founder of the Rohingya Language Institute.
+Designed, developed, and built by **Shofi Alom**\
+Founder of the Rohingya Language Institute | Senior Electrical Engineering Student, Western Michigan University | Software Developer | Rohingya Linguist and Advocate\
+Published by Shofi Alom\
+[www.shofialom.com](https://www.shofialom.com) · [www.rohingyalanguageinstitute.org](https://www.rohingyalanguageinstitute.org)
 
 | Folder | Contents |
 | --- | --- |

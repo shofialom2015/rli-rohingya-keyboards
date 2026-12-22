@@ -49,8 +49,10 @@ nothing at all while `shared/hub-keys.txt` holds no key, as in this source. The 
 
 ## Credit and licence
 
-Designed, developed, and built by Shofi Alom, Founder of the Rohingya Language Institute.
-Published by Shofi Alom.
+Designed, developed, and built by **Shofi Alom**\
+Founder of the Rohingya Language Institute | Senior Electrical Engineering Student, Western Michigan University | Software Developer | Rohingya Linguist and Advocate\
+Published by Shofi Alom\
+[www.shofialom.com](https://www.shofialom.com) · [www.rohingyalanguageinstitute.org](https://www.rohingyalanguageinstitute.org)
 
 © 2026 Shofi Alom, Founder of the Rohingya Language Institute. Code under the MIT License (`LICENSE.txt`); the RLI Sans
 font under the SIL Open Font License 1.1 (`fonts/OFL.txt`).

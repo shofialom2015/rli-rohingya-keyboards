@@ -1,7 +1,11 @@
 # RLI Rohingya Phonetic for computers
 
-Version 2.0.9 for Windows, macOS and Linux. Designed, developed, and built by Shofi Alom, Founder of the Rohingya
-Language Institute. Published by Shofi Alom.
+Version 2.0.9 for Windows, macOS and Linux.
+
+Designed, developed, and built by **Shofi Alom**\
+Founder of the Rohingya Language Institute | Senior Electrical Engineering Student, Western Michigan University | Software Developer | Rohingya Linguist and Advocate\
+Published by Shofi Alom\
+[www.shofialom.com](https://www.shofialom.com) · [www.rohingyalanguageinstitute.org](https://www.rohingyalanguageinstitute.org)
 
 Every edition is generated from one file, `layout/layoutD.json` (layout 1.0). `layout/layout.py` checks its SHA-256
 fingerprint before anything is generated, so a build can never drift from the published layout. The full key
