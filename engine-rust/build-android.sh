@@ -5,7 +5,7 @@
 set -e
 cd "$(dirname "$0")/rsk-android"
 : "${ANDROID_NDK_HOME:?set ANDROID_NDK_HOME to the NDK folder}"
-HOST=$(ls "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt" | head -1)
+HOST=$(basename "$(find "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt" -mindepth 1 -maxdepth 1 -type d | head -1)")
 BIN="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/$HOST/bin"
 API=24
 mkdir -p .cargo

@@ -1,0 +1,4 @@
+module RskCore {
+    header "rsk.h"
+    export *
+}
