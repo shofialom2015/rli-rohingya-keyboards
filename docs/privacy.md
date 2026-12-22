@@ -2,8 +2,9 @@
 
 Effective date: 20 December 2026
 
-RLI Rohingya Phonetic is a keyboard for typing the Rohingya Script on Windows, macOS and Linux, published by Shofi
-Alom, Founder of the Rohingya Language Institute.
+RLI Rohingya Phonetic is a keyboard for typing the Rohingya Script, published by Shofi Alom, Founder of the
+Rohingya Language Institute. This policy covers the editions for Windows, macOS and Linux. The other editions are
+described under [Other editions](#other-editions).
 
 ## Information collected
 None. The keyboard does not collect, store or transmit any personal information or anything you type.
@@ -16,8 +17,15 @@ None. The keyboard does not collect, store or transmit any personal information 
   your own computer.
 
 ## Installation
-The installer adds the Rohingya language to your system language list and installs Google's Noto Sans Hanifi
-Rohingya font. Uninstalling removes the keyboard and its settings.
+The installer adds the Rohingya language to your system language list and installs the RLI Sans font. Uninstalling removes the keyboard and its settings.
+
+## Other editions
+- **Android and iPhone/iPad apps:** nothing you type is stored or sent. The apps send anonymous usage statistics over
+  HTTPS: application version, system version, device model, and language and country settings. They never send
+  typed text, any identifier or any account. The full policy is shown in each app under Privacy.
+- **Browser extension and Chromebook:** nothing you type is stored or sent. They can receive signed word-list updates
+  and send anonymous usage counts through the RLI Keyboard Hub; they send nothing while no hub key is built in.
+- **Keyman keyboard:** no network code.
 
 ## Children
 The keyboard collects no information from anyone, including children.

@@ -2,7 +2,23 @@
 
 ## Unreleased
 
-Maintenance only; the keyboard types exactly as in 2.0.0.
+### Added
+
+- Android keyboard app (build 47) with its engine bridge `engine-rust/rsk-android`.
+- iPhone and iPad keyboard app (build 14) with its engine interface `engine-rust/rsk-ffi` and `build-ios.sh`.
+- Browser extension (Chrome, Edge, Brave, Opera, Vivaldi, Firefox, Safari), Chromebook input method and Keyman
+  keyboard, version 1.3.4.
+- Continuous integration for the new engine crates and for the browser and Chromebook editions.
+
+### Changed (computers, 2.0.9)
+
+- The Sakin key types a Sakin wherever it is pressed. Automatic Sakin is unchanged.
+- Font: RLI Sans 1.000 (based on Noto Sans Hanifi Rohingya 2.102, SIL Open Font License 1.1) replaces the unchanged
+  Noto font.
+- Credit and publisher wording: designed, developed, built and published by Shofi Alom.
+- Windows: a helper adds the keyboard to the language list reliably; upgrades replace files in use without a restart.
+
+### Maintenance
 
 - The C interface of the engine library now marks its pointer-taking functions `unsafe` and documents what the
   caller must guarantee. The exported symbols and the C header are unchanged.

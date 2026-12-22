@@ -6,3 +6,7 @@ select = ["E", "F", "W", "B", "I", "UP"]
 
 [format]
 quote-style = "single"
+
+[lint.per-file-ignores]
+# The Keyman welcome page is an HTML template kept as written.
+"browser/tools/keyman.py" = ["E501"]

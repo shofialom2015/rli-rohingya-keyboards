@@ -9,32 +9,37 @@ body:
   - type: dropdown
     id: system
     attributes:
-      label: System
+      label: Edition
       options:
         - Windows
         - macOS
         - Linux
+        - Android
+        - iPhone or iPad
+        - Chromebook
+        - Browser extension
+        - Keyman
     validations:
       required: true
   - type: input
     id: system-version
     attributes:
       label: System version
-      placeholder: Windows 11 24H2, macOS 15, Ubuntu 24.04
+      placeholder: Windows 11 24H2, macOS 15, Ubuntu 24.04, Android 15, iOS 26, Chrome 143
     validations:
       required: true
   - type: input
     id: keyboard-version
     attributes:
       label: Keyboard version
-      placeholder: 2.0.0
+      placeholder: 2.0.9, Android build 47, 1.3.4
     validations:
       required: true
   - type: input
     id: program
     attributes:
       label: Program you were typing in
-      placeholder: Microsoft Word, Google Chrome, LibreOffice Writer
+      placeholder: Microsoft Word, Google Chrome, WhatsApp, LibreOffice Writer
     validations:
       required: true
   - type: textarea

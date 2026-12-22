@@ -4,3 +4,6 @@ target/
 *.deb
 *.pkg
 .DS_Store
+
+# Written by engine-rust/build-android.sh
+engine-rust/rsk-android/.cargo/

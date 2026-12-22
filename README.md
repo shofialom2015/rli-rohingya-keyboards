@@ -63,13 +63,15 @@ engine.
 | Windows 10 and 11 | Text Services Framework keyboard for 64-bit and 32-bit programs, Settings app and installer | Yes |
 | macOS 11 or later | Input method (Apple silicon and Intel) and a keyboard layout bundle | Yes |
 | Linux | IBus engine (Debian package), m17n input method, XKB layout and GNOME on-screen keyboard | Yes |
-| Android phones and tablets | Keyboard app | Planned |
-| iPhone and iPad | Keyboard app | Planned |
-| Chromebooks (ChromeOS) | Keyboard extension | Planned |
-| Web browsers | Browser extension | Planned |
+| Android 7.0 or later | Keyboard app for phones and tablets | Yes |
+| iPhone and iPad (iOS 15 or later) | Keyboard app | Yes |
+| Chromebooks (ChromeOS) | System input method | Yes |
+| Chrome, Edge, Brave, Opera, Vivaldi, Firefox and Safari | Browser extension | Yes |
+| Keyman (Windows, macOS, Linux, Android, iOS, web) | Keyman keyboard package | Yes |
 
-Every computer edition is generated from one layout file and checked key by key against it. Details:
-[`desktop/README.md`](desktop/README.md).
+Every edition is generated from one layout file and checked key by key against it. Details:
+[`desktop/README.md`](desktop/README.md), [`android/README.md`](android/README.md),
+[`ios/README.md`](ios/README.md) and [`browser/README.md`](browser/README.md).
 
 ## Install
 
@@ -86,10 +88,10 @@ command line tools.
 
 ```sh
 # Typing engine
-cd engine-rust/rsk-core && cargo test
+(cd engine-rust/rsk-core && cargo test)
 
 # Desktop library and every layout file
-cd ../../desktop
+cd desktop
 cargo test -p rsk-desktop && cargo build --release -p rsk-desktop
 python3 tests/verify_all.py          # checks every key of every edition
 
@@ -99,34 +101,46 @@ bash windows/build.sh                                    # Windows (cross-compil
 bash mac/build-mac.sh                                    # macOS (on a Mac)
 ```
 
+Phones, tablets, Chromebooks and browsers: see [`android/README.md`](android/README.md),
+[`ios/README.md`](ios/README.md) and [`browser/README.md`](browser/README.md).
+
 ## Repository layout
 
 | Folder | Contents |
 | --- | --- |
 | `engine-rust/rsk-core` | The typing engine (Rust): spelling rules, automatic Sakin, word suggestions. No network, no storage, no unsafe code. |
+| `engine-rust/rsk-android` | The engine for the Android app (JNI library `librsk.so`). |
+| `engine-rust/rsk-ffi` | The engine for the iPhone and iPad app (C interface, `include/rsk.h`). |
 | `desktop/layout` | The layout (`layoutD.json`) and the generators for every system's layout file. |
 | `desktop/rsk-desktop` | The engine as a library with a C interface for the Windows, macOS and Linux keyboards. |
 | `desktop/windows` | Windows keyboard (Text Services Framework, C++), Settings app, installer and signing scripts. |
 | `desktop/mac` | macOS input method (Swift), keyboard layout bundle and installer. |
 | `desktop/linux` | Linux IBus engine (C), m17n and XKB files, GNOME on-screen keyboard, Debian package. |
-| `desktop/fonts` | Google's Noto Sans Hanifi Rohingya, unchanged, with its licence. |
+| `desktop/fonts` | The RLI Sans font, with its licence (SIL Open Font License 1.1). |
 | `desktop/tests` | Checks every key of every edition against the layout. |
+| `android` | Android keyboard app (Java). |
+| `ios` | iPhone and iPad keyboard app (Swift). |
+| `browser` | Browser extension, Chromebook input method and Keyman keyboard (JavaScript). |
 | `docs` | Key reference, privacy policy and project website pages. |
-
-The Android, iPhone and iPad, Chromebook and browser editions will be added to this repository under the same
-licence and the same author credit, with the same layout and the same typing engine.
 
 ## Word list
 
 The suggestion word list was compiled by Shofi Alom in collaboration with the Rohingya National Education Board
 (RNEB), of which he has been a senior member for seven years. The word list is not included in this repository.
 Builds from this source type exactly the same but offer no word suggestions
-([details](engine-rust/rsk-core/data/README.md)). The RLI installers include the word list.
+([details](engine-rust/rsk-core/data/README.md)). The RLI installers and apps include the word list.
 
 ## Privacy and security
 
-The keyboard has no network code. Nothing you type is stored or sent anywhere. See the
-[privacy policy](docs/privacy.md) and the [security policy](SECURITY.md), which explains how to report a
+Nothing you type is ever stored or sent anywhere: every edition turns keys into Rohingya Script on the device.
+
+| Edition | Network use |
+| --- | --- |
+| Windows, macOS, Linux, Keyman | None. These editions contain no network code. |
+| Android and iPhone apps | Anonymous usage statistics over HTTPS (app version, system version, device model, language and country settings; never typed text or any identifier). On iPhone and iPad the keyboard has no network access and only the app sends them. |
+| Browser extension and Chromebook | A client for signed word-list updates and anonymous usage counts. It sends nothing while no hub key is built in, as in this source. |
+
+See the [privacy policy](docs/privacy.md) and the [security policy](SECURITY.md), which explains how to report a
 vulnerability privately.
 
 ## Contributing
@@ -143,8 +157,8 @@ every copy must keep the copyright notice crediting **Shofi Alom**.
 Credits:
 
 - Word list: Shofi Alom, in collaboration with the Rohingya National Education Board (RNEB)
-- Typeface: Noto Sans Hanifi Rohingya, by Google, licensed under the SIL Open Font License, Version 1.1
-  ([`desktop/fonts/OFL.txt`](desktop/fonts/OFL.txt))
+- Typeface: RLI Sans, published by Shofi Alom, based on Google's Noto Sans Hanifi Rohingya; licensed under the SIL
+  Open Font License, Version 1.1 ([`desktop/fonts/OFL.txt`](desktop/fonts/OFL.txt))
 
 The names "RLI", "RLI Rohingya Phonetic" and "Rohingya Language Institute" identify the keyboards published by
 Shofi Alom and are not granted by the licence.
