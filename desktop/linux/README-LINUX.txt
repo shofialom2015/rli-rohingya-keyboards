@@ -1,4 +1,4 @@
-RLI Rohingya Phonetic for Linux
+RLI Rohingya Phonetic Keyboard for Linux
 Rohingya Keyboard by RLI
 Designed, developed, and built by Shofi Alom
 Founder of the Rohingya Language Institute | Senior Electrical Engineering Student, Western Michigan University | Software Developer | Rohingya Linguist and Advocate

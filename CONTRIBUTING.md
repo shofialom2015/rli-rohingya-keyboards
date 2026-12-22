@@ -1,6 +1,6 @@
 # Contributing
 
-Thank you for helping the Rohingya Script keyboards. RLI Rohingya Phonetic is designed, developed, published and
+Thank you for helping the Rohingya Script keyboards. RLI Rohingya Phonetic Keyboard is designed, developed, published and
 maintained by Shofi Alom, Founder of the Rohingya Language Institute.
 
 ## Reporting a problem

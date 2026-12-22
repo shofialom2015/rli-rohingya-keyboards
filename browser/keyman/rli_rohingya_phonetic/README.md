@@ -1,4 +1,4 @@
-RLI Rohingya Phonetic keyboard
+RLI Rohingya Phonetic Keyboard
 ==============================
 
 Copyright © 2026 Shofi Alom, Founder of the Rohingya Language Institute

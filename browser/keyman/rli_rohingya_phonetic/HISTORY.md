@@ -1,5 +1,5 @@
-RLI Rohingya Phonetic Change History
-====================================
+RLI Rohingya Phonetic Keyboard Change History
+=============================================
 
 1.4 (2026-12-21)
 ----------------

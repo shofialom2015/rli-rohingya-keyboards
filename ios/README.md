@@ -1,4 +1,4 @@
-# RLI Rohingya Phonetic for iPhone and iPad
+# RLI Rohingya Phonetic Keyboard for iPhone and iPad
 
 The iPhone and iPad keyboard app, with the same layout and the same typing engine as every other edition.
 

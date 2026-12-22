@@ -1,6 +1,6 @@
 # Code signing (Windows)
 
-Official releases of RLI Rohingya Phonetic for Windows are signed so that Windows shows the publisher's name and the
+Published releases of RLI Rohingya Phonetic Keyboard for Windows are signed so that Windows shows the publisher's name and the
 Microsoft Store accepts the installer. The Microsoft Store requires the installer and every program file inside it to
 carry an Authenticode signature from a certificate authority in the Microsoft Trusted Root Program.
 

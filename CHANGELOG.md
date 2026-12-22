@@ -29,7 +29,7 @@
 
 ## 2.0.0 (December 2026)
 
-First public release of RLI Rohingya Phonetic for computers.
+First public release of RLI Rohingya Phonetic Keyboard for computers.
 
 - Windows 10 and 11: Text Services Framework keyboard for 64-bit and 32-bit programs, word suggestions, automatic
   line direction, Settings app and installer (silent install supported).

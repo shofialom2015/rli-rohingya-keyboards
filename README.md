@@ -1,4 +1,4 @@
-# RLI Rohingya Phonetic
+# RLI Rohingya Phonetic Keyboard
 
 [![CI](https://github.com/shofialom2015/rli-rohingya-keyboards/actions/workflows/ci.yml/badge.svg)](https://github.com/shofialom2015/rli-rohingya-keyboards/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
@@ -34,7 +34,7 @@ from right to left and is encoded in Unicode in the block **Hanifi Rohingya, U+1
 
 ## About the keyboard
 
-RLI Rohingya Phonetic is a **QWERTY-based phonetic keyboard**: every Rohingya letter sits on the English (US QWERTY)
+RLI Rohingya Phonetic Keyboard is a **QWERTY-based phonetic keyboard**: every Rohingya letter sits on the English (US QWERTY)
 key with the same or the closest sound, so anyone who can type English can type Rohingya at once.
 
 | Key | Types | | Key | Types |
@@ -160,7 +160,7 @@ Credits:
 - Typeface: RLI Sans, published by Shofi Alom, based on Google's Noto Sans Hanifi Rohingya; licensed under the SIL
   Open Font License, Version 1.1 ([`desktop/fonts/OFL.txt`](desktop/fonts/OFL.txt))
 
-The names "RLI", "RLI Rohingya Phonetic" and "Rohingya Language Institute" identify the keyboards published by
+The names "RLI", "RLI Rohingya Phonetic Keyboard", "RLI Rohingya Phonetic" and "Rohingya Language Institute" identify the keyboards published by
 Shofi Alom and are not granted by the licence.
 
 ---

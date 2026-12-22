@@ -1,4 +1,4 @@
-# RLI Rohingya Phonetic: browser, Chromebook and Keyman editions
+# RLI Rohingya Phonetic Keyboard: browser, Chromebook and Keyman editions
 
 Version 1.3.4 · Keyman keyboard 1.4
 
