@@ -545,6 +545,10 @@ if PEN:
         .read()
         .split()
     )
+    if not WORDS:
+        # Public source without the word list: random words of letters and vowel signs instead.
+        letters = [chr(c) for c in range(0x10D00, 0x10D1C)] + [chr(c) for c in range(0x10D1D, 0x10D22)]
+        WORDS = [''.join(prnd.choice(letters) for _ in range(prnd.randint(2, 7))) for _ in range(500)]
     BAD = {
         '\u200e': 'LRM',
         '\u200f': 'RLM',
