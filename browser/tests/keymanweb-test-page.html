@@ -1,0 +1,8 @@
+<!doctype html><meta charset=utf-8>
+<script src="keymanweb.js"></script>
+<textarea id=t></textarea>
+<script>
+window.ready=(async()=>{await keyman.init({attachType:'auto',resources:'https://s.keyman.com/kmw/engine/18.0.255/',fonts:'./'});
+await keyman.addKeyboards({id:'rli_rohingya_phonetic',name:'RLI Rohingya Phonetic',languages:{id:'rhg',name:'Rohingya'},filename:location.href.replace('index.html','rli_rohingya_phonetic.js')});
+await keyman.setActiveKeyboard('Keyboard_rli_rohingya_phonetic','rhg');return keyman.getActiveKeyboard();})();
+</script>

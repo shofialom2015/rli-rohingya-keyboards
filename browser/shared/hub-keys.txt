@@ -1,0 +1,4 @@
+# Public keys of the RLI Keyboard Hub (Ed25519, base64), one per line.
+# Empty until the hub is installed on the live site: then copy the key from
+# RLI Keyboard Hub > Settings (or GET /wp-json/rli-kbd/v1/key) into this file and rebuild.
+# With no key, the keyboard ignores every pack and uses its built-in word list.
