@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Package>
+  <System>
+    <KeymanDeveloperVersion>18.0.255.0</KeymanDeveloperVersion>
+    <FileVersion>7.0</FileVersion>
+  </System>
+  <Options>
+    <ReadMeFile>readme.htm</ReadMeFile>
+    <LicenseFile>..\LICENSE.md</LicenseFile>
+    <WelcomeFile>welcome.htm</WelcomeFile>
+    <FollowKeyboardVersion/>
+  </Options>
+  <Info>
+    <Name URL="">RLI Rohingya Phonetic</Name>
+    <Copyright URL="">Copyright © 2026 Shofi Alom</Copyright>
+    <Author URL="">Shofi Alom</Author>
+    <Description URL="">Rohingya Keyboard by RLI. A phonetic layout based on the US key positions.</Description>
+  </Info>
+  <Files>
+    <File>
+      <Name>..\build\rli_rohingya_phonetic.kmx</Name>
+    </File>
+    <File>
+      <Name>..\build\rli_rohingya_phonetic.js</Name>
+    </File>
+    <File>
+      <Name>..\build\rli_rohingya_phonetic.kvk</Name>
+    </File>
+    <File>
+      <Name>welcome.htm</Name>
+    </File>
+    <File>
+      <Name>readme.htm</Name>
+    </File>
+    <File>
+      <Name>..\LICENSE.md</Name>
+    </File>
+    <File>
+      <Name>OFL.txt</Name>
+    </File>
+    <File>
+      <Name>RLISans-Regular.ttf</Name>
+    </File>
+  </Files>
+  <Keyboards>
+    <Keyboard>
+      <ID>rli_rohingya_phonetic</ID>
+      <RTL>True</RTL>
+      <OSKFont>RLISans-Regular.ttf</OSKFont>
+      <DisplayFont>RLISans-Regular.ttf</DisplayFont>
+      <Languages>
+        <Language ID="rhg">Rohingya</Language>
+      </Languages>
+      <WebOSKFonts>
+        <Font Filename="RLISans-Regular.ttf"/>
+      </WebOSKFonts>
+      <WebDisplayFonts>
+        <Font Filename="RLISans-Regular.ttf"/>
+      </WebDisplayFonts>
+    </Keyboard>
+  </Keyboards>
+</Package>

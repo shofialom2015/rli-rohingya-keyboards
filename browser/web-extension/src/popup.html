@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>RLI Rohingya Phonetic</title>
+<style>
+ body{margin:0;width:300px;font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#22352a;background:#f6faf5}
+ header{background:linear-gradient(160deg,#0B6623,#0a4a2a);color:#fff;padding:14px 16px 18px;border-radius:0 0 22px 22px}
+ header{display:flex;align-items:center;gap:12px}
+ header img{width:60px;height:60px;margin:-8px -4px -8px -8px;flex:none;filter:drop-shadow(0 2px 3px #0003)}
+ header b{display:block;font-size:16px}
+ header span{font-size:12px;color:#F5D46A}
+ main{padding:14px 16px}
+ .row{display:flex;align-items:center;justify-content:space-between;background:#fff;border:1px solid #dfeadf;border-radius:14px;padding:12px 14px}
+ .sw{position:relative;width:48px;height:28px;border:0;border-radius:14px;background:#c9d3cc;cursor:pointer}
+ .sw::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:left .15s}
+ .sw[aria-checked=true]{background:#0B6623}
+ .sw[aria-checked=true]::after{left:23px}
+ p{margin:10px 2px 0;color:#5b6d62;font-size:12.5px}
+ kbd{background:#fff;border:1px solid #dfeadf;border-radius:5px;padding:0 5px;font:12px system-ui}
+ footer{padding:0 16px 14px;color:#5b6d62;font-size:11.5px}
+ footer .nw{white-space:nowrap}
+ .ntc{background:#fff;border:1px solid #D4AF37;border-radius:14px;padding:10px 12px;margin:0 0 12px}
+ .ntc small{display:block;color:#0B6623;font-size:11px;font-weight:600}
+ .ntc b{display:block;margin:2px 0}
+ .ntc div{white-space:pre-wrap;color:#22352a;font-size:12.5px}
+ .ntc button{margin-top:8px;background:#fff;color:#0B6623;border:1px solid #D4AF37;border-radius:10px;padding:3px 12px;font:12px system-ui;cursor:pointer}
+</style></head>
+<body>
+<header><img src="icons/128.png" alt=""><div><b>RLI Rohingya Phonetic</b><span>Rohingya Keyboard by RLI</span></div></header>
+<main>
+ <div id="notices"></div>
+ <div class="row"><span id="lab">Keyboard is OFF</span><button class="sw" id="sw" role="switch" aria-checked="false" aria-labelledby="lab"></button></div>
+ <p>Shortcut: <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>K</kbd> (on a Mac <kbd>Control</kbd> + <kbd>Shift</kbd> + <kbd>K</kbd>). While it is on, every text box on a web page types Rohingya Script. Hold <kbd>AltGr</kbd> (right Alt), or <kbd>Option</kbd> on a Mac, to type English.</p>
+ <p>Word suggestions appear under the text box, the same as on the phone keyboards. Click one to use it.</p>
+ <p>Nothing you type is stored or sent anywhere.</p>
+</main>
+<footer><b>Designed, developed, and built by Shofi Alom</b><br>Founder of the Rohingya Language Institute | Senior Electrical Engineering Student, Western Michigan University | Software Developer | Rohingya Linguist and Advocate<br>Published by Shofi Alom<br>Word list: Shofi Alom, in collaboration with the Rohingya National Education Board (RNEB)<br>© 2026 Shofi Alom, Founder of the Rohingya Language Institute<br><span class="nw">www.shofialom.com</span> · <span class="nw">www.rohingyalanguageinstitute.org</span></footer>
+<script src="popup.js"></script>
+</body></html>
