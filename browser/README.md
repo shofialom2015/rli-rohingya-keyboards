@@ -1,6 +1,6 @@
 # RLI Rohingya Phonetic Keyboard: browser, Chromebook and Keyman editions
 
-Version 1.3.4 · Keyman keyboard 1.4
+Version 1.3.5 · Keyman keyboard 1.4
 
 The same RLI Rohingya Phonetic layout (layout 1.0) as the Windows, Mac, Linux, Android and iPhone keyboards, for web
 browsers, Chromebooks and the free Keyman app.

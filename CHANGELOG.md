@@ -7,8 +7,12 @@
 - Android keyboard app (build 47) with its engine bridge `engine-rust/rsk-android`.
 - iPhone and iPad keyboard app (build 14) with its engine interface `engine-rust/rsk-ffi` and `build-ios.sh`.
 - Browser extension (Chrome, Edge, Brave, Opera, Vivaldi, Firefox, Safari), Chromebook input method and Keyman
-  keyboard, version 1.3.4.
+  keyboard, version 1.3.5.
 - Continuous integration for the new engine crates and for the browser and Chromebook editions.
+
+### Fixed (browser extension, 1.3.5)
+
+- Word suggestions and notices keep working after the browser stops the idle background worker and starts it again.
 
 ### Changed (computers, 2.0.9)
 

@@ -8,7 +8,7 @@ import shutil
 import zipfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-VERSION = '1.3.4'
+VERSION = '1.3.5'
 NAME = 'RLI Rohingya Phonetic Keyboard'
 DESC = 'Rohingya Keyboard by RLI. A phonetic layout based on the US key positions.'
 DIST = os.path.join(ROOT, 'dist')

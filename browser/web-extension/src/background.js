@@ -18,8 +18,6 @@ function set(on) { api.storage.local.set({ on: on }); show(on); }
 api.storage.onChanged.addListener(function (c) { if (c.on) show(!!c.on.newValue); });
 api.commands.onCommand.addListener(function (cmd) { if (cmd === 'toggle-rli') read(function (on) { set(!on); }); });
 api.runtime.onStartup && api.runtime.onStartup.addListener(function () { read(show); hub.touch(); });
-api.runtime.onInstalled.addListener(function () {
-  read(show);
 
 /* word list + font for the suggestion bar, asked for once by each page that needs it */
 var fontB64 = null;
@@ -70,6 +68,9 @@ api.runtime.onMessage.addListener(function (m, sender, reply) {
     return true;
   }
 });
+/* These listeners stay at the top level: Chrome stops this worker when idle and runs the file again when it is needed. */
+api.runtime.onInstalled.addListener(function () {
+  read(show);
   /* make the keyboard work at once in tabs that were already open */
   if (!api.scripting) return;
   api.tabs.query({}, function (tabs) {
