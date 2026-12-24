@@ -2,8 +2,26 @@
 # Builds RLI Rohingya Phonetic for Windows: the TSF keyboard DLL for 64-bit and 32-bit apps
 # (MinGW + the Rust engine), then the installer with NSIS.
 # Designed, developed, and built by Shofi Alom, Founder of the Rohingya Language Institute.
+#
+# bash build.sh             everything: programs, then the installer (as before)
+# bash build.sh programs    only the programs, plus the uninstaller as a file of its own in out/to-sign/, for a signing
+#                           service that signs files between the two steps (see .github/workflows/windows-installer.yml)
+# bash build.sh installer   only the installer, from the (signed) files in out/signed/
 set -e
+STEP=${1:-all}
+case "$STEP" in all|programs|installer) ;; *) echo "usage: build.sh [programs|installer]" >&2; exit 2 ;; esac
 H=$(cd "$(dirname "$0")" && pwd); cd "$H/.."
+PROGRAMS="RLIRohingyaPhonetic-x86_64.dll RLIRohingyaPhonetic-i686.dll RLIRohingyaPhoneticSettings.exe RLIRohingyaPhoneticAddLanguage.exe"
+if [ "$STEP" = installer ]; then
+  cd "$H"
+  for f in $PROGRAMS Uninstall.exe; do
+    [ -f "out/signed/$f" ] || { echo "build.sh installer: out/signed/$f is missing" >&2; exit 1; }
+  done
+  for f in $PROGRAMS; do cp -f "out/signed/$f" "out/$f"; done
+  makensis -V2 "-DUNINSTALLER_IN=out/signed/Uninstall.exe" installer.nsi
+  ls -la out/*.dll out/*.exe
+  exit 0
+fi
 for T in x86_64 i686; do
   cargo build --release -q --target $T-pc-windows-gnu -p rsk-desktop
 done
@@ -32,6 +50,12 @@ if [ -n "${RLI_SIGN:-}" ]; then
   NSISPLUG=${NSISPLUG:-/usr/share/nsis/Plugins/x86-unicode}; mkdir -p out/plugins
   for p in System nsExec nsDialogs; do cp "$NSISPLUG/$p.dll" out/plugins/; "$RLI_SIGN" out/plugins/$p.dll; done
   makensis -V2 "-X!addplugindir /x86-unicode $PWD/out/plugins" "-DSIGN=$RLI_SIGN" installer.nsi
+elif [ "$STEP" = programs ]; then
+  # A first run of makensis only to get the uninstaller as a file; the Setup it makes is not used.
+  rm -rf out/to-sign; mkdir -p out/to-sign
+  makensis -V2 "-DUNINSTALLER_OUT=out/to-sign/Uninstall.exe" installer.nsi
+  rm -f out/*-Windows-Setup.exe
+  for f in $PROGRAMS; do cp -f "out/$f" out/to-sign/; done
 else
   makensis -V2 installer.nsi
 fi

@@ -44,6 +44,14 @@ VIAddVersionKey "ProductVersion" "${VERSION}"
   !uninstfinalize '${SIGN} "%1"' = 0
   !finalize '${SIGN} "%1"' = 0
 !endif
+; Signing service that signs files outside this build (build.sh programs / build.sh installer): the first run
+; saves a copy of the uninstaller, the second run puts the signed copy in its place.
+!ifdef UNINSTALLER_OUT
+  !uninstfinalize 'cp -f "%1" "${UNINSTALLER_OUT}"' = 0
+!endif
+!ifdef UNINSTALLER_IN
+  !uninstfinalize 'cp -f "${UNINSTALLER_IN}" "%1"' = 0
+!endif
 
 ; ---- Wizard pages (Modern UI with the RLI Rohingya Phonetic logo) ----
 !include "MUI2.nsh"

@@ -1,0 +1,253 @@
+# Builds the Windows installer from the public source on GitHub's own machines, installs and removes it on a real
+# Windows machine, and for a version tag (for example v2.0.9) prepares a DRAFT release. Nothing is published by this file:
+# a draft is visible only to the project's owner until they press Publish.
+#
+# Signing with SignPath stays off until the repository variable SIGNPATH_ORGANIZATION_ID and the secret
+# SIGNPATH_API_TOKEN exist (Settings > Secrets and variables > Actions). Until then installers are unsigned.
+name: Windows installer
+
+on:
+  push:
+    branches: [main, windows-build]
+    paths:
+      - .github/workflows/windows-installer.yml
+      - desktop/**
+      - engine-rust/rsk-core/**
+    tags: ['v*']
+  pull_request:
+    paths:
+      - .github/workflows/windows-installer.yml
+      - desktop/**
+      - engine-rust/rsk-core/**
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build from source
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y mingw-w64 nsis
+          rustup target add x86_64-pc-windows-gnu i686-pc-windows-gnu
+      - name: One version everywhere, and the same as the tag
+        id: version
+        working-directory: desktop/windows
+        env:
+          TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+        run: |
+          v=$(bash check-version.sh "$TAG")
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+      - name: Language step against stand-ins for Windows
+        working-directory: desktop/windows/tests/addlang-sim
+        run: g++ -std=c++17 -I. -o "$RUNNER_TEMP/addlang-sim" test.cpp && "$RUNNER_TEMP/addlang-sim"
+      - name: Build the programs
+        run: bash desktop/windows/build.sh programs
+      - name: Build the unsigned installer
+        working-directory: desktop/windows
+        run: |
+          mkdir -p out/signed
+          cp out/to-sign/* out/signed/
+          bash build.sh installer
+      - name: Expected key answers (the engine on Linux)
+        working-directory: desktop
+        run: |
+          cargo build --release -p rsk-desktop
+          gcc -O2 -o "$RUNNER_TEMP/vktest" windows/test/vktest.c target/release/librsk_desktop.a -lpthread -ldl -lm
+          "$RUNNER_TEMP/vktest" > windows/out/vktest-expected.txt
+      - name: Keep the programs
+        id: programs
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-programs-unsigned
+          path: desktop/windows/out/to-sign/
+          if-no-files-found: error
+      - name: Keep the unsigned installer
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-installer-unsigned
+          path: desktop/windows/out/*-Windows-Setup.exe
+          if-no-files-found: error
+      - name: Keep the Windows test files
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-tests
+          path: |
+            desktop/windows/out/vktest.exe
+            desktop/windows/out/vktest-expected.txt
+          if-no-files-found: error
+
+  test:
+    name: Install and remove on Windows
+    needs: build
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: windows-tests
+          path: tests
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: windows-installer-unsigned
+          path: installer
+      - name: Every key gives the same answer as on Linux
+        shell: pwsh
+        run: |
+          $got = & tests\vktest.exe
+          if ($LASTEXITCODE -ne 0) { throw "vktest.exe stopped with $LASTEXITCODE" }
+          $diff = Compare-Object (Get-Content tests\vktest-expected.txt) $got
+          if ($diff) { $diff | Out-String | Write-Host; throw 'Key answers differ from Linux' }
+          Write-Host "$($got.Count) lines, all the same"
+      - name: Install, check, remove
+        shell: pwsh
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          $setup = Get-ChildItem installer -Filter '*-Windows-Setup.exe' | Select-Object -First 1
+          desktop\windows\tests\check-install.ps1 -Setup $setup.FullName -Version $env:VERSION
+
+  sign:
+    name: Sign with SignPath
+    needs: [build, test]
+    if: github.ref_type == 'tag' && vars.SIGNPATH_ORGANIZATION_ID != ''
+    runs-on: ubuntu-24.04
+    # Each of the two requests waits for a person to approve it in SignPath.
+    timeout-minutes: 350
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install NSIS
+        run: sudo apt-get update && sudo apt-get install -y nsis
+      - name: Fetch the programs built above
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: windows-programs-unsigned
+          path: programs
+      - name: Hand the programs to SignPath
+        id: programs
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-programs-to-sign
+          path: programs/
+          if-no-files-found: error
+      - name: Sign the programs and the uninstaller
+        uses: signpath/github-action-submit-signing-request@f6fab66967157cd0cb21458b70a4dcf0d0c273eb # v3.3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: rli-rohingya-keyboards
+          signing-policy-slug: release-signing
+          artifact-configuration-slug: windows-programs
+          github-artifact-id: ${{ steps.programs.outputs.artifact-id }}
+          parameters: |
+            version: ${{ toJSON(needs.build.outputs.version) }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 10000
+          output-artifact-directory: desktop/windows/out/signed
+      - name: Put the signed files in the installer
+        run: bash desktop/windows/build.sh installer
+      - name: Hand the installer to SignPath
+        id: installer
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-installer-to-sign
+          path: desktop/windows/out/*-Windows-Setup.exe
+          if-no-files-found: error
+      - name: Sign the installer
+        uses: signpath/github-action-submit-signing-request@f6fab66967157cd0cb21458b70a4dcf0d0c273eb # v3.3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: rli-rohingya-keyboards
+          signing-policy-slug: release-signing
+          artifact-configuration-slug: windows-installer
+          github-artifact-id: ${{ steps.installer.outputs.artifact-id }}
+          parameters: |
+            version: ${{ toJSON(needs.build.outputs.version) }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 10000
+          output-artifact-directory: signed-installer
+      - name: Keep the signed installer
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-installer-signed
+          path: signed-installer/*-Windows-Setup.exe
+          if-no-files-found: error
+
+  test-signed:
+    name: Check the signatures on Windows
+    needs: [build, sign]
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: windows-installer-signed
+          path: installer
+      - name: Install, check every signature, remove
+        shell: pwsh
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          $setup = Get-ChildItem installer -Filter '*-Windows-Setup.exe' | Select-Object -First 1
+          desktop\windows\tests\check-install.ps1 -Setup $setup.FullName -Version $env:VERSION -RequireSignature
+
+  draft-release:
+    name: Prepare a draft release
+    needs: [build, test, sign, test-signed]
+    # Runs for a tag when the installer was tested, and either signed and checked, or signing is not set up yet.
+    if: >-
+      always() && github.ref_type == 'tag' && needs.test.result == 'success' &&
+      (needs.test-signed.result == 'success' || (needs.sign.result == 'skipped' && vars.SIGNPATH_ORGANIZATION_ID == ''))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      SIGNED: ${{ needs.sign.result == 'success' }}
+      VERSION: ${{ needs.build.outputs.version }}
+      TAG: ${{ github.ref_name }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ needs.sign.result == 'success' && 'windows-installer-signed' || 'windows-installer-unsigned' }}
+          path: files
+      - name: Draft the release
+        run: |
+          (cd files && sha256sum -- *.exe > SHA256SUMS.txt)
+          if [ "$SIGNED" = true ]; then
+            line="Signed. Windows shows SignPath Foundation as the publisher. See the code signing policy in this repository."
+          else
+            line="**This installer is not signed yet.** Windows may warn before it runs. Compare its SHA-256 with SHA256SUMS.txt."
+          fi
+          {
+            echo "RLI Rohingya Phonetic $VERSION for Windows 10 and 11 (64-bit)."
+            echo
+            echo "$line"
+            echo
+            echo "Built by GitHub Actions from the source of this tag."
+          } > notes.md
+          gh release create "$TAG" files/* --draft --verify-tag --title "RLI Rohingya Phonetic $VERSION" --notes-file notes.md
