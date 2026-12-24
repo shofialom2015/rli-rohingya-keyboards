@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+  <parameters>
+    <parameter name="version" required="true" />
+  </parameters>
+  <zip-file>
+    <pe-file-set product-name="RLI Rohingya Phonetic" product-version="${version}" company-name="Shofi Alom">
+      <include path="RLIRohingyaPhonetic-x86_64.dll" />
+      <include path="RLIRohingyaPhonetic-i686.dll" />
+      <include path="RLIRohingyaPhoneticSettings.exe" />
+      <include path="RLIRohingyaPhoneticAddLanguage.exe" />
+      <include path="Uninstall.exe" />
+      <for-each>
+        <authenticode-sign description="RLI Rohingya Phonetic" description-url="https://github.com/shofialom2015/rli-rohingya-keyboards" />
+      </for-each>
+    </pe-file-set>
+  </zip-file>
+</artifact-configuration>
