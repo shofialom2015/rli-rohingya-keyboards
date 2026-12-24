@@ -31,7 +31,7 @@ for T in x86_64 i686; do
   $T-w64-mingw32-windres icon.rc -O coff -o out/icon-$T.res
   $T-w64-mingw32-g++ -O2 -std=c++17 -shared -static -static-libgcc -static-libstdc++ -municode -Wall \
     -o out/RLIRohingyaPhonetic-$T.dll tip.cpp out/icon-$T.res tip.def ../target/$T-pc-windows-gnu/release/librsk_desktop.a \
-    -lole32 -loleaut32 -luuid -ladvapi32 -lgdi32 -luser32 -lws2_32 -luserenv -lntdll -lbcrypt -Wl,--gc-sections -s
+    -lole32 -loleaut32 -luuid -ladvapi32 -lgdi32 -luser32 -lws2_32 -luserenv -lntdll -lsynchronization -lbcrypt -Wl,--gc-sections -s
 done
 # Settings app (Start menu): word suggestions and line direction on/off
 x86_64-w64-mingw32-windres settings.rc -O coff -o out/settings.res
@@ -61,5 +61,5 @@ else
 fi
 ls -la out/*.dll out/*.exe
 # Test programs (run on Windows): engine answers for every key, and the real TSF typing test
-x86_64-w64-mingw32-gcc -O2 -static -o out/vktest.exe test/vktest.c ../target/x86_64-pc-windows-gnu/release/librsk_desktop.a -lws2_32 -luserenv -lntdll -lbcrypt
+x86_64-w64-mingw32-gcc -O2 -static -o out/vktest.exe test/vktest.c ../target/x86_64-pc-windows-gnu/release/librsk_desktop.a -lws2_32 -luserenv -lntdll -lsynchronization -lbcrypt
 x86_64-w64-mingw32-g++ -O2 -std=c++17 -static -o out/tsftest.exe test/tsftest.cpp -lole32 -luuid -lgdi32
