@@ -1,8 +1,8 @@
-# Privacy Policy: RLI Rohingya Phonetic Keyboard
+# Privacy Policy: Rohingya Phonetic Keyboard
 
 Effective date: 22 December 2026
 
-RLI Rohingya Phonetic Keyboard is a keyboard for typing the Rohingya Script, published by Shofi Alom, Founder of the
+Rohingya Phonetic Keyboard is a keyboard for typing the Rohingya Script, published by Shofi Alom, Founder of the
 Rohingya Language Institute. The first sections cover the editions for Windows, macOS and Linux. The browser extension
 has its own section, [Browser extension and Chromebook](#browser-extension-and-chromebook). The remaining editions are
 described under [Other editions](#other-editions).

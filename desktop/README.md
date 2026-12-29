@@ -1,4 +1,4 @@
-# RLI Rohingya Phonetic Keyboard for computers
+# Rohingya Phonetic Keyboard for computers
 
 Version 2.0.9 for Windows, macOS and Linux.
 
@@ -87,6 +87,8 @@ On real systems: `linux/test/run.sh` types through a real IBus session; `windows
 macOS layout bundle.
 
 ## Installing
+
+The current versions still show the earlier name, RLI Rohingya Phonetic, in the keyboard list.
 
 - **Windows**: run the installer. It adds the Rohingya language with RLI Rohingya Phonetic and installs the font.
   Switch keyboards with Windows key + Space. Remove it in Settings > Apps. Silent install: `/S`.

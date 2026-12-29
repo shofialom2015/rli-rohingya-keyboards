@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Changed (name)
+
+- The keyboard is now named **Rohingya Phonetic Keyboard**. The earlier name was "RLI Rohingya Phonetic Keyboard". The
+  documentation uses the new name; it follows inside each edition in a coming version. The layout is unchanged.
+
 ### Added
 
 - Android keyboard app (build 47) with its engine bridge `engine-rust/rsk-android`.

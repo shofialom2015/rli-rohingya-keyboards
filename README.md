@@ -1,4 +1,4 @@
-# RLI Rohingya Phonetic Keyboard
+# Rohingya Phonetic Keyboard
 
 [![CI](https://github.com/shofialom2015/rli-rohingya-keyboards/actions/workflows/ci.yml/badge.svg)](https://github.com/shofialom2015/rli-rohingya-keyboards/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
@@ -34,7 +34,7 @@ from right to left and is encoded in Unicode in the block **Hanifi Rohingya, U+1
 
 ## About the keyboard
 
-RLI Rohingya Phonetic Keyboard is a **QWERTY-based phonetic keyboard**: every Rohingya letter sits on the English (US QWERTY)
+Rohingya Phonetic Keyboard is a **QWERTY-based phonetic keyboard**: every Rohingya letter sits on the English (US QWERTY)
 key with the same or the closest sound, so anyone who can type English can type Rohingya at once.
 
 | Key | Types | | Key | Types |
@@ -53,9 +53,12 @@ key with the same or the closest sound, so anyone who can type English can type 
 
 The complete key reference is in [`docs/layout.md`](docs/layout.md).
 
+The keyboard was published until December 2026 as "RLI Rohingya Phonetic Keyboard". Versions released under that name
+still show "RLI Rohingya Phonetic" in the keyboard list; the new name follows in a coming version of each edition.
+
 ## Supported systems
 
-RLI Rohingya Phonetic is one keyboard for every device. Each edition uses the same layout and the same typing
+Rohingya Phonetic Keyboard is one keyboard for every device. Each edition uses the same layout and the same typing
 engine.
 
 | System | Edition | Source in this repository |
@@ -128,7 +131,7 @@ Phones, tablets, Chromebooks and browsers: see [`android/README.md`](android/REA
 The suggestion word list was compiled by Shofi Alom in collaboration with the Rohingya National Education Board
 (RNEB), of which he has been a senior member for seven years. The word list is not included in this repository.
 Builds from this source type exactly the same but offer no word suggestions
-([details](engine-rust/rsk-core/data/README.md)). The RLI installers and apps include the word list.
+([details](engine-rust/rsk-core/data/README.md)). The published installers and apps include the word list.
 
 ## Privacy and security
 
@@ -160,8 +163,8 @@ Credits:
 - Typeface: RLI Sans, published by Shofi Alom, based on Google's Noto Sans Hanifi Rohingya; licensed under the SIL
   Open Font License, Version 1.1 ([`desktop/fonts/OFL.txt`](desktop/fonts/OFL.txt))
 
-The names "RLI", "RLI Rohingya Phonetic Keyboard", "RLI Rohingya Phonetic" and "Rohingya Language Institute" identify the keyboards published by
-Shofi Alom and are not granted by the licence.
+The names "Rohingya Phonetic Keyboard", "RLI Rohingya Phonetic Keyboard" (its earlier name), "RLI" and "Rohingya
+Language Institute" identify the keyboards published by Shofi Alom and are not granted by the licence.
 
 ---
 
