@@ -134,7 +134,7 @@ W = open(WP, encoding='utf-8').read() if os.path.exists(WP) else ''
 hdr = (
     '/* Word list of Rohingya Phonetic, best words first (empty in the public source).\n'
     '   Do not edit by hand: copy the list to shared/words.txt and run tools/gen.py.\n'
-    '   Word list: Shofi Alom, in collaboration with the Rohingya National Education Board (RNEB). '
+    '   Word list: Shofi Alom. '
     'Keyboard: Designed, developed, and built by Shofi Alom, Founder of the Rohingya Language Institute. */\n'
 )
 open(os.path.join(ROOT, 'shared', 'rli-words.js'), 'w', encoding='utf-8').write(
