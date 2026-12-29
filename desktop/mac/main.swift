@@ -1,4 +1,4 @@
-// Rohingya Keyboard by RLI for Mac (InputMethodKit).
+// Rohingya Phonetic Keyboard for Mac (InputMethodKit).
 // Designed, developed, and built by Shofi Alom, Founder of the Rohingya Language Institute.
 import Cocoa
 import InputMethodKit

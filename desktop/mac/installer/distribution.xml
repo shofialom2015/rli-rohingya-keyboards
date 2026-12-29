@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <installer-gui-script minSpecVersion="2">
-    <title>RLI Rohingya Phonetic</title>
+    <title>Rohingya Phonetic Keyboard</title>
     <organization>org.rohingyalanguageinstitute</organization>
     <background file="background.png" alignment="bottomleft" scaling="none"/>
     <background-darkAqua file="background.png" alignment="bottomleft" scaling="none"/>
@@ -12,5 +12,5 @@
     <choices-outline><line choice="default"><line choice="com.shofialom.pkg.RLIRohingyaPhonetic"/></line></choices-outline>
     <choice id="default"/>
     <choice id="com.shofialom.pkg.RLIRohingyaPhonetic" visible="false"><pkg-ref id="com.shofialom.pkg.RLIRohingyaPhonetic"/></choice>
-    <pkg-ref id="com.shofialom.pkg.RLIRohingyaPhonetic" version="2.0.19" onConclusion="none">component.pkg</pkg-ref>
+    <pkg-ref id="com.shofialom.pkg.RLIRohingyaPhonetic" version="2.0.21" onConclusion="none">component.pkg</pkg-ref>
 </installer-gui-script>

@@ -1,8 +1,8 @@
-"""RLI Rohingya Phonetic: writes every static (no-engine) layout from layout.json.
+"""Rohingya Phonetic Keyboard: writes every static (no-engine) layout from layout.json.
 Designed, developed, and built by Shofi Alom, Founder of the Rohingya Language Institute.
 
   windows/klc/RLIRohg.klc                         Microsoft Keyboard Layout Creator source
-  mac/keylayout/RLI Rohingya Phonetic.bundle      macOS keyboard layout bundle (.keylayout + icon)
+  mac/keylayout/Rohingya Phonetic Keyboard.bundle      macOS keyboard layout bundle (.keylayout + icon)
   linux/xkb/symbols/rhg                           XKB symbols (X11 + Wayland)
   linux/xkb/rhg-evdev-layout.xml                  the <layout> entry for xkeyboard-config's evdev.xml
   linux/m17n/rhg-rli-phonetic.mim                 m17n input method (IBus-m17n, Fcitx5-m17n), with auto Sakin
@@ -15,9 +15,10 @@ H = os.path.dirname(os.path.abspath(__file__)); R = os.path.dirname(H)
 L = json.load(open(os.path.join(H, 'layout.json'), encoding='utf-8'))
 KEYS = [k for r in L['rows'] for k in r] + [L['space']]
 PAD = L['numpad']
-NAME = 'RLI Rohingya Phonetic'
+NAME = 'Rohingya Phonetic Keyboard'
+KLC_NAME = 'RLI Rohingya Phonetic'      # the Windows layout source keeps its name until the Windows edition is renamed
 CREDIT = 'Designed, developed, and built by Shofi Alom, Founder of the Rohingya Language Institute'
-VERSION = '2.0.7'
+VERSION = '2.0.21'
 def mk(p): os.makedirs(p, exist_ok=True); return p
 
 # ------------------------------------------------------------------ Windows .klc
@@ -39,7 +40,7 @@ def write_klc():
             if len(w) == 1: cols.append(w[0])
             else: cols.append('%%'); lig.append(f'{vk}\t{col}\t' + '\t'.join(w) + f'\t// {k[1]} -> U+{ord(v):04X}')
         lay.append(f'{SC[k[0]]:02x}\t{vk}\t0\t{cols[0]}\t{cols[1]}\t-1\t{cols[2]}\t{cols[3]}\t// {k[1]}')
-    klc = f'''KBD\tRLIRohg\t"{NAME}"
+    klc = f'''KBD\tRLIRohg\t"{KLC_NAME}"
 
 COPYRIGHT\t"{CREDIT}"
 
@@ -119,7 +120,7 @@ KEYNAME_EXT
 
 DESCRIPTIONS
 
-0409\t{NAME}
+0409\t{KLC_NAME}
 
 LANGUAGENAMES
 
@@ -295,7 +296,7 @@ def write_xkb():
 
 default partial alphanumeric_keys keypad_keys
 xkb_symbols "phonetic" {{
-    name[Group1] = "Rohingya ({NAME})";
+    name[Group1] = "{NAME}";
 
 ''' + '\n'.join(lines) + '\n\n' + '\n'.join(pad) + '''
 
@@ -310,7 +311,7 @@ xkb_symbols "phonetic" {{
   <configItem>
     <name>rhg</name>
     <shortDescription>rhg</shortDescription>
-    <description>Rohingya ({NAME})</description>
+    <description>{NAME}</description>
     <languageList>
       <iso639Id>rhg</iso639Id>
     </languageList>
@@ -378,7 +379,7 @@ def write_m17n():
 ;; (A, I, U, E, O), a Sakin is added after Ba Pa Tha Ta Ha Kha Fa Dha Sa Sha Ga La Wa Kinna-Wa Kinna-Ya, also
 ;; when Thossi sits on the letter, never when a tone mark (Tela, Har Bhai, Taana) is on it.
 ;; Needs surrounding text from the app.
-;; The Sakin key (Shift+Q) types a Sakin wherever it is pressed, after any letter (Sakin key freed, locked change confirmed 3 times by Shofi Alom, 20 Dec 2026).
+;; The Sakin key (Shift+S) types a Sakin wherever it is pressed, after any letter (Sakin key freed, locked change confirmed 3 times by Shofi Alom, 20 Dec 2026).
 ;; Enter is left to the application (m17n cannot add a Sakin and still pass Enter on); the RLI IBus engine does it.
 
 (input-method rhg rli-phonetic)

@@ -1,8 +1,8 @@
 #!/bin/sh
-# RLI Rohingya Phonetic: after installing, turn the keyboard on for the person signed in, so it is in the input
+# Rohingya Phonetic Keyboard: after installing, turn the keyboard on for the person signed in, so it is in the input
 # menu at once. Runs as root from the installer; the work is done as that person. Never fails the install.
 # Designed, developed, and built by Shofi Alom, Founder of the Rohingya Language Institute.
-APP="/Library/Input Methods/RLI Rohingya Phonetic.app"
+APP="/Library/Input Methods/Rohingya Phonetic Keyboard.app"
 user=$(stat -f %Su /dev/console 2>/dev/null)
 if [ -n "$user" ] && [ "$user" != root ] && [ "$user" != loginwindow ]; then
   uid=$(id -u "$user")

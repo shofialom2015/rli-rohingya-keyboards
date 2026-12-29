@@ -30,24 +30,24 @@ for code, (p, s, _) in L.items():
         if ch and 0x10D00 <= ord(ch) <= 0x10D1B:
             out.append([[[MACK[code], mods], [49, 0]], ch + ' '])          # no vowel sign in the word: no Sakin
             out.append([[[A, 0], [MACK[code], mods], [49, 0]], VOWEL_A + ch + (SAKIN if ord(ch) in TAKES else '') + ' '])
-B, V, E, Q, PERIOD = MACK['KeyB'], MACK['KeyV'], MACK['KeyE'], MACK['KeyQ'], MACK['Period']
+B, V, TELA_KEY, SAKIN_KEY, PERIOD = MACK['KeyB'], MACK['KeyV'], MACK['KeyF'], MACK['KeyS'], MACK['Period']
 out += [[[[A, 0], [B, 0], [V, SHIFT], [49, 0]], VOWEL_A + '\U00010D01\U00010D27\U00010D22 '],   # Thossi -> Sakin
-        [[[A, 0], [B, 0], [E, SHIFT], [49, 0]], VOWEL_A + '\U00010D01\U00010D25 '],               # Tela -> no Sakin
-        [[[A, 0], [B, 0], [Q, SHIFT], [49, 0]], VOWEL_A + '\U00010D01\U00010D22 '],               # typed by hand: not doubled
+        [[[A, 0], [B, 0], [TELA_KEY, SHIFT], [49, 0]], VOWEL_A + '\U00010D01\U00010D25 '],               # Tela -> no Sakin
+        [[[A, 0], [B, 0], [SAKIN_KEY, SHIFT], [49, 0]], VOWEL_A + '\U00010D01\U00010D22 '],               # typed by hand: not doubled
         [[[A, 0], [B, 0], [PERIOD, 0]], VOWEL_A + '\U00010D01\U00010D22\u06D4'],                 # full stop ends the word
         [[[A, 0], [B, 0], [49, 0], [49, 0]], VOWEL_A + '\U00010D01\U00010D22  '],                 # second space plain
         [[[A, 0], [49, 0], [B, 0], [49, 0]], VOWEL_A + ' \U00010D01 ']]              # vowel of the previous word
-# Sakin key freed (locked change confirmed 3 times by Shofi, 20 Dec 2026): Shift+Q types a Sakin wherever pressed
+# Sakin key freed (locked change confirmed 3 times by Shofi, 20 Dec 2026; on Shift+S since 29 Dec 2026): it types a Sakin wherever pressed
 for code, (p, s, _) in L.items():
     for mods, ch in ((0, p), (SHIFT, s)):
         if ch and 0x10D00 <= ord(ch) <= 0x10D1B:
-            out.append([[[MACK[code], mods], [Q, SHIFT]], ch + SAKIN])
-            out.append([[[MACK[code], mods], [V, SHIFT], [Q, SHIFT]], ch + '\U00010D27' + SAKIN])
+            out.append([[[MACK[code], mods], [SAKIN_KEY, SHIFT]], ch + SAKIN])
+            out.append([[[MACK[code], mods], [V, SHIFT], [SAKIN_KEY, SHIFT]], ch + '\U00010D27' + SAKIN])
             # typed by hand after one of the 13: no automatic Sakin is added on top at the space
-            out.append([[[A, 0], [MACK[code], mods], [Q, SHIFT], [49, 0]], VOWEL_A + ch + SAKIN + ' '])
-out += [[[[B, 0], [Q, SHIFT], [Q, SHIFT]], '\U00010D01' + SAKIN + SAKIN],       # pressed twice: twice
-        [[[B, 0], [E, SHIFT], [Q, SHIFT]], '\U00010D01\U00010D25' + SAKIN],       # after a tone mark
-        [[[Q, SHIFT], [49, 0]], SAKIN + ' '],                                    # start of the line
-        [[[A, 0], [B, 0], [49, 0], [Q, SHIFT]], VOWEL_A + '\U00010D01' + SAKIN + ' ' + SAKIN]]     # after a space
+            out.append([[[A, 0], [MACK[code], mods], [SAKIN_KEY, SHIFT], [49, 0]], VOWEL_A + ch + SAKIN + ' '])
+out += [[[[B, 0], [SAKIN_KEY, SHIFT], [SAKIN_KEY, SHIFT]], '\U00010D01' + SAKIN + SAKIN],       # pressed twice: twice
+        [[[B, 0], [TELA_KEY, SHIFT], [SAKIN_KEY, SHIFT]], '\U00010D01\U00010D25' + SAKIN],       # after a tone mark
+        [[[SAKIN_KEY, SHIFT], [49, 0]], SAKIN + ' '],                                    # start of the line
+        [[[A, 0], [B, 0], [49, 0], [SAKIN_KEY, SHIFT]], VOWEL_A + '\U00010D01' + SAKIN + ' ' + SAKIN]]     # after a space
 json.dump(out, open(sys.argv[1], 'w', encoding='utf-8'), ensure_ascii=False)
 print(len(out), 'expected key sequences')

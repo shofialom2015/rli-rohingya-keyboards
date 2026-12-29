@@ -1,5 +1,5 @@
 #!/bin/sh
-# RLI Rohingya Phonetic: before installing, remove the Noto Sans Hanifi Rohingya fonts (Regular and Bold) that
+# Rohingya Phonetic Keyboard: before installing, remove the Noto Sans Hanifi Rohingya fonts (Regular and Bold) that
 # versions 2.0.0 to 2.0.8 of this package placed in /Library/Fonts (RLI Sans replaces them). Only files this package
 # installed are removed, as shown by its installer receipt. Never fails the install.
 # Designed, developed, and built by Shofi Alom, Founder of the Rohingya Language Institute.
@@ -9,4 +9,10 @@ for old in Library/Fonts/NotoSansHanifiRohingya-Regular.ttf Library/Fonts/NotoSa
     rm -f "/$old"
   fi
 done
+# Up to 2.0.19 the keyboard was called "RLI Rohingya Phonetic". Its copy goes, so the keyboard is never listed twice.
+old="Library/Input Methods/RLI Rohingya Phonetic.app"
+if printf '%s\n' "$files" | grep -q "^$old"; then
+  pkill -f "/$old/Contents/MacOS/RLIRohingyaPhonetic" 2>/dev/null || true
+  rm -rf "/$old"
+fi
 exit 0

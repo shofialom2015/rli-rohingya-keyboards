@@ -1,4 +1,4 @@
-// macOS check of the plain layout bundle: registers "RLI Rohingya Phonetic.bundle", asks macOS for its
+// macOS check of the plain layout bundle: registers "Rohingya Phonetic Keyboard.bundle", asks macOS for its
 // compiled key table and types every key (UCKeyTranslate). Compares with expect.json (from layoutD.json).
 // Usage: swift keylayout-test.swift <bundle path> <expect.json>      Exit code 0 = PASS.
 import Carbon
@@ -20,7 +20,7 @@ for _ in 0..<20 {
     let all = TISCreateInputSourceList(nil, true)?.takeRetainedValue() as? [TISInputSource] ?? []
     src = all.first { s in
         let sid = prop(s, kTISPropertyInputSourceID) ?? ""
-        return (sid.hasPrefix(bundleID) || prop(s, kTISPropertyLocalizedName) == "RLI Rohingya Phonetic")
+        return (sid.hasPrefix(bundleID) || prop(s, kTISPropertyLocalizedName) == "Rohingya Phonetic Keyboard")
             && TISGetInputSourceProperty(s, kTISPropertyUnicodeKeyLayoutData) != nil
     }
     if src != nil { print("found:", prop(src!, kTISPropertyInputSourceID) ?? "?"); break }

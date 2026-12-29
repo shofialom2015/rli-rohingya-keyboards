@@ -1,6 +1,7 @@
 # Builds the Mac input method and its installer package from this branch on one of GitHub's own Mac machines,
-# checks the plain layout key by key in macOS, installs the package on that machine and keeps it as a download
-# of the run. The package is not signed with an Apple Developer ID and not notarised.
+# checks the plain layout key by key in macOS, installs the published 2.0.19 package and then this one over it
+# (the keyboard must be there once, under its new name) and keeps the package as a download of the run.
+# The package is not signed with an Apple Developer ID and not notarised here: that is done on the publisher's Mac.
 name: Mac installer
 
 on:
@@ -9,7 +10,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build:
@@ -24,9 +25,10 @@ jobs:
         working-directory: desktop
         run: |
           mkdir -p ~/Library/Keyboard\ Layouts
-          cp -R "mac/keylayout/RLI Rohingya Phonetic.bundle" ~/Library/Keyboard\ Layouts/
+          cp -R "mac/keylayout/Rohingya Phonetic Keyboard.bundle" ~/Library/Keyboard\ Layouts/
           python3 mac/test/make-expect.py /tmp/expect.json
-          swift mac/test/keylayout-test.swift ~/Library/Keyboard\ Layouts/"RLI Rohingya Phonetic.bundle" /tmp/expect.json
+          swift mac/test/keylayout-test.swift ~/Library/Keyboard\ Layouts/"Rohingya Phonetic Keyboard.bundle" /tmp/expect.json
+          rm -rf ~/Library/Keyboard\ Layouts/"Rohingya Phonetic Keyboard.bundle"
       - name: Engine tests
         working-directory: desktop
         run: cargo test -p rsk-desktop
@@ -34,40 +36,34 @@ jobs:
         working-directory: desktop/mac
         run: |
           plutil -lint Info.plist
+          bash -n sign-mac.sh
           bash build-mac.sh --no-install
-          ls -l build/RLI-Rohingya-Phonetic-*-macOS.pkg
-          shasum -a 256 build/RLI-Rohingya-Phonetic-*-macOS.pkg
-          pkgutil --payload-files build/RLI-Rohingya-Phonetic-*-macOS.pkg
-          lipo -info "build/RLI Rohingya Phonetic.app/Contents/MacOS/RLIRohingyaPhonetic"
-          codesign --verify --deep --strict --verbose=2 "build/RLI Rohingya Phonetic.app"
-          pkgutil --check-signature build/RLI-Rohingya-Phonetic-*-macOS.pkg || true
-          spctl --assess --type install -vv build/RLI-Rohingya-Phonetic-*-macOS.pkg || true
-      - name: Install the package on this Mac and look at what it put there
+          ls -l build/Rohingya-Phonetic-Keyboard-*-macOS.pkg
+          shasum -a 256 build/Rohingya-Phonetic-Keyboard-*-macOS.pkg
+          pkgutil --payload-files build/Rohingya-Phonetic-Keyboard-*-macOS.pkg
+          lipo -info "build/Rohingya Phonetic Keyboard.app/Contents/MacOS/RLIRohingyaPhonetic"
+          codesign --verify --deep --strict --verbose=2 "build/Rohingya Phonetic Keyboard.app"
+      - name: 'Upgrade: the published 2.0.19 package first, then this one'
         working-directory: desktop/mac
         run: |
-          sudo installer -pkg build/RLI-Rohingya-Phonetic-*-macOS.pkg -target / -verbose
-          test -x "/Library/Input Methods/RLI Rohingya Phonetic.app/Contents/MacOS/RLIRohingyaPhonetic"
+          git fetch -q --depth 1 origin mac-builds
+          git show FETCH_HEAD:mac/2.0.19/RLI-Rohingya-Phonetic-2.0.19-macOS.pkg > /tmp/old.pkg
+          echo "d25f2b17bd0f55a4ce8d66d118c5b4755f8fcdd2b13eb4776769b606d8b2b933  /tmp/old.pkg" | shasum -a 256 -c
+          sudo installer -pkg /tmp/old.pkg -target /
+          ls "/Library/Input Methods"
+          swift test/list-sources.swift
+          sudo installer -pkg build/Rohingya-Phonetic-Keyboard-*-macOS.pkg -target / -verbose
+          ls "/Library/Input Methods"
+          test ! -e "/Library/Input Methods/RLI Rohingya Phonetic.app"
+          test -x "/Library/Input Methods/Rohingya Phonetic Keyboard.app/Contents/MacOS/RLIRohingyaPhonetic"
           test -f /Library/Fonts/RLISans-Regular.ttf
-          plutil -p "/Library/Input Methods/RLI Rohingya Phonetic.app/Contents/Info.plist" | grep -i version
-          "/Library/Input Methods/RLI Rohingya Phonetic.app/Contents/MacOS/RLIRohingyaPhonetic" --enable && echo "turned on: yes" || echo "turned on: no (exit $?)"
+          plutil -p "/Library/Input Methods/Rohingya Phonetic Keyboard.app/Contents/Info.plist" | grep -i -E "version|BundleName|DisplayName"
+          "/Library/Input Methods/Rohingya Phonetic Keyboard.app/Contents/MacOS/RLIRohingyaPhonetic" --enable && echo "turned on: yes" || echo "turned on: no (exit $?)"
+          swift test/list-sources.swift
+          pgrep -fl RLIRohingyaPhonetic || echo "no keyboard process running"
           sw_vers
-      - name: Keep the checked package on the branch mac-builds
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          pkg=$(ls desktop/mac/build/RLI-Rohingya-Phonetic-*-macOS.pkg)
-          version=$(plutil -extract CFBundleShortVersionString raw desktop/mac/Info.plist)
-          work=$(mktemp -d)
-          git -C "$work" init -q -b mac-builds
-          mkdir -p "$work/mac/$version"
-          cp "$pkg" "$work/mac/$version/"
-          (cd "$work/mac/$version" && shasum -a 256 *.pkg > SHA256.txt && cat SHA256.txt)
-          git -C "$work" add -A
-          git -C "$work" -c user.name="Shofi Alom" -c user.email="115326538+shofialom2015@users.noreply.github.com" commit -q -m "Mac $version: first beta package, built from $GITHUB_SHA"
-          git -C "$work" push -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" mac-builds
-          git -C "$work" rev-parse HEAD
       - uses: actions/upload-artifact@v4
         with:
           name: mac-installer
-          path: desktop/mac/build/RLI-Rohingya-Phonetic-*-macOS.pkg
+          path: desktop/mac/build/Rohingya-Phonetic-Keyboard-*-macOS.pkg
           if-no-files-found: error

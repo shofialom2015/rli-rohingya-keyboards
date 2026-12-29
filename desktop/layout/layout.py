@@ -1,8 +1,8 @@
-"""RLI Rohingya Phonetic: computer layout (Option D, LOCKED 19 Dec 2026).
+"""RLI Rohingya Phonetic: computer layout (Option D, locked copy v9 of 29 Dec 2026).
 Designed, developed, and built by Shofi Alom, Founder of the Rohingya Language Institute.
 
 Reads layoutD.json (the locked design, copied unchanged from
-LOCKED-design-2026-12-20-v5/source/layoutD.json, same file as the first locked copy; its SHA-256 is checked below) and writes
+LOCKED-design-2026-12-29-v9/source/layoutD.json; its SHA-256 is checked below) and writes
 layout.json, the table every platform build is generated from.
 
 Rows: (key id, English label, plain, Shift, AltGr/Option, AltGr/Option+Shift). None = types nothing.
@@ -13,7 +13,7 @@ Rules that are not in layoutD.json itself, all from the locked design:
 No layout change here without Shofi Alom's three confirmations (keyboard-design-LOCKED)."""
 import hashlib, json, os
 H = os.path.dirname(os.path.abspath(__file__))
-LOCKED_SHA = '0ecf8692556ca15413a6cafd05b41dfb4bcf5f76b12b91b1ca8606c2264d41ac'
+LOCKED_SHA = '057542dfa9205d3ab17307299734170541a9c6d32572b6b8b265c285d8aaa79f'
 raw = open(os.path.join(H, 'layoutD.json'), 'rb').read()
 assert hashlib.sha256(raw).hexdigest() == LOCKED_SHA, 'layoutD.json is not the locked design'
 D = json.loads(raw)

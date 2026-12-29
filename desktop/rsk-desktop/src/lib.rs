@@ -162,17 +162,17 @@ mod tests {
     }
     #[test]
     fn option_d_locked_layout() {
-        // Every key of the LOCKED Option D design (layoutD.json, 19 Dec 2026), plain and Shift.
+        // Every key of the locked Option D design (layoutD.json, locked copy v9 of 29 Dec 2026), plain and Shift.
         let want: &[(&str, Option<&str>, Option<&str>)] = &[
             ("OEM_3", None, None),
-            ("Q", Some("\u{10D1B}"), Some("\u{10D22}")), ("W", Some("\u{10D16}"), Some("\u{10D17}")),
-            ("E", Some("\u{10D20}"), Some("\u{10D25}")), ("R", Some("\u{10D0C}"), Some("\u{10D0D}")),
+            ("Q", Some("\u{10D1B}"), None), ("W", Some("\u{10D16}"), Some("\u{10D17}")),
+            ("E", Some("\u{10D20}"), None), ("R", Some("\u{10D0C}"), Some("\u{10D0D}")),
             ("T", Some("\u{10D03}"), Some("\u{10D04}")), ("Y", Some("\u{10D18}"), Some("\u{10D19}")),
             ("U", Some("\u{10D1F}"), None), ("I", Some("\u{10D1E}"), None), ("O", Some("\u{10D21}"), None),
             ("P", Some("\u{10D02}"), None), ("OEM_4", Some("]"), Some("}")), ("OEM_6", Some("["), Some("{")),
             ("OEM_5", Some("\\"), Some("|")),
-            ("A", Some("\u{10D1D}"), Some("\u{10D26}")), ("S", Some("\u{10D0F}"), None),
-            ("D", Some("\u{10D0A}"), Some("\u{10D0B}")), ("F", Some("\u{10D09}"), None),
+            ("A", Some("\u{10D1D}"), Some("\u{10D26}")), ("S", Some("\u{10D0F}"), Some("\u{10D22}")),
+            ("D", Some("\u{10D0A}"), Some("\u{10D0B}")), ("F", Some("\u{10D09}"), Some("\u{10D25}")),
             ("G", Some("\u{10D12}"), Some("\u{10D1A}")), ("H", Some("\u{10D07}"), Some("\u{10D24}")),
             ("J", Some("\u{10D05}"), None), ("K", Some("\u{10D11}"), Some("\u{10D08}")), ("L", Some("\u{10D13}"), None),
             ("OEM_1", Some("\u{61B}"), Some(":")), ("OEM_7", Some("'"), Some("\"")),

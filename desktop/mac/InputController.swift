@@ -1,4 +1,4 @@
-// RLI Rohingya Phonetic for Mac: one key press -> the RLI engine (rsk.h) -> text in the app.
+// Rohingya Phonetic Keyboard for Mac: one key press -> the RLI engine (rsk.h) -> text in the app.
 // Nothing typed is stored or sent; there is no network code.
 import Cocoa
 import InputMethodKit
