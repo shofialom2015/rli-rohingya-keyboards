@@ -43,7 +43,11 @@ ditto --norsrc --noextattr "$APP" "$ROOT/Library/Input Methods/$NAME.app"
 cp ../fonts/RLISans-Regular.ttf "$ROOT/Library/Fonts/"   # see ../fonts/SOURCE.md
 PKG="build/Rohingya-Phonetic-Keyboard-$V-macOS.pkg"
 # 1. component package, 2. installer with the RLI logo, welcome and finish pages (installer/)
-pkgbuild --root "$ROOT" --identifier com.shofialom.pkg.RLIRohingyaPhonetic --version $V \
+# The keyboard is installed where this package says, not where macOS finds an earlier copy of it: an upgrade
+# from "RLI Rohingya Phonetic.app" would otherwise keep the old name (measured on macOS 26, 29 Dec 2026).
+pkgbuild --analyze --root "$ROOT" build/component.plist >/dev/null
+plutil -replace 0.BundleIsRelocatable -bool NO build/component.plist
+pkgbuild --root "$ROOT" --component-plist build/component.plist --identifier com.shofialom.pkg.RLIRohingyaPhonetic --version $V \
   --install-location / --scripts installer/scripts build/component.pkg   # postinstall turns the keyboard on
 productbuild --distribution installer/distribution.xml --resources installer --package-path build \
   ${SIGN_PKG:+--sign "$SIGN_PKG"} "$PKG"

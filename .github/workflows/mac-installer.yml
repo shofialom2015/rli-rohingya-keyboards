@@ -41,6 +41,7 @@ jobs:
           ls -l build/Rohingya-Phonetic-Keyboard-*-macOS.pkg
           shasum -a 256 build/Rohingya-Phonetic-Keyboard-*-macOS.pkg
           pkgutil --payload-files build/Rohingya-Phonetic-Keyboard-*-macOS.pkg
+          plutil -p build/component.plist
           lipo -info "build/Rohingya Phonetic Keyboard.app/Contents/MacOS/RLIRohingyaPhonetic"
           codesign --verify --deep --strict --verbose=2 "build/Rohingya Phonetic Keyboard.app"
       - name: 'Upgrade: the published 2.0.19 package first, then this one'
