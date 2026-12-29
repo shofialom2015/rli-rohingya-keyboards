@@ -1,4 +1,4 @@
-// RLI Rohingya Phonetic: native key view (UIKit). Shared by the keyboard extension and the test harness.
+// Rohingya Phonetic Keyboard: native key view (UIKit). Shared by the keyboard extension and the test harness.
 // Designed, developed, and built by Shofi Alom, Founder of the Rohingya Language Institute.
 import UIKit
 import CoreText

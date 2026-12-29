@@ -1,4 +1,4 @@
-// RLI Rohingya Phonetic: typing engine.
+// Rohingya Phonetic Keyboard: typing engine.
 // Designed, developed, and built by Shofi Alom, Founder of the Rohingya Language Institute.
 // The rules run in the Rust engine (rsk-core, static library RskCore). This file holds the letter classes used
 // by the keys and a thin, bounds-checked bridge to the engine. No file, no network, no storage of typed text.

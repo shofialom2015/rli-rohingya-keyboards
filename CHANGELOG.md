@@ -6,11 +6,13 @@
 
 - The keyboard is now named **Rohingya Phonetic Keyboard**. The earlier name was "RLI Rohingya Phonetic Keyboard". The
   documentation uses the new name; it follows inside each edition in a coming version. The layout is unchanged.
+- iPhone and iPad 1.0.1 (build 14): the app uses the new name. The Home Screen, Settings and the globe-key list show the
+  short form "Rohingya Phonetic".
 
 ### Added
 
 - Android keyboard app (build 47) with its engine bridge `engine-rust/rsk-android`.
-- iPhone and iPad keyboard app (build 14) with its engine interface `engine-rust/rsk-ffi` and `build-ios.sh`.
+- iPhone and iPad keyboard app with its engine interface `engine-rust/rsk-ffi` and `build-ios.sh`.
 - Browser extension (Chrome, Edge, Brave, Opera, Vivaldi, Firefox, Safari), Chromebook input method and Keyman
   keyboard, version 1.3.5.
 - Continuous integration for the new engine crates and for the browser and Chromebook editions.

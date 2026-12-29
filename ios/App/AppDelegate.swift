@@ -1,4 +1,4 @@
-// RLI Rohingya Phonetic: container application.
+// Rohingya Phonetic Keyboard: container application.
 // Designed, developed, and built by Shofi Alom, Founder of the Rohingya Language Institute.
 import UIKit
 import WebKit

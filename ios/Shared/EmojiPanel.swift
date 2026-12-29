@@ -1,4 +1,4 @@
-// RLI Rohingya Phonetic: the emoji page. Every emoji in nine groups, a recent list, and skin tones on hold.
+// Rohingya Phonetic Keyboard: the emoji page. Every emoji in nine groups, a recent list, and skin tones on hold.
 // Designed, developed, and built by Shofi Alom, Founder of the Rohingya Language Institute.
 // Only emoji that this iPhone or iPad can draw are shown. The recent list stays on the device (never sent anywhere).
 import UIKit

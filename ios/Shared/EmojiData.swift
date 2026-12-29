@@ -1,4 +1,4 @@
-// RLI Rohingya Phonetic: the full Unicode emoji list (Emoji 17.0, 9 groups), the same list as the Android keyboard.
+// Rohingya Phonetic Keyboard: the full Unicode emoji list (Emoji 17.0, 9 groups), the same list as the Android keyboard.
 // Generated from emoji.json (app-v18-emoji/gen.py). One line per emoji: the emoji, then its five skin tones if it has them.
 // "G<tab>name" starts a group. Nothing here is read from or sent to the network.
 enum EmojiData {

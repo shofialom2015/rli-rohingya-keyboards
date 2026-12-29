@@ -1,4 +1,4 @@
-// RLI Rohingya Phonetic: keyboard extension.
+// Rohingya Phonetic Keyboard: keyboard extension.
 // Full Access is not requested. The extension has no network access and stores nothing that is typed.
 import UIKit
 
