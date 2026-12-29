@@ -2,7 +2,7 @@
 //!
 //! Designed, developed, and built by Shofi Alom, Founder of the Rohingya Language Institute.
 //!
-//! The standard computer layout ([`keymap`]) on top of the same engine as the
+//! The official computer layout ([`keymap`]) on top of the same engine as the
 //! phone keyboard (`rsk-core`): automatic Sakin, the long dash, three dots.
 //! Each platform shell (Windows TSF, macOS InputMethodKit, Linux IBus) only
 //! turns its own key code into a key number, gives the text before the cursor
@@ -161,46 +161,26 @@ mod tests {
         keymap::KEYS.iter().position(|x| x.0 == id).unwrap()
     }
     #[test]
-    fn layout_matches_frozen_layout_1_0() {
-        // Every key of the frozen layout 1.0 (layoutD.json), plain and Shift.
+    fn option_d_locked_layout() {
+        // Every key of the LOCKED Option D design (layoutD.json, 19 Dec 2026), plain and Shift.
         let want: &[(&str, Option<&str>, Option<&str>)] = &[
             ("OEM_3", None, None),
-            ("Q", Some("\u{10D1B}"), Some("\u{10D22}")),
-            ("W", Some("\u{10D16}"), Some("\u{10D17}")),
-            ("E", Some("\u{10D20}"), Some("\u{10D25}")),
-            ("R", Some("\u{10D0C}"), Some("\u{10D0D}")),
-            ("T", Some("\u{10D03}"), Some("\u{10D04}")),
-            ("Y", Some("\u{10D18}"), Some("\u{10D19}")),
-            ("U", Some("\u{10D1F}"), None),
-            ("I", Some("\u{10D1E}"), None),
-            ("O", Some("\u{10D21}"), None),
-            ("P", Some("\u{10D02}"), None),
-            ("OEM_4", Some("]"), Some("}")),
-            ("OEM_6", Some("["), Some("{")),
+            ("Q", Some("\u{10D1B}"), Some("\u{10D22}")), ("W", Some("\u{10D16}"), Some("\u{10D17}")),
+            ("E", Some("\u{10D20}"), Some("\u{10D25}")), ("R", Some("\u{10D0C}"), Some("\u{10D0D}")),
+            ("T", Some("\u{10D03}"), Some("\u{10D04}")), ("Y", Some("\u{10D18}"), Some("\u{10D19}")),
+            ("U", Some("\u{10D1F}"), None), ("I", Some("\u{10D1E}"), None), ("O", Some("\u{10D21}"), None),
+            ("P", Some("\u{10D02}"), None), ("OEM_4", Some("]"), Some("}")), ("OEM_6", Some("["), Some("{")),
             ("OEM_5", Some("\\"), Some("|")),
-            ("A", Some("\u{10D1D}"), Some("\u{10D26}")),
-            ("S", Some("\u{10D0F}"), None),
-            ("D", Some("\u{10D0A}"), Some("\u{10D0B}")),
-            ("F", Some("\u{10D09}"), None),
-            ("G", Some("\u{10D12}"), Some("\u{10D1A}")),
-            ("H", Some("\u{10D07}"), Some("\u{10D24}")),
-            ("J", Some("\u{10D05}"), None),
-            ("K", Some("\u{10D11}"), Some("\u{10D08}")),
-            ("L", Some("\u{10D13}"), None),
-            ("OEM_1", Some("\u{61B}"), Some(":")),
-            ("OEM_7", Some("'"), Some("\"")),
-            ("Z", Some("\u{10D0E}"), None),
-            ("X", Some("\u{10D10}"), None),
-            ("C", Some("\u{10D06}"), None),
-            ("V", Some("\u{10D00}"), Some("\u{10D27}")),
-            ("B", Some("\u{10D01}"), None),
-            ("N", Some("\u{10D15}"), Some("\u{10D23}")),
-            ("M", Some("\u{10D14}"), None),
-            ("OEM_COMMA", Some("\u{60C}"), Some(">")),
-            ("OEM_PERIOD", Some("\u{6D4}"), Some("<")),
-            ("OEM_2", Some("/"), Some("\u{61F}")),
-            ("K9", Some("\u{10D39}"), Some(")")),
-            ("K0", Some("\u{10D30}"), Some("(")),
+            ("A", Some("\u{10D1D}"), Some("\u{10D26}")), ("S", Some("\u{10D0F}"), None),
+            ("D", Some("\u{10D0A}"), Some("\u{10D0B}")), ("F", Some("\u{10D09}"), None),
+            ("G", Some("\u{10D12}"), Some("\u{10D1A}")), ("H", Some("\u{10D07}"), Some("\u{10D24}")),
+            ("J", Some("\u{10D05}"), None), ("K", Some("\u{10D11}"), Some("\u{10D08}")), ("L", Some("\u{10D13}"), None),
+            ("OEM_1", Some("\u{61B}"), Some(":")), ("OEM_7", Some("'"), Some("\"")),
+            ("Z", Some("\u{10D0E}"), None), ("X", Some("\u{10D10}"), None), ("C", Some("\u{10D06}"), None),
+            ("V", Some("\u{10D00}"), Some("\u{10D27}")), ("B", Some("\u{10D01}"), None),
+            ("N", Some("\u{10D15}"), Some("\u{10D23}")), ("M", Some("\u{10D14}"), None),
+            ("OEM_COMMA", Some("\u{60C}"), Some(">")), ("OEM_PERIOD", Some("\u{6D4}"), Some("<")),
+            ("OEM_2", Some("/"), Some("\u{61F}")), ("K9", Some("\u{10D39}"), Some(")")), ("K0", Some("\u{10D30}"), Some("(")),
         ];
         for (id, p, s) in want {
             let x = keymap::KEYS[k(id)];
@@ -231,26 +211,28 @@ mod tests {
     }
     #[test]
     fn sakin_rule_all_letters() {
-        // Forever Sakin rule: 15 letters take it at word end, the other 13 never.
+        // Forever Sakin rule: 15 letters take it at the end of a word that has a vowel sign, the other 13 never.
         let takes = "\u{10D01}\u{10D02}\u{10D03}\u{10D04}\u{10D07}\u{10D08}\u{10D09}\u{10D0A}\u{10D0F}\u{10D10}\u{10D12}\u{10D13}\u{10D16}\u{10D17}\u{10D19}";
         let never = "\u{10D00}\u{10D05}\u{10D06}\u{10D0B}\u{10D0C}\u{10D0D}\u{10D0E}\u{10D11}\u{10D14}\u{10D15}\u{10D18}\u{10D1A}\u{10D1B}";
         let sp = k("SPACE");
+        let stem = "\u{10D01}\u{10D1D}"; // Ba, A
         for c in takes.chars() {
-            assert_eq!(ty(&c.to_string(), sp, N), format!("{}\u{10D22} ", c), "{:X}", c as u32);
+            assert_eq!(ty(&format!("{stem}{c}"), sp, N), format!("{stem}{c}\u{10D22} "), "{:X}", c as u32);
+            assert_eq!(ty(&c.to_string(), sp, N), format!("{c} "), "lone {:X}", c as u32);
         }
         for c in never.chars() {
-            assert_eq!(ty(&c.to_string(), sp, N), format!("{} ", c), "{:X}", c as u32);
+            assert_eq!(ty(&format!("{stem}{c}"), sp, N), format!("{stem}{c} "), "{:X}", c as u32);
         }
         // Full stop and comma end a word too
-        assert_eq!(ty("\u{10D01}", k("OEM_PERIOD"), N), "\u{10D01}\u{10D22}\u{6D4}");
+        assert_eq!(ty("\u{10D01}\u{10D1D}\u{10D01}", k("OEM_PERIOD"), N), "\u{10D01}\u{10D1D}\u{10D01}\u{10D22}\u{6D4}");
     }
     #[test]
     fn auto_sakin_on_space_and_enter() {
-        let ba = key_index(Platform::Linux, 48).unwrap(); // B = Ba
+        let ba = key_index(Platform::Linux, 48).unwrap(); // B = Ba (Option D)
         let sp = key_index(Platform::Linux, 57).unwrap();
-        let t = ty("", ba, N);
-        assert_eq!(t, "\u{10D01}");
-        assert_eq!(ty(&t, sp, N), "\u{10D01}\u{10D22} ");
+        let t = ty("\u{10D01}\u{10D1D}", ba, N);
+        assert_eq!(t, "\u{10D01}\u{10D1D}\u{10D01}");
+        assert_eq!(ty(&t, sp, N), "\u{10D01}\u{10D1D}\u{10D01}\u{10D22} ");
         assert_eq!(end_of_line(&t, Field::Text).unwrap().insert, "\u{10D22}");
         assert!(end_of_line(&t, Field::Plain).is_none());
     }
@@ -282,9 +264,6 @@ mod tests {
 
     #[test]
     fn suggestions_like_the_phone() {
-        if rsk_core::suggest::BUILT_IN_WORDS.trim().is_empty() {
-            return;
-        } // no word list in the public source
         let w = suggestions("\u{10D11}", 3, Field::Text);
         assert!(!w.is_empty() && w.len() <= 3, "{:?}", w);
         let ph = rsk_core::Suggester::built_in();
@@ -303,10 +282,8 @@ mod tests {
 
     #[test]
     fn founder_name_is_offered_whole() {
-        // The one two-word entry of the shared list: the founder's full name. The public source has no word list.
-        let Some(full) = rsk_core::suggest::BUILT_IN_WORDS.lines().find(|l| l.contains(' ')) else {
-            return;
-        };
+        // The one two-word entry of the shared list: the founder's full name.
+        let full = rsk_core::suggest::BUILT_IN_WORDS.lines().find(|l| l.contains(' ')).expect("full name in the list");
         let first = full.split(' ').next().unwrap();
         let begin = |n: usize| first.chars().take(n).collect::<String>();
         let s = |b: &str| suggestions(b, 3, Field::Text);

@@ -1,16 +1,16 @@
 #!/bin/bash
 # RLI Rohingya Phonetic for Mac. Run on a Mac with the Xcode command line tools:  bash build-mac.sh
 # Builds the input method "RLI Rohingya Phonetic.app" (automatic Sakin, Rust engine, Apple silicon + Intel),
-# then one installer package "RLI-Rohingya-Phonetic-2.0.9-macOS.pkg" that also carries the plain
+# then one installer package "RLI-Rohingya-Phonetic-2.0.19-macOS.pkg" that also carries the plain
 # keyboard layout bundle and the font. Designed, developed, and built by Shofi Alom, Founder of the Rohingya Language Institute.
 #
-# Optional signing (the publisher's Apple Developer account; nothing secret is stored here):
+# Optional signing (his own Apple Developer account; nothing secret is stored here):
 #   SIGN_APP="Developer ID Application: <name> (<team>)"  SIGN_PKG="Developer ID Installer: <name> (<team>)"
 #   NOTARY_PROFILE=<keychain profile made once with: xcrun notarytool store-credentials>
 #   --no-install  only build, do not install for this user
 set -e
 H=$(cd "$(dirname "$0")" && pwd); cd "$H"
-V=2.0.9; NAME="RLI Rohingya Phonetic"; APP="build/$NAME.app"
+V=2.0.19; NAME="RLI Rohingya Phonetic"; APP="build/$NAME.app"
 rm -rf build; mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 # Rust engine for both processors
 if [ ! -f lib/librsk_desktop-arm64.a ]; then

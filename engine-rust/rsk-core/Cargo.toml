@@ -4,7 +4,6 @@ version = "1.0.0"
 edition = "2021"
 description = "Rohingya Script keyboard engine: spelling rules, automatic Sakin, word suggestions, cursor steps. No network, no storage, no unsafe code."
 authors = ["Shofi Alom"]
-license = "MIT"
 publish = false
 
 [lib]

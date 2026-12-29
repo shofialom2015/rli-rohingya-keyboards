@@ -1,0 +1,58 @@
+# Builds the Mac input method and its installer package from this branch on one of GitHub's own Mac machines,
+# checks the plain layout key by key in macOS, installs the package on that machine and keeps it as a download
+# of the run. The package is not signed with an Apple Developer ID and not notarised.
+name: Mac installer
+
+on:
+  push:
+    branches: [mac-installer]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build, check and install on macOS
+    runs-on: macos-14
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: 'Plain layout: macOS loads it and every key types the locked design'
+        working-directory: desktop
+        run: |
+          mkdir -p ~/Library/Keyboard\ Layouts
+          cp -R "mac/keylayout/RLI Rohingya Phonetic.bundle" ~/Library/Keyboard\ Layouts/
+          python3 mac/test/make-expect.py /tmp/expect.json
+          swift mac/test/keylayout-test.swift ~/Library/Keyboard\ Layouts/"RLI Rohingya Phonetic.bundle" /tmp/expect.json
+      - name: Engine tests
+        working-directory: desktop
+        run: cargo test -p rsk-desktop
+      - name: Build the input method (Apple silicon + Intel) and the installer package
+        working-directory: desktop/mac
+        run: |
+          plutil -lint Info.plist
+          bash build-mac.sh --no-install
+          ls -l build/*.pkg
+          shasum -a 256 build/*.pkg
+          pkgutil --payload-files build/*.pkg
+          lipo -info "build/RLI Rohingya Phonetic.app/Contents/MacOS/RLIRohingyaPhonetic"
+          codesign --verify --deep --strict --verbose=2 "build/RLI Rohingya Phonetic.app"
+          pkgutil --check-signature build/*.pkg || true
+          spctl --assess --type install -vv build/*.pkg || true
+      - name: Install the package on this Mac and look at what it put there
+        working-directory: desktop/mac
+        run: |
+          sudo installer -pkg build/*.pkg -target / -verbose
+          test -x "/Library/Input Methods/RLI Rohingya Phonetic.app/Contents/MacOS/RLIRohingyaPhonetic"
+          test -f /Library/Fonts/RLISans-Regular.ttf
+          plutil -p "/Library/Input Methods/RLI Rohingya Phonetic.app/Contents/Info.plist" | grep -i version
+          "/Library/Input Methods/RLI Rohingya Phonetic.app/Contents/MacOS/RLIRohingyaPhonetic" --enable && echo "turned on: yes" || echo "turned on: no (exit $?)"
+          sw_vers
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mac-installer
+          path: desktop/mac/build/*.pkg
+          if-no-files-found: error
