@@ -1,9 +1,9 @@
 {
   "manifest_version": 3,
-  "name": "RLI Rohingya Phonetic Keyboard",
-  "short_name": "RLI Rohingya Phonetic",
+  "name": "Rohingya Phonetic Keyboard",
+  "short_name": "Rohingya Phonetic",
   "version": "1.0.0",
-  "description": "Rohingya Keyboard by RLI. A phonetic layout based on the US key positions. For Chromebooks.",
+  "description": "A phonetic keyboard for the Rohingya Script, based on the US key positions. For Chromebooks.",
   "author": "Shofi Alom, Founder of the Rohingya Language Institute",
   "minimum_chrome_version": "111",
   "permissions": [
@@ -15,7 +15,7 @@
   },
   "input_components": [
     {
-      "name": "RLI Rohingya Phonetic",
+      "name": "Rohingya Phonetic",
       "id": "rli_rohingya_phonetic",
       "language": [
         "rhg"

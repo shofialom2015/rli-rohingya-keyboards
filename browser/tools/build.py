@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Builds every browser package of RLI Rohingya Phonetic into dist/ (run tools/gen.py first).
+"""Builds every browser package of Rohingya Phonetic into dist/ (run tools/gen.py first).
 Designed, developed, and built by Shofi Alom, Founder of the Rohingya Language Institute."""
 
 import json
@@ -9,8 +9,8 @@ import zipfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 VERSION = '1.3.5'
-NAME = 'RLI Rohingya Phonetic Keyboard'
-DESC = 'Rohingya Keyboard by RLI. A phonetic layout based on the US key positions.'
+NAME = 'Rohingya Phonetic Keyboard'
+DESC = 'A phonetic keyboard for the Rohingya Script, based on the US key positions.'
 DIST = os.path.join(ROOT, 'dist')
 shutil.rmtree(DIST, ignore_errors=True)
 ICONS = {s: f'icons/{s}.png' for s in ('16', '32', '48', '128')}
@@ -20,18 +20,18 @@ def base():
     return {
         'manifest_version': 3,
         'name': NAME,
-        'short_name': 'RLI Rohingya Phonetic',
+        'short_name': 'Rohingya Phonetic',
         'version': VERSION,
         'description': DESC,
         'author': 'Shofi Alom',
         'icons': ICONS,
         'permissions': ['storage', 'scripting'],
         'host_permissions': ['<all_urls>'],
-        'action': {'default_title': 'RLI Rohingya Phonetic', 'default_popup': 'popup.html', 'default_icon': ICONS},
+        'action': {'default_title': 'Rohingya Phonetic', 'default_popup': 'popup.html', 'default_icon': ICONS},
         'commands': {
             'toggle-rli': {
                 'suggested_key': {'default': 'Alt+Shift+K', 'mac': 'MacCtrl+Shift+K'},
-                'description': 'Turn RLI Rohingya Phonetic on or off',
+                'description': 'Turn Rohingya Phonetic on or off',
             }
         },
         'content_scripts': [

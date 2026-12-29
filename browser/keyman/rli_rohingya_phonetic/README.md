@@ -1,5 +1,5 @@
-RLI Rohingya Phonetic Keyboard
-==============================
+Rohingya Phonetic Keyboard
+==========================
 
 Copyright © 2026 Shofi Alom, Founder of the Rohingya Language Institute
 
@@ -8,11 +8,11 @@ Founder of the Rohingya Language Institute | Senior Electrical Engineering Stude
 Published by Shofi Alom
 www.shofialom.com · www.rohingyalanguageinstitute.org
 
-Version 1.4
+Version 1.5
 
 Description
 -----------
-Rohingya Keyboard by RLI. A phonetic layout based on the US key positions,
+A phonetic keyboard based on the US key positions,
 for the Rohingya language in Rohingya Script (Unicode block U+10D00 to U+10D3F).
 
 * Letters sit on the US keys that sound the same (for example B = Ba, K = Ka, Shift+K = Kha).
@@ -22,8 +22,8 @@ for the Rohingya language in Rohingya Script (Unicode block U+10D00 to U+10D3F).
 * AltGr (right Alt), or Option on a Mac, types English (US).
 * Sakin is added automatically at the end of a word after the 15 letters that take it.
 * Marks (Harbhai, Tela, Taana, Thossi, Sakin, Nakhon Na) can be typed after any letter, with no restrictions.
-* Word suggestions on phones and tablets with the RLI Rohingya Phonetic word suggestions dictionary (shofialom.rhg.rliphonetic).
-* The same layout as the RLI Rohingya Phonetic apps for Android, iPhone, Windows, Mac, Linux and the browser extensions.
+* Word suggestions on phones and tablets with the Rohingya Phonetic word suggestions dictionary (shofialom.rhg.rliphonetic).
+* The same layout as the Rohingya Phonetic apps for Android, iPhone, Windows, Mac, Linux and the browser extensions.
 
 Links
 -----

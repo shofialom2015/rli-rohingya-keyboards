@@ -1,4 +1,4 @@
-/* RLI Rohingya Phonetic: typing engine shared by the browser extensions and the ChromeOS input method.
+/* Rohingya Phonetic: typing engine shared by the browser extensions and the ChromeOS input method.
    Layout 1.0: Shift on a key with no second letter types nothing, mirrored brackets, the ` key English only,
    AltGr/Option types English (US), Rohingya digits on the number row and number pad, automatic Sakin,
    no hidden direction marks (never U+200F / U+200E), and no mark restrictions: the Sakin key types a Sakin

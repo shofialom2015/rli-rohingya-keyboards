@@ -1,4 +1,4 @@
-/* RLI Rohingya Phonetic for web browsers: types Rohingya Script in any text box of any web page while the
+/* Rohingya Phonetic for web browsers: types Rohingya Script in any text box of any web page while the
    keyboard is ON (toolbar button, or Alt+Shift+K; Control+Shift+K on a Mac).
    Designed, developed, and built by Shofi Alom, Founder of the Rohingya Language Institute.
    Privacy: nothing typed is stored, logged or sent anywhere. The only stored value is ON or OFF.

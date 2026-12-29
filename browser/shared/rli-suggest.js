@@ -1,4 +1,4 @@
-/* RLI Rohingya Phonetic: word suggestions and the arithmetic answer, the SAME rules as the phone apps
+/* Rohingya Phonetic: word suggestions and the arithmetic answer, the SAME rules as the phone apps
    (Android and iPhone engine rsk-core: suggest.rs and calc.rs).
    Designed, developed, and built by Shofi Alom, Founder of the Rohingya Language Institute.
    The word list (RLI_WORDS, the phone apps' list) comes from rli-words.js or is passed to RLI_SUGGEST_MAKE.

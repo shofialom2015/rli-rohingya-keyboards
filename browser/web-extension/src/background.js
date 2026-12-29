@@ -1,4 +1,4 @@
-/* RLI Rohingya Phonetic: ON/OFF switch for the browser extension (toolbar popup, Alt+Shift+K; Control+Shift+K on a Mac).
+/* Rohingya Phonetic: ON/OFF switch for the browser extension (toolbar popup, Alt+Shift+K; Control+Shift+K on a Mac).
    Designed, developed, and built by Shofi Alom, Founder of the Rohingya Language Institute.
    Nothing typed ever reaches this file: it only hands the word list
    (the one word list shared by every RLI keyboard) and the suggestion font to the pages, where suggestions are worked out.
@@ -10,7 +10,7 @@ var act = api.action || api.browserAction;
 function show(on) {
   act.setBadgeText({ text: on ? 'ON' : '' });
   if (act.setBadgeBackgroundColor) act.setBadgeBackgroundColor({ color: '#0B6623' });
-  act.setTitle({ title: on ? 'RLI Rohingya Phonetic: ON (Alt+Shift+K to turn off)' : 'RLI Rohingya Phonetic: OFF (Alt+Shift+K to turn on)' });
+  act.setTitle({ title: on ? 'Rohingya Phonetic: ON (Alt+Shift+K to turn off)' : 'Rohingya Phonetic: OFF (Alt+Shift+K to turn on)' });
 }
 function read(cb) { api.storage.local.get('on', function (r) { cb(!!(r && r.on)); }); }
 function set(on) { api.storage.local.set({ on: on }); show(on); }

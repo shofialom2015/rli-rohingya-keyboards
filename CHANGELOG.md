@@ -8,6 +8,8 @@
   documentation uses the new name; it follows inside each edition in a coming version. The layout is unchanged.
 - iPhone and iPad 1.0.1 (build 14): the app uses the new name. The Home Screen, Settings and the globe-key list show the
   short form "Rohingya Phonetic".
+- Browser extension, Chromebook input method and Keyman keyboard 1.5: the source uses the new name, with the short form
+  in toolbars and keyboard lists. Ids and package file names are unchanged.
 
 ### Added
 

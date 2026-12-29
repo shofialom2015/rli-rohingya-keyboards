@@ -1,5 +1,5 @@
-/* RLI Rohingya Phonetic: ChromeOS input method (Chromebooks). Appears in Settings > Keyboard and inputs.
-   Same behaviour as every RLI Rohingya Phonetic keyboard (layout 1.0).
+/* Rohingya Phonetic: ChromeOS input method (Chromebooks). Appears in Settings > Keyboard and inputs.
+   Same behaviour as every Rohingya Phonetic keyboard (layout 1.0).
    Designed, developed, and built by Shofi Alom, Founder of the Rohingya Language Institute.
    Privacy: keys are turned into Rohingya Script on the device; nothing typed is stored, logged or sent.
    Word suggestions: the same word list and rules as the phone apps, shown in ChromeOS's own suggestion window. */

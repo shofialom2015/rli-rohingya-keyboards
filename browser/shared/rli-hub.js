@@ -1,4 +1,4 @@
-/* RLI Rohingya Phonetic: connection to the RLI Keyboard Hub (the one central backend of every RLI keyboard).
+/* Rohingya Phonetic: connection to the RLI Keyboard Hub (the one central backend of every RLI keyboard).
    Designed, developed, and built by Shofi Alom, Founder of the Rohingya Language Institute.
    What it does, and nothing more:
    1. Word updates: once a day it asks the hub "is there a newer word pack than N?" (sends only the keyboard name and N).

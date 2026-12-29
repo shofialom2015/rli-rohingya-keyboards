@@ -1,5 +1,9 @@
-RLI Rohingya Phonetic Keyboard Change History
-=============================================
+Rohingya Phonetic Keyboard Change History
+=========================================
+
+1.5 (2026-12-29)
+----------------
+* New name: Rohingya Phonetic Keyboard ("Rohingya Phonetic" in keyboard lists). By Shofi Alom, Founder of the Rohingya Language Institute | Senior Electrical Engineering Student, Western Michigan University | Software Developer | Rohingya Linguist and Advocate. Keys and rules unchanged.
 
 1.4 (2026-12-21)
 ----------------
