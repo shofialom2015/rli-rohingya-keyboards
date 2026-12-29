@@ -35,17 +35,17 @@ jobs:
         run: |
           plutil -lint Info.plist
           bash build-mac.sh --no-install
-          ls -l build/*.pkg
-          shasum -a 256 build/*.pkg
-          pkgutil --payload-files build/*.pkg
+          ls -l build/RLI-Rohingya-Phonetic-*-macOS.pkg
+          shasum -a 256 build/RLI-Rohingya-Phonetic-*-macOS.pkg
+          pkgutil --payload-files build/RLI-Rohingya-Phonetic-*-macOS.pkg
           lipo -info "build/RLI Rohingya Phonetic.app/Contents/MacOS/RLIRohingyaPhonetic"
           codesign --verify --deep --strict --verbose=2 "build/RLI Rohingya Phonetic.app"
-          pkgutil --check-signature build/*.pkg || true
-          spctl --assess --type install -vv build/*.pkg || true
+          pkgutil --check-signature build/RLI-Rohingya-Phonetic-*-macOS.pkg || true
+          spctl --assess --type install -vv build/RLI-Rohingya-Phonetic-*-macOS.pkg || true
       - name: Install the package on this Mac and look at what it put there
         working-directory: desktop/mac
         run: |
-          sudo installer -pkg build/*.pkg -target / -verbose
+          sudo installer -pkg build/RLI-Rohingya-Phonetic-*-macOS.pkg -target / -verbose
           test -x "/Library/Input Methods/RLI Rohingya Phonetic.app/Contents/MacOS/RLIRohingyaPhonetic"
           test -f /Library/Fonts/RLISans-Regular.ttf
           plutil -p "/Library/Input Methods/RLI Rohingya Phonetic.app/Contents/Info.plist" | grep -i version
@@ -54,5 +54,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: mac-installer
-          path: desktop/mac/build/*.pkg
+          path: desktop/mac/build/RLI-Rohingya-Phonetic-*-macOS.pkg
           if-no-files-found: error
