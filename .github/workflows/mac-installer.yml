@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -51,6 +51,21 @@ jobs:
           plutil -p "/Library/Input Methods/RLI Rohingya Phonetic.app/Contents/Info.plist" | grep -i version
           "/Library/Input Methods/RLI Rohingya Phonetic.app/Contents/MacOS/RLIRohingyaPhonetic" --enable && echo "turned on: yes" || echo "turned on: no (exit $?)"
           sw_vers
+      - name: Keep the checked package on the branch mac-builds
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          pkg=$(ls desktop/mac/build/RLI-Rohingya-Phonetic-*-macOS.pkg)
+          version=$(plutil -extract CFBundleShortVersionString raw desktop/mac/Info.plist)
+          work=$(mktemp -d)
+          git -C "$work" init -q -b mac-builds
+          mkdir -p "$work/mac/$version"
+          cp "$pkg" "$work/mac/$version/"
+          (cd "$work/mac/$version" && shasum -a 256 *.pkg > SHA256.txt && cat SHA256.txt)
+          git -C "$work" add -A
+          git -C "$work" -c user.name="Shofi Alom" -c user.email="115326538+shofialom2015@users.noreply.github.com" commit -q -m "Mac $version: first beta package, built from $GITHUB_SHA"
+          git -C "$work" push -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" mac-builds
+          git -C "$work" rev-parse HEAD
       - uses: actions/upload-artifact@v4
         with:
           name: mac-installer
