@@ -3,7 +3,7 @@
 #   language-name-trial.ps1 -Step read      prints what Windows says about the tags
 #   language-name-trial.ps1 -Step register  registers the custom locales
 #   language-name-trial.ps1 -Step list      adds the tag to the user's language list and prints the list
-param([ValidateSet('read', 'register', 'list', 'entry', 'picture', 'apply', 'before', 'command', 'show', 'control', 'define', 'add', 'picker', 'replace', 'region')][string]$Step = 'read', [string[]]$Tags = @('rhg-Rohg', 'rhg-Rohg-MM', 'rhg'), [string]$Name = 'screen')
+param([ValidateSet('read', 'register', 'list', 'entry', 'picture', 'apply', 'before', 'command', 'show', 'control', 'define', 'add', 'picker', 'replace', 'region', 'append', 'drop', 'tipoff', 'tipon')][string]$Step = 'read', [string[]]$Tags = @('rhg-Rohg', 'rhg-Rohg-MM', 'rhg'), [string]$Name = 'screen')
 
 $known = 'rhg', 'rhg-Rohg', 'rhg-Rohg-MM', 'qaa-Latn'
 
@@ -331,5 +331,41 @@ switch ($Step) {
                 } catch { "not defined $t as [${kind}]: $($_.Exception.Message)" }
             }
         }
+    }
+    'append' {
+        # The way Setup would do it: the tag is added to the list the person already has.
+        $list = Get-WinUserLanguageList
+        if (-not ($list | Where-Object { $_.LanguageTag -eq $Tags[0] })) { $list.Add($Tags[0]) }
+        Set-WinUserLanguageList $list -Force -WarningAction SilentlyContinue
+        "append: asked for [$($Tags[0])]"
+    }
+    'drop' {
+        $list = Get-WinUserLanguageList
+        $entry = $list | Where-Object { $_.LanguageTag -eq $Tags[0] } | Select-Object -First 1
+        if ($entry) { [void]$list.Remove($entry) }
+        Set-WinUserLanguageList $list -Force -WarningAction SilentlyContinue
+        "drop: [$($Tags[0])] found $([bool]$entry)"
+    }
+    'tipoff' {
+        # Our keyboard, and the plain layout Windows puts beside it, off the spare language numbers.
+        Add-Type -Namespace Trial -Name Input -MemberDefinition '[DllImport("input.dll", CharSet = CharSet.Unicode)] public static extern bool InstallLayoutOrTip(string id, uint flags);'
+        foreach ($l in (Get-WinUserLanguageList)) {
+            foreach ($m in @($l.InputMethodTips)) {
+                if ($m -match '^(2000|2400|2800|2C00):' -and ($m -like '*B9D4760F*' -or $m -match ':0000')) {
+                    "tipoff: $m from [$($l.LanguageTag)]: $([Trial.Input]::InstallLayoutOrTip($m, 1))"
+                }
+            }
+        }
+    }
+    'tipon' {
+        # Our keyboard under the number Windows gave the tag.
+        Add-Type -Namespace Trial -Name Input -MemberDefinition '[DllImport("input.dll", CharSet = CharSet.Unicode)] public static extern bool InstallLayoutOrTip(string id, uint flags);'
+        $number = (Get-ItemProperty "HKCU:\Control Panel\International\User Profile\$($Tags[0])" -ErrorAction SilentlyContinue).TransientLangId
+        if (-not $number) { "tipon: [$($Tags[0])] has no number"; break }
+        $id = '{0:X4}:{{B9D4760F-4C07-44E5-86C5-54B783A942D2}}{{0BF6E755-2B23-405A-9AD0-885B6636A4AB}}' -f $number
+        "tipon: $id $([Trial.Input]::InstallLayoutOrTip($id, 0))"
+        Start-Sleep -Seconds 2
+        $plain = '{0:X4}:00000409' -f $number
+        "tipon: plain layout off $plain $([Trial.Input]::InstallLayoutOrTip($plain, 1))"
     }
 }
