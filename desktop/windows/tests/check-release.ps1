@@ -20,7 +20,9 @@ function RunAndWait([string]$file, [string[]]$arguments, [int]$seconds) {
 function Signature([string]$file) { Get-AuthenticodeSignature -FilePath $file }
 # Windows PowerShell answers this on every Windows version; PowerShell 7 cannot on Windows Server 2022.
 function LanguageList {
-  powershell.exe -NoProfile -Command "Get-WinUserLanguageList | ForEach-Object { \$_.LanguageTag + '|' + (\$_.InputMethodTips -join ' ') }" |
+  $ask = 'Get-WinUserLanguageList | ForEach-Object { $_.LanguageTag + [char]124 + ($_.InputMethodTips -join [char]32) }'
+  $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($ask))
+  powershell.exe -NoProfile -EncodedCommand $encoded |
     ForEach-Object { $tag, $tips = $_.Split('|', 2); [pscustomobject]@{ LanguageTag = $tag; Tips = $tips } }
 }
 function Entries {
