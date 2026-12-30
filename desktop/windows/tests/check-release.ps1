@@ -18,6 +18,11 @@ function RunAndWait([string]$file, [string[]]$arguments, [int]$seconds) {
   return $p.ExitCode
 }
 function Signature([string]$file) { Get-AuthenticodeSignature -FilePath $file }
+# Windows PowerShell answers this on every Windows version; PowerShell 7 cannot on Windows Server 2022.
+function LanguageList {
+  powershell.exe -NoProfile -Command "Get-WinUserLanguageList | ForEach-Object { \$_.LanguageTag + '|' + (\$_.InputMethodTips -join ' ') }" |
+    ForEach-Object { $tag, $tips = $_.Split('|', 2); [pscustomobject]@{ LanguageTag = $tag; Tips = $tips } }
+}
 function Entries {
   $roots = 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall', 'HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall'
   Get-ChildItem $roots -ErrorAction SilentlyContinue | Get-ItemProperty | Where-Object { $_.DisplayName -like '*Rohingya*' }
@@ -40,6 +45,11 @@ if ($Before) {
   Check ((RunAndWait $Before @('/S') 180) -eq 0) 'the earlier version installed without an error'
   $old = @(Entries)
   Write-Host "Before the upgrade: $($old.Count) entry: $($old.DisplayName) $($old.DisplayVersion)"
+  if ($TypingTest) {
+    # For comparison only: the same key presses on the earlier version (its design differs in two keys).
+    Write-Host 'Typing on the earlier version:'
+    & (Resolve-Path $TypingTest).Path | ForEach-Object { Write-Host "  $_" }
+  }
 }
 
 $sig = Signature $Setup
@@ -74,9 +84,9 @@ $shortcuts = @(Get-ChildItem $menu -Recurse -Filter '*Rohingya*.lnk' -ErrorActio
 Write-Host "Start menu: $($shortcuts.Name -join ', ')"
 Check ($shortcuts.Count -eq 1 -and $shortcuts[0].BaseName -eq 'Rohingya Phonetic Keyboard Settings') 'the Start menu has one shortcut, under the new name'
 
-$list = Get-WinUserLanguageList
-$list | ForEach-Object { Write-Host "Language list: $($_.LanguageTag)  $($_.InputMethodTips -join ' ')" }
-Check (@($list | Where-Object { ($_.InputMethodTips -join ' ') -match 'B9D4760F' }).Count -eq 1) 'the keyboard is in the language list once'
+$list = @(LanguageList)
+$list | ForEach-Object { Write-Host "Language list: $($_.LanguageTag)  $($_.Tips)" }
+Check (@($list | Where-Object { $_.Tips -match 'B9D4760F' }).Count -eq 1) 'the keyboard is in the language list once'
 Check ($list[0].LanguageTag -like 'en*') 'English stays the first language'
 
 $log = Join-Path $env:ProgramData 'RLI Rohingya Phonetic\setup.log'
@@ -94,7 +104,7 @@ if (Test-Path (Join-Path $dir 'Uninstall.exe')) {
   for ($i = 0; $i -lt 60 -and (Test-Path $uninstallKey); $i++) { Start-Sleep -Seconds 1 }
   Check (@(Entries).Count -eq 0) 'uninstall removed the Installed apps entry'
   Check (-not (Test-Path "HKLM:\Software\Classes\CLSID\$clsid")) 'uninstall removed the 64-bit registration'
-  Check (@(Get-WinUserLanguageList | Where-Object { ($_.InputMethodTips -join ' ') -match 'B9D4760F' }).Count -eq 0) 'uninstall took the keyboard out of the language list'
+  Check (@(LanguageList | Where-Object { $_.Tips -match 'B9D4760F' }).Count -eq 0) 'uninstall took the keyboard out of the language list'
   if (Test-Path $dir) { Write-Host 'Left until the next restart:'; Get-ChildItem $dir | ForEach-Object { Write-Host "  $($_.Name)" } }
 }
 if ($failed) { Write-Host "$failed check(s) failed"; exit 1 }
