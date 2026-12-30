@@ -69,10 +69,10 @@ switch ($Step) {
         foreach ($t in 'rhg-Rohg-MM', 'rhg-Rohg', 'rhg') {
             $list = Get-WinUserLanguageList
             $before = $list.Count
-            try { $list.Add($t) } catch { "add $t refused: $($_.Exception.Message)"; continue }
+            try { $list.Add($t) } catch { "add ${t} refused: $($_.Exception.Message)"; continue }
             Set-WinUserLanguageList $list -Force -WarningAction SilentlyContinue
             $after = Get-WinUserLanguageList
-            "added $t: list had $before, has $($after.Count)"
+            "added ${t}: list had $before, has $($after.Count)"
         }
         foreach ($l in Get-WinUserLanguageList) {
             "entry tag [$($l.LanguageTag)] English [$($l.EnglishName)] own [$($l.Autonym)] name [$($l.LocalizedName)] methods [$($l.InputMethodTips -join ', ')]"
