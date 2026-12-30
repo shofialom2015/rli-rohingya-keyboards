@@ -72,7 +72,7 @@ Check (Test-Path (Join-Path $env:windir 'Fonts\RLISans-Regular.ttf')) 'the font 
 $menu = Join-Path $env:ProgramData 'Microsoft\Windows\Start Menu\Programs'
 $shortcuts = @(Get-ChildItem $menu -Recurse -Filter '*Rohingya*.lnk' -ErrorAction SilentlyContinue)
 Write-Host "Start menu: $($shortcuts.Name -join ', ')"
-Check ($shortcuts.Count -eq 1 -and $shortcuts[0].BaseName -eq 'Rohingya Phonetic Keyboard') 'the Start menu has one shortcut, under the new name'
+Check ($shortcuts.Count -eq 1 -and $shortcuts[0].BaseName -eq 'Rohingya Phonetic Keyboard Settings') 'the Start menu has one shortcut, under the new name'
 
 $list = Get-WinUserLanguageList
 $list | ForEach-Object { Write-Host "Language list: $($_.LanguageTag)  $($_.InputMethodTips -join ' ')" }
@@ -83,7 +83,8 @@ $log = Join-Path $env:ProgramData 'RLI Rohingya Phonetic\setup.log'
 if (Test-Path $log) { Write-Host '---- setup.log'; Get-Content $log | Write-Host; Write-Host '----' }
 
 if ($TypingTest) {
-  $typed = RunAndWait (Resolve-Path $TypingTest).Path @() 180
+  & (Resolve-Path $TypingTest).Path | ForEach-Object { Write-Host "  $_" }
+  $typed = $LASTEXITCODE
   Check ($typed -eq 0) "real key presses give the Rohingya text of the design (test program ended with $typed)"
 }
 
