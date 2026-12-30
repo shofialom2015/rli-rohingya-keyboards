@@ -57,6 +57,15 @@ switch ($Step) {
                 $b.TwoLetterISOLanguageName = 'rhg'
                 $b.ThreeLetterWindowsLanguageName = 'RHG'
                 $b.IsRightToLeft = $true
+                # The language's own name is not a property of the builder: it is set in the saved definition.
+                $file = Join-Path $env:TEMP "$($p.Tag).ldml"
+                if (Test-Path $file) { Remove-Item $file }
+                $b.Save($file)
+                $text = [IO.File]::ReadAllText($file)
+                ([regex]::Matches($text, '<[^<>]*Invariant[^<>]*>') | ForEach-Object { "definition line $($_.Value)" })
+                $text = $text.Replace('Invariant Language', 'Rohingya').Replace('Invariant Country', 'Myanmar')
+                [IO.File]::WriteAllText($file, $text)
+                $b = [Globalization.CultureAndRegionInfoBuilder]::CreateFromLdml($file)
                 $b.Register()
                 "registered $($p.Tag)"
             } catch {
@@ -66,13 +75,30 @@ switch ($Step) {
         Get-ChildItem "$env:windir\Globalization" -Filter *.nlp -ErrorAction SilentlyContinue | ForEach-Object { "file $($_.Name) $($_.Length) bytes" }
     }
     'list' {
-        foreach ($t in 'rhg-Rohg-MM', 'rhg-Rohg', 'rhg') {
-            $list = Get-WinUserLanguageList
-            $before = $list.Count
-            try { $list.Add($t) } catch { "add ${t} refused: $($_.Exception.Message)"; continue }
-            Set-WinUserLanguageList $list -Force -WarningAction SilentlyContinue
-            $after = Get-WinUserLanguageList
-            "added ${t}: list had $before, has $($after.Count)"
+        foreach ($t in 'rhg-Rohg', 'rhg-Rohg-MM', 'rhg') {
+            try {
+                $new = New-WinUserLanguageList $t
+                "new ${t}: tag [$($new[0].LanguageTag)] name [$($new[0].LocalizedName)] own [$($new[0].Autonym)] methods [$($new[0].InputMethodTips -join ', ')]"
+            } catch { "new ${t} refused: $($_.Exception.Message)" }
+            # Without a keyboard, then with a keyboard attached under each language number Windows could use.
+            foreach ($tip in '', '0409:00000409', '1000:00000409', '2000:00000409') {
+                $list = Get-WinUserLanguageList
+                $kept = @($list | Where-Object { $_.LanguageTag -notlike 'rhg*' -and $_.LanguageTag -notlike 'qaa*' })
+                $list = New-WinUserLanguageList $kept[0].LanguageTag
+                try {
+                    $list.Add($t)
+                    if ($tip) { $list[1].InputMethodTips.Clear(); $list[1].InputMethodTips.Add($tip) }
+                    Set-WinUserLanguageList $list -Force -WarningAction SilentlyContinue
+                } catch { "add ${t} with [$tip] refused: $($_.Exception.Message)"; continue }
+                foreach ($l in Get-WinUserLanguageList) {
+                    if ($l.LanguageTag -eq 'en-US') { continue }
+                    "add ${t} with [$tip]: entry tag [$($l.LanguageTag)] name [$($l.LocalizedName)] own [$($l.Autonym)] methods [$($l.InputMethodTips -join ', ')]"
+                }
+                if (@(Get-WinUserLanguageList).Count -lt 2) { "add ${t} with [$tip]: dropped" }
+                Get-ItemProperty 'HKCU:\Control Panel\International\User Profile\*' -ErrorAction SilentlyContinue | Where-Object { $_.PSChildName -ne 'en-US' } | ForEach-Object {
+                    "add ${t} with [$tip]: profile [$($_.PSChildName)] cached [$($_.CachedLanguageName)] number [$($_.TransientLangId)]"
+                }
+            }
         }
         foreach ($l in Get-WinUserLanguageList) {
             "entry tag [$($l.LanguageTag)] English [$($l.EnglishName)] own [$($l.Autonym)] name [$($l.LocalizedName)] methods [$($l.InputMethodTips -join ', ')]"
