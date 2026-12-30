@@ -236,10 +236,14 @@ switch ($Step) {
             $list = New-WinUserLanguageList 'en-US'
             $list.Add($t)
             Set-WinUserLanguageList $list -Force -WarningAction SilentlyContinue
-            $got = @(Get-WinUserLanguageList | Where-Object { $_.LanguageTag -ne 'en-US' })
+            $got = @((Get-WinUserLanguageList) | Where-Object { $_.LanguageTag -ne 'en-US' })
             if ($got.Count) {
                 $k = Get-ItemProperty "HKCU:\Control Panel\International\User Profile\$($got[0].LanguageTag)" -ErrorAction SilentlyContinue
-                "control ${t}: offered $offered; KEPT as [$($got[0].LanguageTag)] name [$($got[0].LocalizedName)] methods [$($got[0].InputMethodTips -join ', ')] number [$($k.TransientLangId)]"
+                foreach ($e in (Get-WinUserLanguageList)) {
+                    if ($e.LanguageTag -eq 'en-US') { continue }
+                    $k = Get-ItemProperty "HKCU:\Control Panel\International\User Profile\$($e.LanguageTag)" -ErrorAction SilentlyContinue
+                    "control ${t}: offered $offered; KEPT as [$($e.LanguageTag)] name [$($e.LocalizedName)] methods [$($e.InputMethodTips -join ', ')] number [$($k.TransientLangId)] cached [$($k.CachedLanguageName)]"
+                }
             } else { "control ${t}: offered $offered; DROPPED" }
         }
         Set-WinUserLanguageList (New-WinUserLanguageList 'en-US') -Force -WarningAction SilentlyContinue

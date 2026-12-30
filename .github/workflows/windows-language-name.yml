@@ -43,18 +43,18 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-2025, windows-11-arm]
+        os: [windows-2025]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - name: Without the definition
         shell: powershell
         run: |
-          & desktop\windows\tests\language-name-trial.ps1 -Step control -Tags ccp, ccp-Cakm-BD, ff-Adlm-GN, chr-Cher-US, yo-NG, tbi-Latn-SD, rej-Rjng, mni-Mtei-IN, rhg, rhg-Rohg, rhg-Rohg-MM, qaa-Latn
+          & desktop\windows\tests\language-name-trial.ps1 -Step control -Tags rhg-MM, rhg-BD, rhg-Rohg-BD, rhg-Rohg-001, rhg-Latn, rhg-Latn-MM, rhg-Arab, rhg-Arab-MM, rhg-x-rli, rhg-Rohg-x-rli, rhg-Rohg-MM-x-rli, rej, rej-Rjng-ID, tbi, ccp-Cakm, hnj-Hmnp, hnj-Hmnp-US, sdh-Arab-IR
       - name: Register the custom locales
         shell: powershell
         run: powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step register
       - name: With the definition
         shell: powershell
         run: |
-          powershell -NoProfile -ExecutionPolicy Bypass -Command "& desktop\windows\tests\language-name-trial.ps1 -Step control -Tags rhg, rhg-Rohg, rhg-Rohg-MM, ccp, tbi-Latn-SD"
+          powershell -NoProfile -ExecutionPolicy Bypass -Command "& desktop\windows\tests\language-name-trial.ps1 -Step control -Tags rhg-MM, rhg-BD, rhg-Rohg-BD, rhg-Latn, rhg-Rohg-x-rli"
