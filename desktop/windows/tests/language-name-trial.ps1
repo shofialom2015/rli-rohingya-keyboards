@@ -3,9 +3,9 @@
 #   language-name-trial.ps1 -Step read      prints what Windows says about the tags
 #   language-name-trial.ps1 -Step register  registers the custom locales
 #   language-name-trial.ps1 -Step list      adds the tag to the user's language list and prints the list
-param([ValidateSet('read', 'register', 'list', 'entry', 'picture', 'apply', 'before', 'command', 'show')][string]$Step = 'read', [string[]]$Tags = @('rhg-Rohg', 'rhg-Rohg-MM', 'rhg'), [string]$Name = 'screen')
+param([ValidateSet('read', 'register', 'list', 'entry', 'picture', 'apply', 'before', 'command', 'show', 'control')][string]$Step = 'read', [string[]]$Tags = @('rhg-Rohg', 'rhg-Rohg-MM', 'rhg'), [string]$Name = 'screen')
 
-$tags = 'rhg', 'rhg-Rohg', 'rhg-Rohg-MM', 'qaa-Latn'
+$known = 'rhg', 'rhg-Rohg', 'rhg-Rohg-MM', 'qaa-Latn'
 
 Add-Type -Namespace Trial -Name Nls -MemberDefinition @'
 [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
@@ -31,13 +31,13 @@ function Read-Tags {
         $n = [Trial.Nls]::LCIDToLocaleName($id, $b, 96, 0)
         'number 0x{0:X4} is [{1}]' -f $id, $(if ($n -gt 0) { $b.ToString() } else { '(none)' })
     }
-    foreach ($t in $tags) {
+    foreach ($t in $known) {
         $b = New-Object System.Text.StringBuilder 96
         $n = [Trial.Nls]::ResolveLocaleName($t, $b, 96)
         "resolve $t gives [$(if ($n -gt 0) { $b.ToString() } else { '(none)' })]"
     }
     [void][Windows.Globalization.Language, Windows.Globalization, ContentType = WindowsRuntime]
-    foreach ($t in $tags) {
+    foreach ($t in $known) {
         $shown = '(refused)'; $side = '(refused)'
         try { $l = New-Object Windows.Globalization.Language $t; $shown = $l.DisplayName; $side = $l.LayoutDirection } catch {}
         $culture = '(none)'; $rtl = '(none)'
@@ -223,5 +223,25 @@ switch ($Step) {
                 if (@(Get-WinUserLanguageList | Where-Object { $_.LanguageTag -like 'rhg*' }).Count) { return }
             }
         }
+    }
+    'control' {
+        # Which kinds of language does the list keep when no keyboard is named? Languages Windows has data for but
+        # no fixed number, languages it has no data for, and the Rohingya tags.
+        foreach ($t in $Tags) {
+            $new = $null
+            try { $new = New-WinUserLanguageList $t } catch { "control ${t}: refused: $($_.Exception.Message)"; continue }
+            $b = New-Object System.Text.StringBuilder 96
+            $n = [Trial.Nls]::ResolveLocaleName($t, $b, 96)
+            $offered = "name [$($new[0].LocalizedName)] methods [$($new[0].InputMethodTips -join ', ')] number 0x{0:X4} resolves to [{1}]" -f [Trial.Nls]::LocaleNameToLCID($t, 0), $b.ToString()
+            $list = New-WinUserLanguageList 'en-US'
+            $list.Add($t)
+            Set-WinUserLanguageList $list -Force -WarningAction SilentlyContinue
+            $got = @(Get-WinUserLanguageList | Where-Object { $_.LanguageTag -ne 'en-US' })
+            if ($got.Count) {
+                $k = Get-ItemProperty "HKCU:\Control Panel\International\User Profile\$($got[0].LanguageTag)" -ErrorAction SilentlyContinue
+                "control ${t}: offered $offered; KEPT as [$($got[0].LanguageTag)] name [$($got[0].LocalizedName)] methods [$($got[0].InputMethodTips -join ', ')] number [$($k.TransientLangId)]"
+            } else { "control ${t}: offered $offered; DROPPED" }
+        }
+        Set-WinUserLanguageList (New-WinUserLanguageList 'en-US') -Force -WarningAction SilentlyContinue
     }
 }

@@ -6,6 +6,10 @@ name: Windows clean install
 on:
   push:
     branches: ['windows/*-clean-install-test']
+    paths:
+      - desktop/windows/release-candidate/**
+      - desktop/windows/tests/check-release.ps1
+      - .github/workflows/windows-clean-install.yml
   workflow_dispatch:
 
 permissions:
