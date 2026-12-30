@@ -3,7 +3,7 @@
 #   language-name-trial.ps1 -Step read      prints what Windows says about the tags
 #   language-name-trial.ps1 -Step register  registers the custom locales
 #   language-name-trial.ps1 -Step list      adds the tag to the user's language list and prints the list
-param([ValidateSet('read', 'register', 'list', 'entry', 'picture', 'apply')][string]$Step = 'read', [string[]]$Tags = @('rhg-Rohg', 'rhg-Rohg-MM', 'rhg'), [string]$Name = 'screen')
+param([ValidateSet('read', 'register', 'list', 'entry', 'picture', 'apply', 'before', 'command', 'show')][string]$Step = 'read', [string[]]$Tags = @('rhg-Rohg', 'rhg-Rohg-MM', 'rhg'), [string]$Name = 'screen')
 
 $tags = 'rhg', 'rhg-Rohg', 'rhg-Rohg-MM', 'qaa-Latn'
 
@@ -177,6 +177,51 @@ switch ($Step) {
         Get-ChildItem 'HKCU:\Control Panel\International\User Profile' | ForEach-Object {
             $k = Get-ItemProperty $_.PSPath
             "apply: profile [$($_.PSChildName)] cached [$($k.CachedLanguageName)] number [$($k.TransientLangId)]"
+        }
+    }
+    'show' {
+        "show: languages [$((Get-ItemProperty 'HKCU:\Control Panel\International\User Profile').Languages -join ', ')]"
+        foreach ($l in (Get-WinUserLanguageList)) {
+            "show: entry tag [$($l.LanguageTag)] name [$($l.LocalizedName)] own [$($l.Autonym)] methods [$($l.InputMethodTips -join ', ')]"
+        }
+        Get-ChildItem 'HKCU:\Control Panel\International\User Profile' | ForEach-Object {
+            $k = Get-ItemProperty $_.PSPath
+            "show: profile [$($_.PSChildName)] cached [$($k.CachedLanguageName)] number [$($k.TransientLangId)]"
+        }
+    }
+    'before' {
+        # The Rohingya entry written to the list before Setup runs, holding the first of Windows' spare language
+        # numbers, to see whether Setup's keyboard then joins it.
+        $root = 'HKCU:\Control Panel\International\User Profile'
+        $tag = $Tags[0]
+        New-Item "$root\$tag" -Force | Out-Null
+        Set-ItemProperty "$root\$tag" -Name TransientLangId -Value 0x2000 -Type DWord
+        $langs = @((Get-ItemProperty $root).Languages) + $tag
+        Set-ItemProperty $root -Name Languages -Value ([string[]]$langs) -Type MultiString
+        "before: wrote entry [$tag] with number 0x2000"
+    }
+    'command' {
+        # The keyboard that Setup registered, put under the Rohingya tag through Windows' own list command.
+        $tip = (Get-WinUserLanguageList | ForEach-Object { $_.InputMethodTips } | Where-Object { $_ -like '*{*' } | Select-Object -First 1)
+        "command: keyboard [$tip]"
+        if (-not $tip) { break }
+        $body = $tip.Substring($tip.IndexOf(':'))
+        foreach ($tag in $Tags) {
+            foreach ($number in '2000', '2400', '1000') {
+                $list = New-WinUserLanguageList 'en-US'
+                try {
+                    $list.Add($tag)
+                    $list[1].InputMethodTips.Clear()
+                    $list[1].InputMethodTips.Add("$number$body")
+                    Set-WinUserLanguageList $list -Force -WarningAction SilentlyContinue
+                } catch { "command: $tag under $number refused: $($_.Exception.Message)"; continue }
+                foreach ($l in (Get-WinUserLanguageList)) {
+                    if ($l.LanguageTag -eq 'en-US') { continue }
+                    "command: $tag under ${number}: entry tag [$($l.LanguageTag)] name [$($l.LocalizedName)] methods [$($l.InputMethodTips -join ', ')]"
+                }
+                if (@(Get-WinUserLanguageList).Count -lt 2) { "command: $tag under ${number}: dropped" }
+                if (@(Get-WinUserLanguageList | Where-Object { $_.LanguageTag -like 'rhg*' }).Count) { return }
+            }
         }
     }
 }

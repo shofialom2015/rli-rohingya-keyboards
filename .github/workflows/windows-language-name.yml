@@ -10,6 +10,7 @@ on:
 
 jobs:
   trial:
+    if: false
     strategy:
       fail-fast: false
       matrix:
@@ -42,15 +43,21 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-2025, windows-2022]
-        definition: [with, without]
-    runs-on: ${{ matrix.os }}
+        way: [before, command]
+        tag: [rhg-Rohg-MM, rhg-Rohg]
+    runs-on: windows-2025
     steps:
       - uses: actions/checkout@v4
+      - name: A clean machine
+        shell: powershell
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step read
       - name: Register the custom locales
-        if: matrix.definition == 'with'
         shell: powershell
         run: powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step register
+      - name: The Rohingya entry first
+        if: matrix.way == 'before'
+        shell: powershell
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step before -Tags ${{ matrix.tag }}
       - name: Install the signed Setup
         shell: powershell
         run: |
@@ -58,22 +65,17 @@ jobs:
           $p = Start-Process $setup.FullName -ArgumentList '/S' -Wait -PassThru
           "Setup exit code $($p.ExitCode)"
           Start-Sleep -Seconds 10
-      - name: Move the entry to the Rohingya tag
+          powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step show
+      - name: The keyboard under the Rohingya tag
+        if: matrix.way == 'command'
         shell: powershell
-        run: powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step entry -Tags rhg-Rohg
-      - name: What Windows says about the tags
-        shell: powershell
-        run: powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step read
-      - name: The language page of Settings
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step command -Tags ${{ matrix.tag }}
+      - name: Pictures
         shell: powershell
         run: |
-          "session $((Get-Process -Id $PID).SessionId), shell running: $([bool](Get-Process explorer -ErrorAction SilentlyContinue))"
           Start-Process 'ms-settings:regionlanguage'
           Start-Sleep -Seconds 25
           powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step picture -Name settings
-      - name: The keyboard list
-        shell: powershell
-        run: |
           Add-Type -Namespace Trial -Name Keys -MemberDefinition '[DllImport("user32.dll")] public static extern void keybd_event(byte vk, byte scan, uint flags, System.UIntPtr extra);'
           [Trial.Keys]::keybd_event(0x5B, 0, 0, [UIntPtr]::Zero); [Trial.Keys]::keybd_event(0x20, 0, 0, [UIntPtr]::Zero)
           Start-Sleep -Milliseconds 200
@@ -81,27 +83,5 @@ jobs:
           Start-Sleep -Seconds 2
           powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step picture -Name list
           [Trial.Keys]::keybd_event(0x5B, 0, 2, [UIntPtr]::Zero)
-      - name: Hand the list back to Windows
-        shell: powershell
-        run: |
-          powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step apply
+          powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step show
           powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step read
-      - name: The language page of Settings, after the hand-over
-        shell: powershell
-        run: |
-          "session $((Get-Process -Id $PID).SessionId), shell running: $([bool](Get-Process explorer -ErrorAction SilentlyContinue))"
-          Get-Process SystemSettings -ErrorAction SilentlyContinue | Stop-Process -Force
-          Start-Sleep -Seconds 2
-          Start-Process 'ms-settings:regionlanguage'
-          Start-Sleep -Seconds 25
-          powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step picture -Name settings2
-      - name: The keyboard list, after the hand-over
-        shell: powershell
-        run: |
-          Add-Type -Namespace Trial -Name Keys2 -MemberDefinition '[DllImport("user32.dll")] public static extern void keybd_event(byte vk, byte scan, uint flags, System.UIntPtr extra);'
-          [Trial.Keys2]::keybd_event(0x5B, 0, 0, [UIntPtr]::Zero); [Trial.Keys2]::keybd_event(0x20, 0, 0, [UIntPtr]::Zero)
-          Start-Sleep -Milliseconds 200
-          [Trial.Keys2]::keybd_event(0x20, 0, 2, [UIntPtr]::Zero)
-          Start-Sleep -Seconds 2
-          powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step picture -Name list2
-          [Trial.Keys2]::keybd_event(0x5B, 0, 2, [UIntPtr]::Zero)
