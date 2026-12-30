@@ -10,6 +10,7 @@ on:
 
 jobs:
   control:
+    if: false
     runs-on: windows-2025
     steps:
       - uses: actions/checkout@v4
@@ -22,8 +23,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        definition: [with, without]
-        tag: [rhg-Latn, rhg-Qaaa]
+        tag: [rhg-Qaaa, rhg-Zzzz]
     runs-on: windows-2025
     steps:
       - uses: actions/checkout@v4
@@ -32,11 +32,6 @@ jobs:
         run: |
           $v = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion'
           "$($v.ProductName) $($v.DisplayVersion) build $($v.CurrentBuild).$($v.UBR) $env:PROCESSOR_ARCHITECTURE"
-      - name: Define the tag
-        if: matrix.definition == 'with'
-        shell: powershell
-        run: |
-          & desktop\windows\tests\language-name-trial.ps1 -Step define -Tags ${{ matrix.tag }}
       - name: The Rohingya language in the list, by Windows' own command
         shell: powershell
         run: |
@@ -50,7 +45,12 @@ jobs:
           "Setup exit code $($p.ExitCode)"
           Start-Sleep -Seconds 10
           & desktop\windows\tests\language-name-trial.ps1 -Step show
-          Get-Content "$env:ProgramData\RLI Rohingya Phonetic\setup.log" -ErrorAction SilentlyContinue | Select-Object -Last 25 | ForEach-Object { "setuplog $_" }
+      - name: Define the tag afterwards
+        shell: powershell
+        run: |
+          & desktop\windows\tests\language-name-trial.ps1 -Step define -Tags ${{ matrix.tag }}
+          powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step show
+          powershell -NoProfile -Command "[void][Windows.Globalization.Language, Windows.Globalization, ContentType = WindowsRuntime]; $l = New-Object Windows.Globalization.Language '${{ matrix.tag }}'; 'picker name [' + $l.DisplayName + '] direction ' + $l.LayoutDirection"
       - name: Pictures
         shell: powershell
         run: |
@@ -64,5 +64,5 @@ jobs:
           Start-Sleep -Seconds 2
           & desktop\windows\tests\language-name-trial.ps1 -Step picture -Name list
           [Trial.Keys]::keybd_event(0x5B, 0, 2, [UIntPtr]::Zero)
-          & desktop\windows\tests\language-name-trial.ps1 -Step show
+          powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step show
           powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step read
