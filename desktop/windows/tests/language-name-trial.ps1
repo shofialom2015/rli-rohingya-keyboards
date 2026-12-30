@@ -3,7 +3,7 @@
 #   language-name-trial.ps1 -Step read      prints what Windows says about the tags
 #   language-name-trial.ps1 -Step register  registers the custom locales
 #   language-name-trial.ps1 -Step list      adds the tag to the user's language list and prints the list
-param([ValidateSet('read', 'register', 'list', 'entry', 'picture', 'apply', 'before', 'command', 'show', 'control')][string]$Step = 'read', [string[]]$Tags = @('rhg-Rohg', 'rhg-Rohg-MM', 'rhg'), [string]$Name = 'screen')
+param([ValidateSet('read', 'register', 'list', 'entry', 'picture', 'apply', 'before', 'command', 'show', 'control', 'define', 'add')][string]$Step = 'read', [string[]]$Tags = @('rhg-Rohg', 'rhg-Rohg-MM', 'rhg'), [string]$Name = 'screen')
 
 $known = 'rhg', 'rhg-Rohg', 'rhg-Rohg-MM', 'qaa-Latn'
 
@@ -247,5 +247,30 @@ switch ($Step) {
             } else { "control ${t}: offered $offered; DROPPED" }
         }
         Set-WinUserLanguageList (New-WinUserLanguageList 'en-US') -Force -WarningAction SilentlyContinue
+    }
+    'define' {
+        # A definition for one more tag (language and script, no region), named Rohingya, right to left.
+        Add-Type -AssemblyName sysglobl
+        foreach ($t in $Tags) {
+            try {
+                $b = New-Object Globalization.CultureAndRegionInfoBuilder $t, ([Globalization.CultureAndRegionModifiers]::Neutral)
+                $b.LoadDataFromCultureInfo([Globalization.CultureInfo]::InvariantCulture)
+                $b.CultureEnglishName = 'Rohingya'; $b.CultureNativeName = 'Rohingya'
+                $b.ThreeLetterISOLanguageName = 'rhg'; $b.TwoLetterISOLanguageName = 'rhg'; $b.ThreeLetterWindowsLanguageName = 'RHG'
+                $b.IsRightToLeft = $true
+                $file = Join-Path $env:TEMP "$t.ldml"
+                if (Test-Path $file) { Remove-Item $file }
+                $b.Save($file)
+                [IO.File]::WriteAllText($file, [IO.File]::ReadAllText($file).Replace('Invariant Language', 'Rohingya'))
+                [Globalization.CultureAndRegionInfoBuilder]::CreateFromLdml($file).Register()
+                "defined $t"
+            } catch { "not defined ${t}: $($_.Exception.Message)" }
+        }
+    }
+    'add' {
+        $list = New-WinUserLanguageList 'en-US'
+        $list.Add($Tags[0])
+        Set-WinUserLanguageList $list -Force -WarningAction SilentlyContinue
+        "add: asked for [$($Tags[0])]"
     }
 }
