@@ -3,7 +3,7 @@
 #   language-name-trial.ps1 -Step read      prints what Windows says about the tags
 #   language-name-trial.ps1 -Step register  registers the custom locales
 #   language-name-trial.ps1 -Step list      adds the tag to the user's language list and prints the list
-param([ValidateSet('read', 'register', 'list', 'entry', 'picture', 'apply', 'before', 'command', 'show', 'control', 'define', 'add', 'picker', 'replace')][string]$Step = 'read', [string[]]$Tags = @('rhg-Rohg', 'rhg-Rohg-MM', 'rhg'), [string]$Name = 'screen')
+param([ValidateSet('read', 'register', 'list', 'entry', 'picture', 'apply', 'before', 'command', 'show', 'control', 'define', 'add', 'picker', 'replace', 'region')][string]$Step = 'read', [string[]]$Tags = @('rhg-Rohg', 'rhg-Rohg-MM', 'rhg'), [string]$Name = 'screen')
 
 $known = 'rhg', 'rhg-Rohg', 'rhg-Rohg-MM', 'qaa-Latn'
 
@@ -276,8 +276,8 @@ switch ($Step) {
     'picker' {
         [void][Windows.Globalization.Language, Windows.Globalization, ContentType = WindowsRuntime]
         foreach ($t in $Tags) {
-            $l = New-Object Windows.Globalization.Language $t
-            $c = New-Object Globalization.CultureInfo $t
+            try { $l = New-Object Windows.Globalization.Language $t; $c = New-Object Globalization.CultureInfo $t }
+            catch { "picker ${t}: $($_.Exception.Message)"; continue }
             "picker ${t}: name [$($l.DisplayName)] direction $($l.LayoutDirection); culture [$($c.DisplayName)] English [$($c.EnglishName)] right-to-left $($c.TextInfo.IsRightToLeft) number 0x$('{0:X4}' -f $c.LCID) reading layout $(LocaleText $t 0x70)"
         }
     }
@@ -304,6 +304,31 @@ switch ($Step) {
                     "replaced $t as [$kind]"
                     break
                 } catch { "not replaced $t as [$kind]: $($_.Exception.Message)" }
+            }
+        }
+    }
+    'region' {
+        # A definition for the tag with a region, the form Windows resolves a lent language number to.
+        Add-Type -AssemblyName sysglobl
+        foreach ($t in $Tags) {
+            foreach ($kind in 'None', 'Replacement') {
+                try {
+                    $b = New-Object Globalization.CultureAndRegionInfoBuilder $t, ([Globalization.CultureAndRegionModifiers]$kind)
+                    $b.LoadDataFromCultureInfo([Globalization.CultureInfo]::InvariantCulture)
+                    $b.LoadDataFromRegionInfo((New-Object Globalization.RegionInfo 'US'))
+                    $b.CultureEnglishName = 'Rohingya'; $b.CultureNativeName = 'Rohingya'
+                    $b.ThreeLetterISOLanguageName = 'rhg'; $b.TwoLetterISOLanguageName = 'rhg'; $b.ThreeLetterWindowsLanguageName = 'RHG'
+                    $b.IsRightToLeft = $true
+                    $file = Join-Path $env:TEMP "$t.ldml"
+                    if (Test-Path $file) { Remove-Item $file }
+                    $b.Save($file)
+                    $text = [IO.File]::ReadAllText($file).Replace('Invariant Language', 'Rohingya')
+                    $text = [regex]::Replace($text, '(<msLocale:(?:englishLanguage|nativeLanguage) type=")[^"]*(")', '${1}Rohingya${2}')
+                    [IO.File]::WriteAllText($file, $text)
+                    [Globalization.CultureAndRegionInfoBuilder]::CreateFromLdml($file).Register()
+                    "defined $t as [$kind]"
+                    break
+                } catch { "not defined $t as [${kind}]: $($_.Exception.Message)" }
             }
         }
     }

@@ -23,37 +23,20 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        tag: [rhg-Qaaa]
-        order: [after, before]
+        order: [first, last]
     runs-on: windows-2025
     steps:
       - uses: actions/checkout@v4
-      - name: Windows version
+      - name: Definition with a region, first
+        if: matrix.order == 'first'
         shell: powershell
         run: |
-          $v = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion'
-          "$($v.ProductName) $($v.DisplayVersion) build $($v.CurrentBuild).$($v.UBR) $env:PROCESSOR_ARCHITECTURE"
+          & desktop\windows\tests\language-name-trial.ps1 -Step region -Tags rhg-Qaaa-001
       - name: The Rohingya language in the list, by Windows' own command
         shell: powershell
         run: |
-          & desktop\windows\tests\language-name-trial.ps1 -Step add -Tags ${{ matrix.tag }}
+          & desktop\windows\tests\language-name-trial.ps1 -Step add -Tags rhg-Qaaa
           & desktop\windows\tests\language-name-trial.ps1 -Step show
-      - name: The names before (definition first)
-        if: matrix.order == 'before'
-        shell: powershell
-        run: |
-          & desktop\windows\tests\language-name-trial.ps1 -Step picker -Tags ${{ matrix.tag }}
-      - name: Replace the definition (first)
-        if: matrix.order == 'before'
-        shell: powershell
-        run: |
-          & desktop\windows\tests\language-name-trial.ps1 -Step replace -Tags ${{ matrix.tag }}
-      - name: The names after (first)
-        if: matrix.order == 'before'
-        shell: powershell
-        run: |
-          powershell -NoProfile -ExecutionPolicy Bypass -Command "& desktop\windows\tests\language-name-trial.ps1 -Step picker -Tags ${{ matrix.tag }}"
-          powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step show
       - name: Install the signed Setup
         shell: powershell
         run: |
@@ -62,21 +45,16 @@ jobs:
           "Setup exit code $($p.ExitCode)"
           Start-Sleep -Seconds 10
           & desktop\windows\tests\language-name-trial.ps1 -Step show
-      - name: The names before
-        if: matrix.order == 'after'
+          & desktop\windows\tests\language-name-trial.ps1 -Step picker -Tags rhg-Qaaa, rhg-Qaaa-001
+      - name: Definition with a region, last
+        if: matrix.order == 'last'
         shell: powershell
         run: |
-          & desktop\windows\tests\language-name-trial.ps1 -Step picker -Tags ${{ matrix.tag }}
-      - name: Replace the definition
-        if: matrix.order == 'after'
+          & desktop\windows\tests\language-name-trial.ps1 -Step region -Tags rhg-Qaaa-001
+      - name: The names, in a new process
         shell: powershell
         run: |
-          & desktop\windows\tests\language-name-trial.ps1 -Step replace -Tags ${{ matrix.tag }}
-      - name: The names after, in a new process
-        if: matrix.order == 'after'
-        shell: powershell
-        run: |
-          powershell -NoProfile -ExecutionPolicy Bypass -Command "& desktop\windows\tests\language-name-trial.ps1 -Step picker -Tags ${{ matrix.tag }}"
+          powershell -NoProfile -ExecutionPolicy Bypass -Command "& desktop\windows\tests\language-name-trial.ps1 -Step picker -Tags rhg-Qaaa, rhg-Qaaa-001"
           powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step show
       - name: Pictures
         shell: powershell
