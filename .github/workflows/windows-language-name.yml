@@ -1,0 +1,36 @@
+name: Windows language name trial
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [windows/2.0.21-clean-install-test]
+    paths:
+      - desktop/windows/tests/language-name-trial.ps1
+      - .github/workflows/windows-language-name.yml
+
+jobs:
+  trial:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, windows-2022, windows-11-arm]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Windows version
+        shell: powershell
+        run: |
+          $v = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion'
+          "$($v.ProductName) $($v.DisplayVersion) build $($v.CurrentBuild).$($v.UBR) $env:PROCESSOR_ARCHITECTURE"
+      - name: Before
+        shell: powershell
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step read
+      - name: Register the custom locales
+        shell: powershell
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step register
+      - name: After, in a new process
+        shell: powershell
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step read
+      - name: In the language list
+        shell: powershell
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step list
