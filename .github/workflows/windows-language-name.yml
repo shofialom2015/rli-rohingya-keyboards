@@ -37,3 +37,30 @@ jobs:
       - name: In the language list
         shell: powershell
         run: powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step list
+
+  entry:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, windows-2022]
+        definition: [with, without]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Register the custom locales
+        if: matrix.definition == 'with'
+        shell: powershell
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step register
+      - name: Install the signed Setup
+        shell: powershell
+        run: |
+          $setup = Get-ChildItem desktop\windows\release-candidate -Filter *Setup.exe | Select-Object -First 1
+          $p = Start-Process $setup.FullName -ArgumentList '/S' -Wait -PassThru
+          "Setup exit code $($p.ExitCode)"
+          Start-Sleep -Seconds 10
+      - name: Move the entry to the Rohingya tag
+        shell: powershell
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step entry
+      - name: What Windows says about the tags
+        shell: powershell
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step read

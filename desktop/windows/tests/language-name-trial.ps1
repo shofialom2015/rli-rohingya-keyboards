@@ -3,7 +3,7 @@
 #   language-name-trial.ps1 -Step read      prints what Windows says about the tags
 #   language-name-trial.ps1 -Step register  registers the custom locales
 #   language-name-trial.ps1 -Step list      adds the tag to the user's language list and prints the list
-param([ValidateSet('read', 'register', 'list')][string]$Step = 'read')
+param([ValidateSet('read', 'register', 'list', 'entry')][string]$Step = 'read')
 
 $tags = 'rhg', 'rhg-Rohg', 'rhg-Rohg-MM', 'qaa-Latn'
 
@@ -107,5 +107,33 @@ switch ($Step) {
             "profile [$($_.PSChildName)] cached [$($_.CachedLanguageName)] number [$($_.TransientLangId)]"
         }
         Read-Tags
+    }
+    'entry' {
+        # The keyboard's own entry in the language list, as Setup made it, moved from the tag Windows chose for its
+        # language number to the Rohingya tag. Reads what the list then says.
+        $root = 'HKCU:\Control Panel\International\User Profile'
+        function Show-Entries([string]$when) {
+            "$when languages [$((Get-ItemProperty $root).Languages -join ', ')]"
+            foreach ($l in (Get-WinUserLanguageList)) {
+                "$when entry tag [$($l.LanguageTag)] name [$($l.LocalizedName)] own [$($l.Autonym)] methods [$($l.InputMethodTips -join ', ')]"
+            }
+            Get-ChildItem $root | ForEach-Object {
+                $k = Get-ItemProperty $_.PSPath
+                $values = ($k.PSObject.Properties | Where-Object { $_.Name -notlike 'PS*' } | ForEach-Object { "$($_.Name)=$($_.Value)" }) -join '; '
+                "$when profile [$($_.PSChildName)] $values"
+            }
+        }
+        Show-Entries 'setup:'
+        $old = Get-ChildItem $root | Where-Object { $_.PSChildName -like 'qaa*' } | Select-Object -First 1
+        if (-not $old) { 'no qaa entry found'; break }
+        foreach ($tag in 'rhg-Rohg', 'rhg-Rohg-MM', 'rhg') {
+            $from = Get-ChildItem $root | Where-Object { $_.PSChildName -like 'qaa*' -or $_.PSChildName -like 'rhg*' } | Select-Object -First 1
+            Copy-Item $from.PSPath "$root\$tag" -Recurse
+            Remove-Item $from.PSPath -Recurse
+            Remove-ItemProperty "$root\$tag" -Name CachedLanguageName -ErrorAction SilentlyContinue
+            $langs = @((Get-ItemProperty $root).Languages | ForEach-Object { if ($_ -eq $from.PSChildName) { $tag } else { $_ } })
+            Set-ItemProperty $root -Name Languages -Value ([string[]]$langs) -Type MultiString
+            Show-Entries "moved to ${tag}:"
+        }
     }
 }
