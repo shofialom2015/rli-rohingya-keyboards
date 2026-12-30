@@ -23,20 +23,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        order: [first, last]
+        definition: [plain, replaced]
     runs-on: windows-2025
     steps:
       - uses: actions/checkout@v4
-      - name: Definition with a region, first
-        if: matrix.order == 'first'
-        shell: powershell
-        run: |
-          & desktop\windows\tests\language-name-trial.ps1 -Step region -Tags rhg-Qaaa-001
       - name: The Rohingya language in the list, by Windows' own command
         shell: powershell
         run: |
           & desktop\windows\tests\language-name-trial.ps1 -Step add -Tags rhg-Qaaa
-          & desktop\windows\tests\language-name-trial.ps1 -Step show
       - name: Install the signed Setup
         shell: powershell
         run: |
@@ -45,29 +39,34 @@ jobs:
           "Setup exit code $($p.ExitCode)"
           Start-Sleep -Seconds 10
           & desktop\windows\tests\language-name-trial.ps1 -Step show
-          & desktop\windows\tests\language-name-trial.ps1 -Step picker -Tags rhg-Qaaa, rhg-Qaaa-001
-      - name: Definition with a region, last
-        if: matrix.order == 'last'
+      - name: Replace the definition
+        if: matrix.definition == 'replaced'
         shell: powershell
         run: |
-          & desktop\windows\tests\language-name-trial.ps1 -Step region -Tags rhg-Qaaa-001
-      - name: The names, in a new process
+          & desktop\windows\tests\language-name-trial.ps1 -Step replace -Tags rhg-Qaaa
+      - name: Typing
         shell: powershell
         run: |
-          powershell -NoProfile -ExecutionPolicy Bypass -Command "& desktop\windows\tests\language-name-trial.ps1 -Step picker -Tags rhg-Qaaa, rhg-Qaaa-001"
+          & desktop\windows\release-candidate\tsftest.exe | ForEach-Object { "typing: $_" }
+          "typing exit code $LASTEXITCODE"
+      - name: The list read and written back by Windows' own command
+        shell: powershell
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -Command "& desktop\windows\tests\language-name-trial.ps1 -Step picker -Tags rhg-Qaaa"
+          powershell -NoProfile -ExecutionPolicy Bypass -Command "`$l = Get-WinUserLanguageList; Set-WinUserLanguageList `$l -Force; 'written back'"
           powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step show
-      - name: Pictures
+      - name: Typing again
         shell: powershell
         run: |
-          Start-Process 'ms-settings:regionlanguage'
-          Start-Sleep -Seconds 25
-          & desktop\windows\tests\language-name-trial.ps1 -Step picture -Name settings
-          Add-Type -Namespace Trial -Name Keys -MemberDefinition '[DllImport("user32.dll")] public static extern void keybd_event(byte vk, byte scan, uint flags, System.UIntPtr extra);'
-          [Trial.Keys]::keybd_event(0x5B, 0, 0, [UIntPtr]::Zero); [Trial.Keys]::keybd_event(0x20, 0, 0, [UIntPtr]::Zero)
-          Start-Sleep -Milliseconds 200
-          [Trial.Keys]::keybd_event(0x20, 0, 2, [UIntPtr]::Zero)
-          Start-Sleep -Seconds 2
-          & desktop\windows\tests\language-name-trial.ps1 -Step picture -Name list
-          [Trial.Keys]::keybd_event(0x5B, 0, 2, [UIntPtr]::Zero)
+          & desktop\windows\release-candidate\tsftest.exe | ForEach-Object { "typing: $_" }
+          "typing exit code $LASTEXITCODE"
+      - name: Uninstall
+        shell: powershell
+        run: |
+          $u = Get-ChildItem 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall', 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall' -ErrorAction SilentlyContinue | Get-ItemProperty | Where-Object { $_.DisplayName -like '*Rohingya Phonetic*' } | Select-Object -First 1
+          "uninstall entry [$($u.DisplayName)]"
+          $exe = $u.UninstallString.Trim('"')
+          $p = Start-Process $exe -ArgumentList '/S' -Wait -PassThru
+          Start-Sleep -Seconds 15
+          "uninstall exit code $($p.ExitCode)"
           powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step show
-          powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step read
