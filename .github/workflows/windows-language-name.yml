@@ -45,12 +45,19 @@ jobs:
           "Setup exit code $($p.ExitCode)"
           Start-Sleep -Seconds 10
           & desktop\windows\tests\language-name-trial.ps1 -Step show
-      - name: Define the tag afterwards
+      - name: The names before
         shell: powershell
         run: |
-          & desktop\windows\tests\language-name-trial.ps1 -Step define -Tags ${{ matrix.tag }}
+          & desktop\windows\tests\language-name-trial.ps1 -Step picker -Tags ${{ matrix.tag }}
+      - name: Replace the definition
+        shell: powershell
+        run: |
+          & desktop\windows\tests\language-name-trial.ps1 -Step replace -Tags ${{ matrix.tag }}
+      - name: The names after, in a new process
+        shell: powershell
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -Command "& desktop\windows\tests\language-name-trial.ps1 -Step picker -Tags ${{ matrix.tag }}"
           powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step show
-          powershell -NoProfile -Command "[void][Windows.Globalization.Language, Windows.Globalization, ContentType = WindowsRuntime]; $l = New-Object Windows.Globalization.Language '${{ matrix.tag }}'; 'picker name [' + $l.DisplayName + '] direction ' + $l.LayoutDirection"
       - name: Pictures
         shell: powershell
         run: |

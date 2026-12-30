@@ -3,7 +3,7 @@
 #   language-name-trial.ps1 -Step read      prints what Windows says about the tags
 #   language-name-trial.ps1 -Step register  registers the custom locales
 #   language-name-trial.ps1 -Step list      adds the tag to the user's language list and prints the list
-param([ValidateSet('read', 'register', 'list', 'entry', 'picture', 'apply', 'before', 'command', 'show', 'control', 'define', 'add')][string]$Step = 'read', [string[]]$Tags = @('rhg-Rohg', 'rhg-Rohg-MM', 'rhg'), [string]$Name = 'screen')
+param([ValidateSet('read', 'register', 'list', 'entry', 'picture', 'apply', 'before', 'command', 'show', 'control', 'define', 'add', 'picker', 'replace')][string]$Step = 'read', [string[]]$Tags = @('rhg-Rohg', 'rhg-Rohg-MM', 'rhg'), [string]$Name = 'screen')
 
 $known = 'rhg', 'rhg-Rohg', 'rhg-Rohg-MM', 'qaa-Latn'
 
@@ -272,5 +272,37 @@ switch ($Step) {
         $list.Add($Tags[0])
         Set-WinUserLanguageList $list -Force -WarningAction SilentlyContinue
         "add: asked for [$($Tags[0])]"
+    }
+    'picker' {
+        [void][Windows.Globalization.Language, Windows.Globalization, ContentType = WindowsRuntime]
+        foreach ($t in $Tags) {
+            $l = New-Object Windows.Globalization.Language $t
+            $c = New-Object Globalization.CultureInfo $t
+            "picker ${t}: name [$($l.DisplayName)] direction $($l.LayoutDirection); culture [$($c.DisplayName)] English [$($c.EnglishName)] right-to-left $($c.TextInfo.IsRightToLeft) number 0x$('{0:X4}' -f $c.LCID) reading layout $(LocaleText $t 0x70)"
+        }
+    }
+    'replace' {
+        # The tag is in the language list already, so Windows counts it as one of its own. Its definition is
+        # replaced: same tag, named Rohingya, right to left.
+        Add-Type -AssemblyName sysglobl
+        foreach ($t in $Tags) {
+            foreach ($kind in 'Neutral, Replacement', 'Replacement') {
+                try {
+                    $b = New-Object Globalization.CultureAndRegionInfoBuilder $t, ([Globalization.CultureAndRegionModifiers]$kind)
+                    $b.LoadDataFromCultureInfo((New-Object Globalization.CultureInfo $t))
+                    if ($kind -eq 'Replacement') { $b.LoadDataFromRegionInfo((New-Object Globalization.RegionInfo $t)) }
+                    $b.CultureEnglishName = 'Rohingya'; $b.CultureNativeName = 'Rohingya'
+                    $b.IsRightToLeft = $true
+                    $file = Join-Path $env:TEMP "$t.ldml"
+                    if (Test-Path $file) { Remove-Item $file }
+                    $b.Save($file)
+                    $text = [IO.File]::ReadAllText($file)
+                    ([regex]::Matches($text, '<msLocale:(englishLanguage|nativeLanguage|englishDisplayName|nativeDisplayName|readingLayout|textInfoName|languageNameAbbr)[^<>]*>') | ForEach-Object { "definition line $($_.Value)" })
+                    $b.Register()
+                    "replaced $t as [$kind]"
+                    break
+                } catch { "not replaced $t as [$kind]: $($_.Exception.Message)" }
+            }
+        }
     }
 }
