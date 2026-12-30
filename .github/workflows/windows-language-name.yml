@@ -19,75 +19,40 @@ jobs:
         run: |
           & desktop\windows\tests\language-name-trial.ps1 -Step control -Tags rhg-Qaaa, rhg-Qaaa-MM, rhg-Zzzz, rhg-Zyyy, rhg-Zxxx, rhg-Qabx, rhg-Rohg, rhg-Mymr, rhg-Latn-BD, rhg-Latn-001, en-Rohg, tbi-Rohg, tbi-Adlm, tbi-Hmnp, tbi-Qaaa
 
-  upgrade:
+  defined:
     runs-on: windows-2025
     steps:
       - uses: actions/checkout@v4
-      - name: Today's Setup, as on a computer that has the keyboard already
+      - name: Definition first, then the language, then Setup
         shell: powershell
         run: |
+          & desktop\windows\tests\language-name-trial.ps1 -Step define -Tags rhg-Zzzz
+          powershell -NoProfile -ExecutionPolicy Bypass -Command "& desktop\windows\tests\language-name-trial.ps1 -Step picker -Tags rhg-Zzzz; & desktop\windows\tests\language-name-trial.ps1 -Step append -Tags rhg-Zzzz; & desktop\windows\tests\language-name-trial.ps1 -Step show"
           $setup = Get-ChildItem desktop\windows\release-candidate -Filter *Setup.exe | Select-Object -First 1
           $p = Start-Process $setup.FullName -ArgumentList '/S' -Wait -PassThru
           "Setup exit code $($p.ExitCode)"
           Start-Sleep -Seconds 10
           & desktop\windows\tests\language-name-trial.ps1 -Step show
-      - name: The keyboard moves to the Rohingya language
+      - name: The keyboard under the definition's own number
         shell: powershell
         run: |
           & desktop\windows\tests\language-name-trial.ps1 -Step tipoff
           Start-Sleep -Seconds 3
-          & desktop\windows\tests\language-name-trial.ps1 -Step show
-          & desktop\windows\tests\language-name-trial.ps1 -Step append -Tags rhg-Zzzz
-          & desktop\windows\tests\language-name-trial.ps1 -Step show
-          & desktop\windows\tests\language-name-trial.ps1 -Step tipon -Tags rhg-Zzzz
+          foreach ($k in 'HKLM:\Software\Rohingya Language Institute\RLI Rohingya Phonetic', 'HKLM:\Software\WOW6432Node\Rohingya Language Institute\RLI Rohingya Phonetic') { New-ItemProperty -Path $k -Name LangId -PropertyType DWord -Value 0x1000 -Force | Out-Null }
+          $dll = Get-ChildItem "$env:ProgramFiles", "${env:ProgramFiles(x86)}" -Recurse -Filter 'RLIRohingyaPhonetic-x86_64.dll' -ErrorAction SilentlyContinue | Select-Object -First 1
+          "keyboard file [$($dll.FullName)]"
+          $p = Start-Process "$env:SystemRoot\System32\regsvr32.exe" -ArgumentList '/s', ('"{0}"' -f $dll.FullName) -Wait -PassThru
+          "registered again: exit $($p.ExitCode)"
+          Add-Type -Namespace Trial -Name Input -MemberDefinition '[DllImport("input.dll", CharSet = CharSet.Unicode)] public static extern bool InstallLayoutOrTip(string id, uint flags);'
+          $id = '1000:{B9D4760F-4C07-44E5-86C5-54B783A942D2}{0BF6E755-2B23-405A-9AD0-885B6636A4AB}'
+          "direct: $id $([Trial.Input]::InstallLayoutOrTip($id, 0))"
           Start-Sleep -Seconds 3
           & desktop\windows\tests\language-name-trial.ps1 -Step show
-      - name: Typing
-        shell: powershell
-        run: |
-          & desktop\windows\release-candidate\tsftest.exe | ForEach-Object { "typing: $_" }
-          "typing exit code $LASTEXITCODE"
-          exit 0
-      - name: Pictures
-        shell: powershell
-        run: |
-          Start-Process 'ms-settings:regionlanguage'
-          Start-Sleep -Seconds 25
-          & desktop\windows\tests\language-name-trial.ps1 -Step picture -Name settings
-          Add-Type -Namespace Trial -Name Keys -MemberDefinition '[DllImport("user32.dll")] public static extern void keybd_event(byte vk, byte scan, uint flags, System.UIntPtr extra);'
-          [Trial.Keys]::keybd_event(0x5B, 0, 0, [UIntPtr]::Zero); [Trial.Keys]::keybd_event(0x20, 0, 0, [UIntPtr]::Zero)
-          Start-Sleep -Milliseconds 200
-          [Trial.Keys]::keybd_event(0x20, 0, 2, [UIntPtr]::Zero)
-          Start-Sleep -Seconds 2
-          & desktop\windows\tests\language-name-trial.ps1 -Step picture -Name list
-          [Trial.Keys]::keybd_event(0x5B, 0, 2, [UIntPtr]::Zero)
-          powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step show
-          powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step read
-  entry:
-    runs-on: windows-2025
-    steps:
-      - uses: actions/checkout@v4
-      - name: The Rohingya language, then Setup, then the definition
-        shell: powershell
-        run: |
-          & desktop\windows\tests\language-name-trial.ps1 -Step append -Tags rhg-Zzzz
-          $setup = Get-ChildItem desktop\windows\release-candidate -Filter *Setup.exe | Select-Object -First 1
-          $p = Start-Process $setup.FullName -ArgumentList '/S' -Wait -PassThru
-          "Setup exit code $($p.ExitCode)"
-          Start-Sleep -Seconds 10
+          $list = Get-WinUserLanguageList
+          $entry = $list | Where-Object { $_.LanguageTag -eq 'rhg-Zzzz' } | Select-Object -First 1
+          if ($entry) { $entry.InputMethodTips.Clear(); $entry.InputMethodTips.Add($id); Set-WinUserLanguageList $list -Force -WarningAction SilentlyContinue }
+          "by the list command: entry found $([bool]$entry)"
           & desktop\windows\tests\language-name-trial.ps1 -Step show
-          & desktop\windows\tests\language-name-trial.ps1 -Step replace -Tags rhg-Zzzz
-      - name: The entry taken out and made again
-        shell: powershell
-        run: |
-          powershell -NoProfile -ExecutionPolicy Bypass -Command "& desktop\windows\tests\language-name-trial.ps1 -Step tipoff; Start-Sleep 3; & desktop\windows\tests\language-name-trial.ps1 -Step drop -Tags rhg-Zzzz; & desktop\windows\tests\language-name-trial.ps1 -Step show"
-          powershell -NoProfile -ExecutionPolicy Bypass -Command "& desktop\windows\tests\language-name-trial.ps1 -Step append -Tags rhg-Zzzz; & desktop\windows\tests\language-name-trial.ps1 -Step show; & desktop\windows\tests\language-name-trial.ps1 -Step tipon -Tags rhg-Zzzz; Start-Sleep 3; & desktop\windows\tests\language-name-trial.ps1 -Step show; & desktop\windows\tests\language-name-trial.ps1 -Step picker -Tags rhg-Zzzz"
-      - name: Typing
-        shell: powershell
-        run: |
-          & desktop\windows\release-candidate\tsftest.exe | ForEach-Object { "typing: $_" }
-          "typing exit code $LASTEXITCODE"
-          exit 0
       - name: Pictures
         shell: powershell
         run: |
