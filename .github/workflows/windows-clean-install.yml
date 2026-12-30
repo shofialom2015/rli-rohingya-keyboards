@@ -1,0 +1,55 @@
+# Clean-computer test of the signed Windows Setup kept in desktop/windows/release-candidate: a fresh Windows machine
+# installs it, checks what it put there, types with it and removes it again. Once from nothing, once as an upgrade
+# from the version that is public today. Nothing is published by this file.
+name: Windows clean install
+
+on:
+  push:
+    branches: ['windows/*-clean-install-test']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  install:
+    name: ${{ matrix.case }} on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, windows-2022]
+        case: [fresh, upgrade]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The Setup is the file that was signed
+        shell: pwsh
+        run: |
+          $rc = 'desktop\windows\release-candidate'
+          $setup = Get-ChildItem $rc -Filter '*-Windows-Setup.exe' | Select-Object -First 1
+          $want = (Get-Content "$rc\SHA256.txt" | Select-Object -First 1).Split(' ')[0]
+          $got = (Get-FileHash $setup.FullName -Algorithm SHA256).Hash.ToLower()
+          "$($setup.Name)  $got"
+          if ($got -ne $want) { throw "SHA-256 differs from $want" }
+      - name: Fetch the version that is public today
+        if: matrix.case == 'upgrade'
+        shell: pwsh
+        run: |
+          $url = 'https://www.shofialom.com/wp-content/uploads/learn-rohingya-script-app/rohingya-keyboard/windows/2.0.20/RLI-Rohingya-Phonetic-2.0.20-Windows-Setup.exe'
+          Invoke-WebRequest $url -OutFile before.exe
+          $got = (Get-FileHash before.exe -Algorithm SHA256).Hash.ToLower()
+          "2.0.20  $got"
+          if (-not $got.StartsWith('93d273bc')) { throw 'not the published 2.0.20 file' }
+      - name: Install, check, type, remove
+        shell: pwsh
+        run: |
+          $rc = 'desktop\windows\release-candidate'
+          $setup = Get-ChildItem $rc -Filter '*-Windows-Setup.exe' | Select-Object -First 1
+          $version = (Get-Content "$rc\VERSION.txt" | Select-Object -First 1).Trim()
+          $more = @{}
+          if ('${{ matrix.case }}' -eq 'upgrade') { $more.Before = 'before.exe' }
+          if (Test-Path "$rc\tsftest.exe") { $more.TypingTest = "$rc\tsftest.exe" }
+          desktop\windows\tests\check-release.ps1 -Setup $setup.FullName -Version $version @more
