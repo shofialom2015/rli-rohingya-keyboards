@@ -3,7 +3,7 @@
 #   language-name-trial.ps1 -Step read      prints what Windows says about the tags
 #   language-name-trial.ps1 -Step register  registers the custom locales
 #   language-name-trial.ps1 -Step list      adds the tag to the user's language list and prints the list
-param([ValidateSet('read', 'register', 'list', 'entry')][string]$Step = 'read')
+param([ValidateSet('read', 'register', 'list', 'entry', 'picture')][string]$Step = 'read', [string[]]$Tags = @('rhg-Rohg', 'rhg-Rohg-MM', 'rhg'), [string]$Name = 'screen')
 
 $tags = 'rhg', 'rhg-Rohg', 'rhg-Rohg-MM', 'qaa-Latn'
 
@@ -126,7 +126,7 @@ switch ($Step) {
         Show-Entries 'setup:'
         $old = Get-ChildItem $root | Where-Object { $_.PSChildName -like 'qaa*' } | Select-Object -First 1
         if (-not $old) { 'no qaa entry found'; break }
-        foreach ($tag in 'rhg-Rohg', 'rhg-Rohg-MM', 'rhg') {
+        foreach ($tag in $Tags) {
             $from = Get-ChildItem $root | Where-Object { $_.PSChildName -like 'qaa*' -or $_.PSChildName -like 'rhg*' } | Select-Object -First 1
             Copy-Item $from.PSPath "$root\$tag" -Recurse
             Remove-Item $from.PSPath -Recurse
@@ -135,5 +135,21 @@ switch ($Step) {
             Set-ItemProperty $root -Name Languages -Value ([string[]]$langs) -Type MultiString
             Show-Entries "moved to ${tag}:"
         }
+    }
+    'picture' {
+        # A picture of the screen, printed as text so that it can be read from the job's log.
+        Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+        $area = [Windows.Forms.Screen]::PrimaryScreen.Bounds
+        $shot = New-Object Drawing.Bitmap $area.Width, $area.Height
+        $g = [Drawing.Graphics]::FromImage($shot)
+        $g.CopyFromScreen($area.Location, [Drawing.Point]::Empty, $area.Size)
+        $file = Join-Path $env:TEMP "$Name.jpg"
+        $codec = [Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Object { $_.MimeType -eq 'image/jpeg' }
+        $quality = New-Object Drawing.Imaging.EncoderParameters 1
+        $quality.Param[0] = New-Object Drawing.Imaging.EncoderParameter ([Drawing.Imaging.Encoder]::Quality), 60L
+        $shot.Save($file, $codec, $quality)
+        "PICTURE $Name $($area.Width)x$($area.Height) begins"
+        [Convert]::ToBase64String([IO.File]::ReadAllBytes($file), 'InsertLineBreaks')
+        "PICTURE $Name ends"
     }
 }
