@@ -298,7 +298,9 @@ switch ($Step) {
                     $b.Save($file)
                     $text = [IO.File]::ReadAllText($file)
                     ([regex]::Matches($text, '<msLocale:(englishLanguage|nativeLanguage|englishDisplayName|nativeDisplayName|readingLayout|textInfoName|languageNameAbbr)[^<>]*>') | ForEach-Object { "definition line $($_.Value)" })
-                    $b.Register()
+                    $text = [regex]::Replace($text, '(<msLocale:(?:englishLanguage|nativeLanguage) type=")[^"]*(")', '${1}Rohingya${2}')
+                    [IO.File]::WriteAllText($file, $text)
+                    [Globalization.CultureAndRegionInfoBuilder]::CreateFromLdml($file).Register()
                     "replaced $t as [$kind]"
                     break
                 } catch { "not replaced $t as [$kind]: $($_.Exception.Message)" }

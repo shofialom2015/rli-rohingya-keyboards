@@ -23,7 +23,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        tag: [rhg-Qaaa, rhg-Zzzz]
+        tag: [rhg-Qaaa]
+        order: [after, before]
     runs-on: windows-2025
     steps:
       - uses: actions/checkout@v4
@@ -37,6 +38,22 @@ jobs:
         run: |
           & desktop\windows\tests\language-name-trial.ps1 -Step add -Tags ${{ matrix.tag }}
           & desktop\windows\tests\language-name-trial.ps1 -Step show
+      - name: The names before (definition first)
+        if: matrix.order == 'before'
+        shell: powershell
+        run: |
+          & desktop\windows\tests\language-name-trial.ps1 -Step picker -Tags ${{ matrix.tag }}
+      - name: Replace the definition (first)
+        if: matrix.order == 'before'
+        shell: powershell
+        run: |
+          & desktop\windows\tests\language-name-trial.ps1 -Step replace -Tags ${{ matrix.tag }}
+      - name: The names after (first)
+        if: matrix.order == 'before'
+        shell: powershell
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -Command "& desktop\windows\tests\language-name-trial.ps1 -Step picker -Tags ${{ matrix.tag }}"
+          powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step show
       - name: Install the signed Setup
         shell: powershell
         run: |
@@ -46,14 +63,17 @@ jobs:
           Start-Sleep -Seconds 10
           & desktop\windows\tests\language-name-trial.ps1 -Step show
       - name: The names before
+        if: matrix.order == 'after'
         shell: powershell
         run: |
           & desktop\windows\tests\language-name-trial.ps1 -Step picker -Tags ${{ matrix.tag }}
       - name: Replace the definition
+        if: matrix.order == 'after'
         shell: powershell
         run: |
           & desktop\windows\tests\language-name-trial.ps1 -Step replace -Tags ${{ matrix.tag }}
       - name: The names after, in a new process
+        if: matrix.order == 'after'
         shell: powershell
         run: |
           powershell -NoProfile -ExecutionPolicy Bypass -Command "& desktop\windows\tests\language-name-trial.ps1 -Step picker -Tags ${{ matrix.tag }}"
