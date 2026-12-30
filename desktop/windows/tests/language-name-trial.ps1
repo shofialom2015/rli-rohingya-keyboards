@@ -3,7 +3,7 @@
 #   language-name-trial.ps1 -Step read      prints what Windows says about the tags
 #   language-name-trial.ps1 -Step register  registers the custom locales
 #   language-name-trial.ps1 -Step list      adds the tag to the user's language list and prints the list
-param([ValidateSet('read', 'register', 'list', 'entry', 'picture')][string]$Step = 'read', [string[]]$Tags = @('rhg-Rohg', 'rhg-Rohg-MM', 'rhg'), [string]$Name = 'screen')
+param([ValidateSet('read', 'register', 'list', 'entry', 'picture', 'apply')][string]$Step = 'read', [string[]]$Tags = @('rhg-Rohg', 'rhg-Rohg-MM', 'rhg'), [string]$Name = 'screen')
 
 $tags = 'rhg', 'rhg-Rohg', 'rhg-Rohg-MM', 'qaa-Latn'
 
@@ -14,6 +14,10 @@ public static extern int GetLocaleInfoEx(string name, uint type, System.Text.Str
 public static extern int LocaleNameToLCID(string name, uint flags);
 [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
 public static extern bool IsValidLocaleName(string name);
+[DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
+public static extern int LCIDToLocaleName(uint id, System.Text.StringBuilder name, int size, uint flags);
+[DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
+public static extern int ResolveLocaleName(string name, System.Text.StringBuilder resolved, int size);
 '@
 
 function LocaleText([string]$tag, [uint32]$type) {
@@ -22,6 +26,16 @@ function LocaleText([string]$tag, [uint32]$type) {
 }
 
 function Read-Tags {
+    foreach ($id in 0x2000, 0x2400, 0x2800, 0x2C00, 0x1000, 0x3000) {
+        $b = New-Object System.Text.StringBuilder 96
+        $n = [Trial.Nls]::LCIDToLocaleName($id, $b, 96, 0)
+        'number 0x{0:X4} is [{1}]' -f $id, $(if ($n -gt 0) { $b.ToString() } else { '(none)' })
+    }
+    foreach ($t in $tags) {
+        $b = New-Object System.Text.StringBuilder 96
+        $n = [Trial.Nls]::ResolveLocaleName($t, $b, 96)
+        "resolve $t gives [$(if ($n -gt 0) { $b.ToString() } else { '(none)' })]"
+    }
     [void][Windows.Globalization.Language, Windows.Globalization, ContentType = WindowsRuntime]
     foreach ($t in $tags) {
         $shown = '(refused)'; $side = '(refused)'
@@ -151,5 +165,18 @@ switch ($Step) {
         "PICTURE $Name $($area.Width)x$($area.Height) begins"
         [Convert]::ToBase64String([IO.File]::ReadAllBytes($file), 'InsertLineBreaks')
         "PICTURE $Name ends"
+    }
+    'apply' {
+        # The list as it stands in the registry, handed back to Windows through its own command.
+        $list = Get-WinUserLanguageList
+        "apply: handing over [$(($list | ForEach-Object { $_.LanguageTag }) -join ', ')]"
+        Set-WinUserLanguageList $list -Force -WarningAction SilentlyContinue
+        foreach ($l in (Get-WinUserLanguageList)) {
+            "apply: entry tag [$($l.LanguageTag)] name [$($l.LocalizedName)] own [$($l.Autonym)] methods [$($l.InputMethodTips -join ', ')]"
+        }
+        Get-ChildItem 'HKCU:\Control Panel\International\User Profile' | ForEach-Object {
+            $k = Get-ItemProperty $_.PSPath
+            "apply: profile [$($_.PSChildName)] cached [$($k.CachedLanguageName)] number [$($k.TransientLangId)]"
+        }
     }
 }

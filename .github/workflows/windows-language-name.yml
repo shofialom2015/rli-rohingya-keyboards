@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-2025, windows-2022, windows-11-arm]
+        os: [windows-11-arm]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -81,3 +81,27 @@ jobs:
           Start-Sleep -Seconds 2
           powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step picture -Name list
           [Trial.Keys]::keybd_event(0x5B, 0, 2, [UIntPtr]::Zero)
+      - name: Hand the list back to Windows
+        shell: powershell
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step apply
+          powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step read
+      - name: The language page of Settings, after the hand-over
+        shell: powershell
+        run: |
+          "session $((Get-Process -Id $PID).SessionId), shell running: $([bool](Get-Process explorer -ErrorAction SilentlyContinue))"
+          Get-Process SystemSettings -ErrorAction SilentlyContinue | Stop-Process -Force
+          Start-Sleep -Seconds 2
+          Start-Process 'ms-settings:regionlanguage'
+          Start-Sleep -Seconds 25
+          powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step picture -Name settings2
+      - name: The keyboard list, after the hand-over
+        shell: powershell
+        run: |
+          Add-Type -Namespace Trial -Name Keys2 -MemberDefinition '[DllImport("user32.dll")] public static extern void keybd_event(byte vk, byte scan, uint flags, System.UIntPtr extra);'
+          [Trial.Keys2]::keybd_event(0x5B, 0, 0, [UIntPtr]::Zero); [Trial.Keys2]::keybd_event(0x20, 0, 0, [UIntPtr]::Zero)
+          Start-Sleep -Milliseconds 200
+          [Trial.Keys2]::keybd_event(0x20, 0, 2, [UIntPtr]::Zero)
+          Start-Sleep -Seconds 2
+          powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step picture -Name list2
+          [Trial.Keys2]::keybd_event(0x5B, 0, 2, [UIntPtr]::Zero)
