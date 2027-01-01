@@ -1,8 +1,8 @@
 #!/bin/sh
-# Rohingya Phonetic Keyboard: after installing, turn the keyboard on for the person signed in, so it is in the input
-# menu at once. The turning on is started in that person's own session and goes on after this script has ended,
-# because macOS lists a newly installed input method only once the installer has finished. The same job runs at
-# sign-in for every person of this Mac, once each. Never fails the install.
+# Rohingya Phonetic Keyboard: after installing, ask macOS to switch the keyboard on for the person signed in (macOS
+# puts its own "Allow" question to them). The request is started in that person's own session and goes on after
+# this script has ended, because macOS lists a newly installed keyboard only once the installer has finished. The
+# same job runs at sign-in for every person of this Mac, once each. Never fails the install.
 # Designed, developed, and built by Shofi Alom, Founder of the Rohingya Language Institute.
 APP="/Library/Input Methods/Rohingya Phonetic Keyboard.app"
 JOB="/Library/LaunchAgents/com.shofialom.RLIRohingyaPhonetic.enable.plist"

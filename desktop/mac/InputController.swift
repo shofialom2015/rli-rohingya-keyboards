@@ -126,15 +126,18 @@ class RLIInputController: IMKInputController {
     override func activateServer(_ sender: Any!) {
         buffer = ""
         // The Keyboard Viewer draws the keys of a key layout. The keys themselves are still read by their position.
-        if let layout = RLIInputController.viewerLayout { (sender as? IMKTextInput)?.overrideKeyboard(withKeyboardNamed: layout) }
+        (sender as? IMKTextInput)?.overrideKeyboard(withKeyboardNamed: RLIInputController.viewerLayout())
     }
 
-    /// The installed plain layout of the same design, by the name macOS knows it under.
-    private static let viewerLayout: String? = {
+    /// The installed plain layout of the same design, by the name macOS knows it under; the name the layout gives
+    /// itself when macOS does not list it yet.
+    private static func viewerLayout() -> String {
         let filter = [kTISPropertyBundleID as String: TurnOn.layoutBundle] as CFDictionary
-        guard let list = TISCreateInputSourceList(filter, true)?.takeRetainedValue() as? [TISInputSource],
-              let first = list.first, let value = TISGetInputSourceProperty(first, kTISPropertyInputSourceID) else { return nil }
-        return Unmanaged<CFString>.fromOpaque(value).takeUnretainedValue() as String
-    }()
+        if let list = TISCreateInputSourceList(filter, true)?.takeRetainedValue() as? [TISInputSource],
+           let first = list.first, let value = TISGetInputSourceProperty(first, kTISPropertyInputSourceID) {
+            return Unmanaged<CFString>.fromOpaque(value).takeUnretainedValue() as String
+        }
+        return "org.rohingyalanguageinstitute.keylayout.rli-rohingya-phonetic"
+    }
     override func deactivateServer(_ sender: Any!) { buffer = ""; hideSuggestions() }
 }

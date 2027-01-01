@@ -4,8 +4,7 @@ import Cocoa
 import InputMethodKit
 import Carbon
 
-/// Turning the keyboard on for the person signed in, so it is in the input menu and in System Settings > Keyboard >
-/// Text Input straight after installing, with nothing to set up.
+/// Asking macOS to switch the keyboard on for the person signed in, straight after installing.
 ///
 /// What macOS allows (measured 1 Jan 2027 on macOS 26.5 with its system protection on): a request to switch a
 /// keyboard on is passed to Keyboard settings, which puts Apple's own question to the person ("Allow ... to enable
@@ -51,11 +50,9 @@ enum TurnOn {
         return flag(source, kTISPropertyInputSourceIsEnabled) ? .on : .asked
     }
 
-    static func programIsOn() -> Bool { return check() == .on }
-
     /// Program runs of their own, two seconds apart: attempts until macOS lists the keyboard (about a minute at
     /// most) and has been asked once, then looks only (ten times). `asked` says that the one request was made.
-    static func run() -> (on: Bool, asked: Bool) {
+    static func run(onAsked: () -> Void = {}) -> (on: Bool, asked: Bool) {
         guard let program = Bundle.main.executableURL else { return (false, false) }
         var asked = false, looks = 0
         for round in 0..<30 {
@@ -66,8 +63,8 @@ enum TurnOn {
             guard (try? child.run()) != nil else { continue }
             child.waitUntilExit()
             switch Result(rawValue: child.terminationStatus) {
-            case .on?: return (true, true)
-            case .asked?: asked = true
+            case .on?: if !asked { onAsked() }; return (true, true)
+            case .asked?: if !asked { onAsked() }; asked = true
             default: break
             }
             if asked { looks += 1; if looks > 10 { break } }
@@ -97,9 +94,8 @@ if CommandLine.arguments.contains("--enable-look") {
 if CommandLine.arguments.contains("--enable-once") {
     let copy = TurnOn.stamp()
     if UserDefaults.standard.string(forKey: TurnOn.stampKey) == copy { exit(0) }
-    let result = TurnOn.run()
     // Once macOS has been asked, this copy does not ask again at later sign-ins, whatever the answer was.
-    if result.asked { UserDefaults.standard.set(copy, forKey: TurnOn.stampKey); UserDefaults.standard.synchronize() }
+    let result = TurnOn.run(onAsked: { UserDefaults.standard.set(copy, forKey: TurnOn.stampKey); UserDefaults.standard.synchronize() })
     exit(result.on ? 0 : 1)
 }
 if CommandLine.arguments.contains("--enable") {

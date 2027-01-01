@@ -36,8 +36,7 @@ xattr -cr "$APP"
 codesign --force --deep --options runtime --timestamp --sign "${SIGN_APP:--}" "$APP"
 
 # Installer package: input method + font, for all users.
-# The plain layout bundle is in the package too: it is the part macOS lets an installer switch on, so the keyboard is
-# in the person's list straight after installing (see main.swift, TurnOn).
+# The plain layout bundle is in the package too: the Keyboard Viewer draws its keys while the keyboard is in use.
 ROOT=build/pkgroot
 rm -rf "$ROOT"; mkdir -p "$ROOT/Library/Input Methods" "$ROOT/Library/Fonts" "$ROOT/Library/LaunchAgents" "$ROOT/Library/Keyboard Layouts"
 ditto --norsrc --noextattr "keylayout/$NAME.bundle" "$ROOT/Library/Keyboard Layouts/$NAME.bundle"
