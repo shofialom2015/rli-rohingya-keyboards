@@ -137,7 +137,7 @@ class RLIInputController: IMKInputController {
            let first = list.first, let value = TISGetInputSourceProperty(first, kTISPropertyInputSourceID) {
             return Unmanaged<CFString>.fromOpaque(value).takeUnretainedValue() as String
         }
-        return "org.rohingyalanguageinstitute.keylayout.rli-rohingya-phonetic"
+        return "org.rohingyalanguageinstitute.keylayout.rohingya-phonetic"
     }
     override func deactivateServer(_ sender: Any!) { buffer = ""; hideSuggestions() }
 }

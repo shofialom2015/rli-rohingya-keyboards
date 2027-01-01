@@ -20,7 +20,7 @@ for _ in 0..<20 {
     let all = TISCreateInputSourceList(nil, true)?.takeRetainedValue() as? [TISInputSource] ?? []
     src = all.first { s in
         let sid = prop(s, kTISPropertyInputSourceID) ?? ""
-        return (sid.hasPrefix(bundleID) || prop(s, kTISPropertyLocalizedName) == "Rohingya Phonetic Keyboard")
+        return (sid.hasPrefix(bundleID) || prop(s, kTISPropertyLocalizedName) == "Rohingya Phonetic")
             && TISGetInputSourceProperty(s, kTISPropertyUnicodeKeyLayoutData) != nil
     }
     if src != nil { print("found:", prop(src!, kTISPropertyInputSourceID) ?? "?"); break }

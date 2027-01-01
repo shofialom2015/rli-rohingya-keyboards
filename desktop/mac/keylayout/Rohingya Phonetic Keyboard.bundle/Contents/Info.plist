@@ -12,12 +12,12 @@
 	<string>2.0.21</string>
 	<key>CFBundleVersion</key>
 	<string>2.0.21</string>
-	<key>KLInfo_Rohingya Phonetic Keyboard</key>
+	<key>KLInfo_Rohingya Phonetic</key>
 	<dict>
 		<key>TICapsLockLanguageSwitchCapable</key>
 		<true/>
 		<key>TISInputSourceID</key>
-		<string>org.rohingyalanguageinstitute.keylayout.rli-rohingya-phonetic</string>
+		<string>org.rohingyalanguageinstitute.keylayout.rohingya-phonetic</string>
 		<key>TISIntendedLanguage</key>
 		<string>rhg-Rohg</string>
 	</dict>

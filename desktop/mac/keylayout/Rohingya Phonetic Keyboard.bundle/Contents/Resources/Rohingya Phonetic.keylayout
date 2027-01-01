@@ -5,7 +5,7 @@
      Automatic Sakin is built in (state machine): in a word that has a vowel sign, after Ba Pa Tha Ta Ha Kha Fa Dha
      Sa Sha Ga La Wa Kinna-Wa Kinna-Ya (Thossi may follow), space and the word-ending signs type Sakin first.
      Enter is left to the app. The layout cannot read the text: after Delete the current word is counted afresh. -->
-<keyboard group="126" id="-24718" name="Rohingya Phonetic Keyboard" maxout="4">
+<keyboard group="126" id="-24719" name="Rohingya Phonetic" maxout="4">
   <layouts>
     <layout first="0" last="17" mapSet="ANSI" modifiers="Modifiers"/>
     <layout first="18" last="18" mapSet="ANSI" modifiers="Modifiers"/>

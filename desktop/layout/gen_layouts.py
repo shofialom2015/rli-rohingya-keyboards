@@ -16,6 +16,7 @@ L = json.load(open(os.path.join(H, 'layout.json'), encoding='utf-8'))
 KEYS = [k for r in L['rows'] for k in r] + [L['space']]
 PAD = L['numpad']
 NAME = 'Rohingya Phonetic Keyboard'
+LIST_NAME = 'Rohingya Phonetic'           # the short name a system shows in its list of keyboards
 KLC_NAME = 'RLI Rohingya Phonetic'      # the Windows layout source keeps its name until the Windows edition is renamed
 CREDIT = 'Designed, developed, and built by Shofi Alom, Founder of the Rohingya Language Institute'
 VERSION = '2.0.21'
@@ -220,7 +221,7 @@ def write_keylayout():
      Automatic Sakin is built in (state machine): in a word that has a vowel sign, after Ba Pa Tha Ta Ha Kha Fa Dha
      Sa Sha Ga La Wa Kinna-Wa Kinna-Ya (Thossi may follow), space and the word-ending signs type Sakin first.
      Enter is left to the app. The layout cannot read the text: after Delete the current word is counted afresh. -->
-<keyboard group="126" id="-24718" name="{NAME}" maxout="4">
+<keyboard group="126" id="-24719" name="{LIST_NAME}" maxout="4">
   <layouts>
     <layout first="0" last="17" mapSet="ANSI" modifiers="Modifiers"/>
     <layout first="18" last="18" mapSet="ANSI" modifiers="Modifiers"/>
@@ -249,16 +250,16 @@ def write_keylayout():
     b = os.path.join(R, 'mac', 'keylayout', NAME + '.bundle')
     if os.path.isdir(b): shutil.rmtree(b)
     res = mk(os.path.join(b, 'Contents', 'Resources'))
-    open(os.path.join(res, NAME + '.keylayout'), 'w', encoding='utf-8').write(xml)
-    shutil.copy(os.path.join(R, 'mac', 'rli.icns'), os.path.join(res, NAME + '.icns'))
+    open(os.path.join(res, LIST_NAME + '.keylayout'), 'w', encoding='utf-8').write(xml)
+    shutil.copy(os.path.join(R, 'mac', 'rli.icns'), os.path.join(res, LIST_NAME + '.icns'))
     lp = mk(os.path.join(res, 'en.lproj'))
-    open(os.path.join(lp, 'InfoPlist.strings'), 'w', encoding='utf-16').write(f'"{NAME}" = "{NAME}";\n')
+    open(os.path.join(lp, 'InfoPlist.strings'), 'w', encoding='utf-16').write(f'"{LIST_NAME}" = "{LIST_NAME}";\n')
     info = {
         'CFBundleIdentifier': 'org.rohingyalanguageinstitute.keyboardlayout.rli-rohingya-phonetic',
         'CFBundleName': NAME, 'CFBundleVersion': VERSION, 'CFBundleShortVersionString': VERSION,
         'CFBundlePackageType': 'BNDL', 'NSHumanReadableCopyright': CREDIT,
-        f'KLInfo_{NAME}': {
-            'TISInputSourceID': 'org.rohingyalanguageinstitute.keylayout.rli-rohingya-phonetic',
+        f'KLInfo_{LIST_NAME}': {
+            'TISInputSourceID': 'org.rohingyalanguageinstitute.keylayout.rohingya-phonetic',
             'TISIntendedLanguage': 'rhg-Rohg', 'TICapsLockLanguageSwitchCapable': True,
         },
     }
