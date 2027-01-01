@@ -111,6 +111,13 @@ jobs:
         shell: powershell
         run: |
           $dir = (Get-ChildItem $env:ProgramFiles, ${env:ProgramFiles(x86)} -Recurse -Filter RLIRohingyaPhoneticAddLanguage.exe -ErrorAction SilentlyContinue | Select-Object -First 1).DirectoryName
+          powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File desktop\windows\add-language.ps1 -Dir "$dir" -Unname
+          "taking out exit code $LASTEXITCODE"
+          powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step picker -Tags rhg-Zzzz
+          powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File desktop\windows\add-language.ps1 -Dir "$dir" -Name rhg-Zzzz
+          "naming again exit code $LASTEXITCODE"
+          powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step picker -Tags rhg-Zzzz
+          & desktop\windows\release-candidate\tsftest.exe | Select-String 'TEST' | ForEach-Object { "typing after naming again: $_" }
           & "$dir\RLIRohingyaPhoneticAddLanguage.exe" --remove | Out-Null
           Start-Sleep -Seconds 5
           powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File desktop\windows\add-language.ps1 -Dir "$dir" -Remove

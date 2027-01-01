@@ -10,9 +10,10 @@
 #   -Dir <folder> -Remove  run by the uninstaller
 #   -Name <tag>            run by the language helper during Setup (administrator): names the tag Windows kept
 #                          for the language "Rohingya", right to left
+#   -Unname                takes that name out again (before the language is added anew, and on removal)
 # After this script, Setup runs RLIRohingyaPhoneticAddLanguage.exe, which adds the Rohingya language, reads back the
 # number Windows lent it, adds the keyboard under that number with Windows' own functions and checks the list again.
-param([string]$Dir, [switch]$Remove, [switch]$User, [string]$Name)
+param([string]$Dir, [switch]$Remove, [switch]$User, [string]$Name, [switch]$Unname)
 $ErrorActionPreference = 'Stop'
 $tag   = 'rhg-Rohg'
 $clsid = '{B9D4760F-4C07-44E5-86C5-54B783A942D2}'
@@ -76,7 +77,8 @@ function Remove-Strays($list) {
   }
   return $changed
 }
-function Set-LangId($id) { foreach ($k in $keys) { New-Item -Path $k -Force | Out-Null; New-ItemProperty -Path $k -Name 'LangId' -PropertyType DWord -Value $id -Force | Out-Null } }
+function Ensure-Key($k) { if (-not (Test-Path $k)) { New-Item -Path $k -Force | Out-Null } }   # -Force on a key that is there would empty it
+function Set-LangId($id) { foreach ($k in $keys) { Ensure-Key $k; New-ItemProperty -Path $k -Name 'LangId' -PropertyType DWord -Value $id -Force | Out-Null } }
 # Versions 2.0.4 to 2.0.13 put the keyboard under English (United States). It is taken off English here; English
 # itself and its own keyboards stay as they are.
 function Remove-FromEnglish {
@@ -97,21 +99,26 @@ function Clear-OurOverride {
     if ($o -and ("$($o.InputMethodTip)" -like "*$clsid*")) { Remove-ItemProperty -Path $uprof -Name 'InputMethodOverride' -ErrorAction SilentlyContinue; Log 'default keyboard override of 2.0.3 removed' }
   } catch { Log ("override: " + $_) }
 }
-function Mark-Ready { New-Item -Path $ukey -Force | Out-Null; New-ItemProperty -Path $ukey -Name 'LanguageReady' -PropertyType DWord -Value 2 -Force | Out-Null }
+function Mark-Ready { Ensure-Key $ukey; New-ItemProperty -Path $ukey -Name 'LanguageReady' -PropertyType DWord -Value 2 -Force | Out-Null }
 
 # The name of the language. Windows keeps the Rohingya language under a tag it has no name for, and shows the tag.
 # The tag gets a definition of our own in Windows' store of such definitions: the same tag, named Rohingya, right
 # to left, everything else as Windows has it. Windows' own builder writes it; it is taken out again on removal.
 function Named-Tag { (Get-ItemProperty $keys[0] -ErrorAction SilentlyContinue).NamedLanguage }
-function Name-Language([string]$t) {
-  if ($t -notmatch '^rhg-[A-Za-z]{4}$') { Log "language name: [$t] is not a tag of the Rohingya language"; return }
+function Note-Named([string]$t) { Ensure-Key $keys[0]; New-ItemProperty -Path $keys[0] -Name 'NamedLanguage' -PropertyType String -Value $t -Force | Out-Null }
+function Is-Administrator {
   $me = New-Object Security.Principal.WindowsPrincipal ([Security.Principal.WindowsIdentity]::GetCurrent())
-  if (-not $me.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { Log 'language name: not run as administrator, left as it is'; return }
-  Add-Type -AssemblyName sysglobl
-  $now = New-Object Globalization.CultureInfo $t
-  if ($now.EnglishName -eq 'Rohingya') { Log "language name: [$t] is named Rohingya already"; return }
+  $me.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+}
+function Name-Language([string]$t) {
+  if ($t -notmatch '^rhg-[A-Za-z]{4}$') { Log "language name: [$t] is not a tag of the Rohingya language"; return $false }
+  if (-not (Is-Administrator)) { Log 'language name: not run as administrator, left as it is'; return $true }
   $file = Join-Path $env:TEMP ("rohingya-{0}.ldml" -f [Guid]::NewGuid().ToString('N'))
   try {
+    Add-Type -AssemblyName sysglobl
+    $now = New-Object Globalization.CultureInfo $t
+    if ($now.EnglishName -eq 'Rohingya') { Note-Named $t; Log "language name: [$t] is named Rohingya already"; return $true }
+    Note-Named $t                                   # noted first: a definition must never stay behind unknown
     $b = New-Object Globalization.CultureAndRegionInfoBuilder $t, ([Globalization.CultureAndRegionModifiers]'Neutral, Replacement')
     $b.LoadDataFromCultureInfo($now)
     $b.CultureEnglishName = 'Rohingya'; $b.CultureNativeName = 'Rohingya'
@@ -121,21 +128,27 @@ function Name-Language([string]$t) {
     $text = [regex]::Replace($text, '(<msLocale:(?:englishLanguage|nativeLanguage) type=")[^"]*(")', '${1}Rohingya${2}')
     [IO.File]::WriteAllText($file, $text)
     [Globalization.CultureAndRegionInfoBuilder]::CreateFromLdml($file).Register()
-    New-Item -Path $keys[0] -Force | Out-Null
-    New-ItemProperty -Path $keys[0] -Name 'NamedLanguage' -PropertyType String -Value $t -Force | Out-Null
     Log "language name: [$t] is named Rohingya"
-  } catch { Log ("language name: [$t] not named: " + $_.Exception.Message) }
+    return $true
+  } catch { Log ("language name: [$t] not named: " + $_.Exception.Message); return $false }
   finally { Remove-Item $file -ErrorAction SilentlyContinue }
 }
+# Takes the definition out. The note of it goes only when the definition is gone (or was never there).
 function Unname-Language {
   $t = Named-Tag
-  if (-not $t) { return }
-  try { Add-Type -AssemblyName sysglobl; [Globalization.CultureAndRegionInfoBuilder]::Unregister($t); Log "language name: definition of [$t] taken out" }
+  if (-not $t) { return $true }
+  if ($t -notmatch '^rhg-[A-Za-z]{4}$') { Remove-ItemProperty -Path $keys[0] -Name 'NamedLanguage' -ErrorAction SilentlyContinue; return $true }
+  if (-not (Is-Administrator)) { Log 'language name: not run as administrator, definition left in place'; return $false }
+  $gone = $false
+  try { Add-Type -AssemblyName sysglobl; [Globalization.CultureAndRegionInfoBuilder]::Unregister($t); $gone = $true; Log "language name: definition of [$t] taken out" }
+  catch [ArgumentException] { $gone = $true; Log "language name: no definition of [$t] was there" }
   catch { Log ("language name: definition of [$t] not taken out: " + $_.Exception.Message) }
-  Remove-ItemProperty -Path $keys[0] -Name 'NamedLanguage' -ErrorAction SilentlyContinue
+  if ($gone) { Remove-ItemProperty -Path $keys[0] -Name 'NamedLanguage' -ErrorAction SilentlyContinue }
+  return $gone
 }
 
-if ($Name) { Name-Language $Name; exit 0 }
+if ($Name)   { if (Name-Language $Name) { exit 0 } else { exit 1 } }
+if ($Unname) { if (Unname-Language) { exit 0 } else { exit 1 } }
 
 try {
   $mode = $(if ($Remove) {'remove'} elseif ($User) {'user'} else {'install'})
@@ -144,6 +157,7 @@ try {
   if (-not $Remove) { Clear-OurOverride }
 
   if ($Remove) {
+    [void](Unname-Language)   # first and on its own: it must go whatever the list commands below do
     $list = Get-WinUserLanguageList
     $lang = Rohingya $list
     if ($lang) {
@@ -155,7 +169,6 @@ try {
     [void](Remove-Strays $list)
     if ($list.Count -gt 0) { Set-WinUserLanguageList $list -Force }
     Clear-OurOverride
-    Unname-Language
     Unregister-Dlls
     State 'after'; Log 'removed'; exit 0
   }
