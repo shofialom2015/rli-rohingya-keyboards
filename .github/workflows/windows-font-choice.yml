@@ -15,16 +15,15 @@ jobs:
       fail-fast: false
       matrix:
         os: [windows-2025, windows-2022, windows-11-arm]
-        trial: [control, systemlink, surrogate, surrogate-typeface]
+        trial: [control, link, per-user-font]
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
     env:
       MATRIX_OS: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
-      - name: Before Setup
-        shell: powershell
-        run: powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\font-choice.ps1 -Step measure -Phase before-setup
       - name: Install the signed candidate
+        if: matrix.trial != 'per-user-font'
         shell: powershell
         run: |
           $rc = 'desktop\windows\release-candidate'
@@ -36,12 +35,16 @@ jobs:
           $p = Start-Process $setup.FullName -ArgumentList '/S' -Wait -PassThru
           "Setup exit code $($p.ExitCode)"
           Start-Sleep -Seconds 20
-      - name: Phase A, the state that Setup leaves, read only
+      - name: Phase A, before the trial, read only
         shell: powershell
-        run: powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\font-choice.ps1 -Step measure -Phase A
-      - name: Phase B, a trial on a throwaway machine, without restart
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\font-choice.ps1 -Step measure -Phase A -Trial ${{ matrix.trial }}
+      - name: Phase B, the trial on a throwaway machine, in the same session
         shell: powershell
         run: |
           powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\font-choice.ps1 -Step apply -Phase B -Trial ${{ matrix.trial }}
           if ($LASTEXITCODE) { throw 'the trial was not applied' }
           powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\font-choice.ps1 -Step measure -Phase B -Trial ${{ matrix.trial }}
+      - name: Phase C, the same in a new sign-in session of another user
+        if: matrix.trial != 'per-user-font'
+        shell: powershell
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\font-choice.ps1 -Step session -Phase C -Trial ${{ matrix.trial }}

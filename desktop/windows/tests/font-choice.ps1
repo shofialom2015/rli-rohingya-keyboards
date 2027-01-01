@@ -1,13 +1,18 @@
 # Which font Windows draws Rohingya letters with, in each of its text systems.
 #
 #   -Step measure   reads only; every result is one line that starts with "FONT-CHOICE |"
-#   -Step apply     one registry trial (-Trial systemlink | surrogate | surrogate-typeface | control), for throwaway machines only
+#   -Step apply     one trial, for throwaway machines only:
+#                     link           font linking (SystemLink) on the fonts that Windows was measured to fall back to
+#                     per-user-font  RLI Sans installed for the current user only, as "Install" in Explorer does
+#                     control        nothing
+#   -Step session   signs a second local user in through Remote Desktop to this same machine, so that Windows makes a
+#                   new session, and measures there
 #
 # Start each step in its own process: the text systems keep what they read at the first use.
 param(
-  [ValidateSet('measure', 'apply')][string]$Step = 'measure',
+  [ValidateSet('measure', 'apply', 'session')][string]$Step = 'measure',
   [string]$Phase = 'A',
-  [ValidateSet('control', 'systemlink', 'surrogate', 'surrogate-typeface')][string]$Trial = 'control',
+  [ValidateSet('control', 'link', 'per-user-font')][string]$Trial = 'control',
   [string]$Os = $env:MATRIX_OS
 )
 
@@ -16,33 +21,87 @@ $ErrorActionPreference = 'Stop'
 
 $FontKey = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion'
 $LinkKey = "$FontKey\FontLink\SystemLink"
-$SurrogateKey = "$FontKey\LanguagePack\SurrogateFallback"
 $Prefix = "FONT-CHOICE | os=$Os | phase=$Phase | trial=$Trial"
 
 function Write-Result([string]$System, [string]$Text) { [Console]::WriteLine("$Prefix | system=$System | $Text") }
 
+if ($Step -ne 'measure' -and $env:GITHUB_ACTIONS -ne 'true') { throw 'The trials change machine settings and run on throwaway machines only.' }
+
 if ($Step -eq 'apply') {
-  if ($env:GITHUB_ACTIONS -ne 'true') { throw 'The trials change machine settings and run on throwaway machines only.' }
   switch ($Trial) {
-    'systemlink' {
-      $before = @((Get-ItemProperty $LinkKey).'Segoe UI')
-      Set-ItemProperty $LinkKey -Name 'Segoe UI' -Type MultiString -Value ([string[]]($before + 'RLISans-Regular.ttf,RLI Sans'))
-      Write-Result 'trial' "applied=SystemLink 'Segoe UI' | now=$(@((Get-ItemProperty $LinkKey).'Segoe UI') -join ' ; ')"
+    'link' {
+      # Georgia with Segoe UI Symbol is the check: its answer is known, so it shows when a new link is in force.
+      $links = @(
+        @('Microsoft Sans Serif', 'RLISans-Regular.ttf,RLI Sans'), @('Calibri', 'RLISans-Regular.ttf,RLI Sans'),
+        @('Segoe UI', 'RLISans-Regular.ttf,RLI Sans'), @('Georgia', 'SEGUISYM.TTF,Segoe UI Symbol'))
+      foreach ($link in $links) {
+        $now = @((Get-Item $LinkKey).GetValue($link[0]) | Where-Object { $_ }) + $link[1]
+        Set-ItemProperty $LinkKey -Name $link[0] -Type MultiString -Value ([string[]]$now)
+        Write-Result 'trial' "applied=SystemLink[$($link[0])] | now=$(@((Get-Item $LinkKey).GetValue($link[0])) -join ' ; ')"
+      }
     }
-    'surrogate' {
-      if (-not (Test-Path $SurrogateKey)) { New-Item $SurrogateKey -Force | Out-Null }
-      $before = (Get-Item $SurrogateKey).GetValue('Plane1')
-      Set-ItemProperty $SurrogateKey -Name 'Plane1' -Type String -Value 'RLI Sans'
-      Write-Result 'trial' "applied=SurrogateFallback Plane1 | before=$before | now=$((Get-Item $SurrogateKey).GetValue('Plane1'))"
-    }
-    'surrogate-typeface' {
-      $key = "$SurrogateKey\Segoe UI"
-      if (-not (Test-Path $key)) { New-Item $key -Force | Out-Null }
-      Set-ItemProperty $key -Name 'Plane1' -Type String -Value 'RLI Sans'
-      Write-Result 'trial' "applied=SurrogateFallback\Segoe UI Plane1 | now=$((Get-Item $key).GetValue('Plane1'))"
+    'per-user-font' {
+      $folder = "$env:LOCALAPPDATA\Microsoft\Windows\Fonts"
+      New-Item $folder -ItemType Directory -Force | Out-Null
+      $file = "$folder\RLISans-Regular.ttf"
+      Copy-Item "$PSScriptRoot\..\..\fonts\RLISans-Regular.ttf" $file
+      $userFonts = 'HKCU:\Software\Microsoft\Windows NT\CurrentVersion\Fonts'
+      if (-not (Test-Path $userFonts)) { New-Item $userFonts -Force | Out-Null }
+      Set-ItemProperty $userFonts -Name 'RLI Sans (TrueType)' -Value $file
+      Add-Type -Namespace FontChoice -Name Installer -MemberDefinition @"
+[DllImport("gdi32.dll", CharSet = CharSet.Unicode)] public static extern int AddFontResourceW(string file);
+[DllImport("user32.dll")] public static extern IntPtr SendMessageTimeoutW(IntPtr window, uint message, IntPtr w, IntPtr l, uint flags, uint timeout, out IntPtr result);
+"@
+      $added = [FontChoice.Installer]::AddFontResourceW($file)
+      $answer = [IntPtr]::Zero
+      [void][FontChoice.Installer]::SendMessageTimeoutW([IntPtr]0xFFFF, 0x1D, [IntPtr]::Zero, [IntPtr]::Zero, 2, 2000, [ref]$answer) # WM_FONTCHANGE
+      Write-Result 'trial' "applied=font for this user only | file=$file | fonts added=$added"
     }
     'control' { Write-Result 'trial' 'applied=nothing' }
   }
+  return
+}
+
+if ($Step -eq 'session') {
+  $user = 'fontprobe'
+  $folder = "$env:SystemDrive\font-probe"
+  $output = "$folder\output.txt"
+  New-Item $folder -ItemType Directory -Force | Out-Null
+  & icacls $folder /grant '*S-1-5-32-545:(OI)(CI)M' | Out-Null
+  Copy-Item $PSCommandPath "$folder\font-choice.ps1" -Force
+  Remove-Item $output, "$folder\done.txt" -ErrorAction SilentlyContinue
+
+  $word = 'Fp1!' + [Guid]::NewGuid().ToString('N').Substring(0, 20)
+  $secret = ConvertTo-SecureString $word -AsPlainText -Force
+  New-LocalUser $user -Password $secret -PasswordNeverExpires | Out-Null
+  foreach ($group in 'S-1-5-32-545', 'S-1-5-32-555') { Add-LocalGroupMember -SID $group -Member $user -ErrorAction SilentlyContinue }
+
+  $command = "/c powershell -NoProfile -ExecutionPolicy Bypass -File $folder\font-choice.ps1 -Step measure -Phase $Phase -Trial $Trial -Os $Os > $output 2>&1 & echo done > $folder\done.txt"
+  $action = New-ScheduledTaskAction -Execute cmd.exe -Argument $command
+  $trigger = New-ScheduledTaskTrigger -AtLogOn -User "$env:COMPUTERNAME\$user"
+  $principal = New-ScheduledTaskPrincipal -UserId "$env:COMPUTERNAME\$user" -LogonType Interactive
+  Register-ScheduledTask -TaskName $user -Action $action -Trigger $trigger -Principal $principal -Force | Out-Null
+
+  Set-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Terminal Server' -Name fDenyTSConnections -Value 0
+  Start-Service TermService
+  $client = 'HKCU:\Software\Microsoft\Terminal Server Client'
+  if (-not (Test-Path $client)) { New-Item $client -Force | Out-Null }
+  Set-ItemProperty $client -Name AuthenticationLevelOverride -Type DWord -Value 0
+  & cmdkey /generic:TERMSRV/127.0.0.2 "/user:$env:COMPUTERNAME\$user" "/pass:$word" | Out-Null
+  Start-Sleep -Seconds 5
+  Write-Result 'session' "this process is in session $([Diagnostics.Process]::GetCurrentProcess().SessionId)"
+  $viewer = Start-Process mstsc.exe -ArgumentList '/v:127.0.0.2', '/w:1024', '/h:768' -PassThru
+  for ($i = 0; $i -lt 48 -and -not (Test-Path "$folder\done.txt"); $i++) { Start-Sleep -Seconds 5 }
+  & quser 2>&1 | ForEach-Object { Write-Result 'session' "quser: $_" }
+  if (Test-Path $output) { Get-Content $output -Encoding UTF8 | ForEach-Object { [Console]::WriteLine($_) } }
+  if (-not (Test-Path "$folder\done.txt")) {
+    Write-Result 'session' "FAILED | no result from a new session | viewer running=$(-not $viewer.HasExited) window=[$((Get-Process -Id $viewer.Id -ErrorAction SilentlyContinue).MainWindowTitle)] task result=$((Get-ScheduledTaskInfo $user).LastTaskResult)"
+    Get-WinEvent -LogName 'Microsoft-Windows-TerminalServices-LocalSessionManager/Operational' -MaxEvents 6 -ErrorAction SilentlyContinue | ForEach-Object { Write-Result 'session' "event $($_.Id): $(($_.Message -split "`r?`n")[0])" }
+    Get-WinEvent -FilterHashtable @{ LogName = 'Security'; Id = 4625 } -MaxEvents 2 -ErrorAction SilentlyContinue | ForEach-Object { Write-Result 'session' "sign-in refused: $((($_.Message -split "`r?`n") | Select-String 'Status|Reason') -join ' ')" }
+  }
+  if (-not $viewer.HasExited) { Stop-Process -Id $viewer.Id -Force }
+  & cmdkey /delete:TERMSRV/127.0.0.2 | Out-Null
+  Disable-LocalUser $user
   return
 }
 
@@ -159,6 +218,8 @@ namespace FontChoice
     public class RunReader : IDWriteTextRenderer
     {
         public readonly List<string> Runs = new List<string>();
+        public delegate void RunDrawer(float x, float y, int mode, ref GlyphRun run);
+        public RunDrawer Draw;
         readonly DirectWrite owner;
         public RunReader(DirectWrite d) { owner = d; }
         public int IsPixelSnappingDisabled(IntPtr c, out int disabled) { disabled = 0; return 0; }
@@ -169,6 +230,7 @@ namespace FontChoice
             var g = new short[run.Count]; Marshal.Copy(run.Indices, g, 0, g.Length);
             var u = new ushort[g.Length]; Buffer.BlockCopy(g, 0, u, 0, 2 * g.Length);
             Runs.Add(owner.FamilyOfFace(run.Face) + " glyphs=" + Report.Hex(u, u.Length) + " level=" + run.BidiLevel);
+            if (Draw != null) Draw(x, y, mode, ref run);
             return 0;
         }
         public int DrawUnderline(IntPtr c, float x, float y, IntPtr u, IntPtr e) { return 0; }
@@ -314,6 +376,51 @@ namespace FontChoice
             }
         }
 
+        // Each code point on its own, written as ranges that got the same answer.
+        public void Block(int first, int last, string family, string locale)
+        {
+            IntPtr fallback; Check(At<GetObject>(factory, 26)(factory, out fallback), "GetSystemFontFallback");
+            string answer = null; int from = first;
+            for (int c = first; c <= last + 1; c++)
+            {
+                string now = null;
+                if (c <= last)
+                {
+                    uint mapped; IntPtr font; float scale; string one = char.ConvertFromUtf32(c);
+                    Check(At<MapCharacters>(fallback, 3)(fallback, new TextSource(one, locale), 0, (uint)one.Length, IntPtr.Zero, family, 400, 0, 5, out mapped, out font, out scale), "MapCharacters");
+                    now = "picked=" + (font == IntPtr.Zero ? "(none)" : FamilyOfFont(font)) + " | mappedLength=" + mapped + " of " + one.Length + " scale " + scale;
+                }
+                if (answer != null && now != answer)
+                {
+                    Report.Line("DirectWrite-block", "base=" + family + " | locale=" + locale + " | range=U+" + from.ToString("X") + "-U+" + (c - 1).ToString("X") + " | " + answer);
+                    from = c;
+                }
+                answer = now;
+            }
+        }
+
+        delegate int CreateTarget(IntPtr self, IntPtr dc, uint width, uint height, out IntPtr target);
+        delegate int DrawRun(IntPtr self, float x, float y, int mode, ref GlyphRun run, IntPtr parameters, uint color, IntPtr box);
+        delegate IntPtr GetDc(IntPtr self);
+
+        // Draws the layout into a bitmap of DirectWrite's own and copies that to the given device context.
+        public void DrawTo(IntPtr dc, int width, int height, string text, string family)
+        {
+            IntPtr interop, target, parameters, format, layout;
+            Check(At<GetObject>(factory, 17)(factory, out interop), "GetGdiInterop");
+            Check(At<CreateTarget>(interop, 7)(interop, IntPtr.Zero, (uint)width, (uint)height, out target), "CreateBitmapRenderTarget");
+            Check(At<GetObject>(factory, 10)(factory, out parameters), "CreateRenderingParams");
+            Check(At<CreateFormat>(factory, 15)(factory, family, IntPtr.Zero, 400, 0, 5, 24f, "en-us", out format), "CreateTextFormat");
+            Check(At<CreateLayout>(factory, 18)(factory, text, (uint)text.Length, format, width - 20f, height, out layout), "CreateTextLayout");
+            var reader = new RunReader(this);
+            reader.Draw = delegate(float x, float y, int mode, ref GlyphRun run)
+            {
+                Check(At<DrawRun>(target, 3)(target, x, y, mode, ref run, parameters, 0xFFFFFF, IntPtr.Zero), "DrawGlyphRun");
+            };
+            Check(At<DrawLayout>(layout, 58)(layout, IntPtr.Zero, reader, 10, 10), "Draw");
+            Gdi.BitBlt(dc, 0, 0, width, height, At<GetDc>(target, 4)(target), 0, 0, 0xCC0020);
+        }
+
         public void Layout(string text, string family, string locale)
         {
             IntPtr format, layout;
@@ -376,6 +483,11 @@ namespace FontChoice
         [DllImport("gdi32.dll")] static extern IntPtr SelectObject(IntPtr dc, IntPtr o);
         [DllImport("gdi32.dll")] static extern bool DeleteObject(IntPtr o);
         [DllImport("gdi32.dll")] static extern bool GdiFlush();
+        [DllImport("gdi32.dll")] internal static extern bool BitBlt(IntPtr to, int x, int y, int width, int height, IntPtr from, int fromX, int fromY, uint operation);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern IntPtr CreateWindowExW(uint ex, string cls, string name, uint style, int x, int y, int w, int h, IntPtr parent, IntPtr menu, IntPtr instance, IntPtr param);
+        [DllImport("user32.dll")] static extern bool DestroyWindow(IntPtr window);
+        [DllImport("user32.dll")] static extern IntPtr SendMessageW(IntPtr window, uint message, IntPtr w, IntPtr l);
+        [DllImport("user32.dll", EntryPoint = "SendMessageW", CharSet = CharSet.Unicode)] static extern IntPtr SendText(IntPtr window, uint message, IntPtr w, string text);
         [DllImport("gdi32.dll")] static extern IntPtr CreateDIBSection(IntPtr dc, ref BitmapInfo info, uint usage, out IntPtr bits, IntPtr section, uint offset);
         [DllImport("gdi32.dll", CharSet = CharSet.Unicode)] static extern IntPtr CreateFontW(int height, int width, int escapement, int orientation, int weight, uint italic, uint underline,
             uint strikeout, uint charset, uint outPrecision, uint clipPrecision, uint quality, uint pitch, string face);
@@ -403,12 +515,16 @@ namespace FontChoice
 
         const uint AnalyseFlags = 0x20 | 0x80 | 0x1000; // SSA_FALLBACK, SSA_GLYPHS, SSA_LINK
         const uint ForMetafile = 0x800;                 // SSA_METAFILE
-        const int Width = 200, Height = 64;
+        const int Width = 500, Height = 80;
 
         static IntPtr MakeFont(string face) { return CreateFontW(-24, 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 3, 0, face); }
 
         static int Draw(IntPtr dc, string api, string text, int x, int y)
         {
+            if (api == "ExtTextOut without Uniscribe") return ExtTextOutW(dc, x, y, 0x1000, IntPtr.Zero, text, (uint)text.Length, IntPtr.Zero) ? 0 : -1; // ETO_IGNORELANGUAGE
+            if (api == "Edit control") return DrawEdit(dc, text);
+            if (api == "RichEdit") return RichEdit.DrawTo(dc, Width, Height, text, CurrentFace);
+            if (api == "DirectWrite") { DirectWriteForDrawing.DrawTo(dc, Width, Height, text, CurrentFace); return 0; }
             if (api == "ExtTextOut") return ExtTextOutW(dc, x, y, 0, IntPtr.Zero, text, (uint)text.Length, IntPtr.Zero) ? 0 : -1;
             if (api == "DrawText")
             {
@@ -423,6 +539,56 @@ namespace FontChoice
             return hr;
         }
 
+        public static DirectWrite DirectWriteForDrawing;
+        static string CurrentFace;
+
+        // USER32's own edit control, asked to paint into the bitmap.
+        static int DrawEdit(IntPtr dc, string text)
+        {
+            IntPtr window = CreateWindowExW(0, "EDIT", "", 0x80000080, 0, 0, Width, Height, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero); // WS_POPUP, ES_AUTOHSCROLL
+            if (window == IntPtr.Zero) throw new Exception("CreateWindowEx EDIT error " + Marshal.GetLastWin32Error());
+            IntPtr font = MakeFont(CurrentFace);
+            SendMessageW(window, 0x30, font, IntPtr.Zero);          // WM_SETFONT
+            SendText(window, 0x0C, IntPtr.Zero, text);              // WM_SETTEXT
+            SendMessageW(window, 0x318, dc, new IntPtr(4));         // WM_PRINTCLIENT, PRF_CLIENT
+            DestroyWindow(window); DeleteObject(font);
+            return 0;
+        }
+
+        static string Hash(string[] ink)
+        {
+            uint h = 2166136261; foreach (char c in string.Join("\n", ink)) h = unchecked((h ^ c) * 16777619); return h.ToString("X8");
+        }
+
+        // The pass line: with another font asked for, the picture is the one that RLI Sans gives when it is asked for by name.
+        public static void Rendered(string name, string text, string face, string wanted)
+        {
+            foreach (string api in new[] { "DirectWrite", "ExtTextOut", "DrawText", "ScriptString", "ExtTextOut without Uniscribe", "Edit control", "RichEdit" })
+            {
+                if (api == "DirectWrite" && DirectWriteForDrawing == null) continue;
+                string a = api;
+                try
+                {
+                    string[] ink = Ink(face, dc => Draw(dc, a, text, 10, 10));
+                    string verdict = "";
+                    if (wanted != null)
+                    {
+                        string[] right = Ink(wanted, dc => Draw(dc, a, text, 10, 10));
+                        int boxes = EqualShapes(ink);
+                        bool same = ink.Length > 0 && string.Join("\n", ink) == string.Join("\n", right);
+                        verdict = " | result=" + (same ? "PASS, same picture as " + wanted : ink.Length == 0 ? "FAIL, nothing drawn" : boxes > 1 ? "FAIL, " + boxes + " equal boxes" : "FAIL, another picture") + " | " + wanted + " by name=" + Size(right) + " " + Hash(right);
+                    }
+                    Report.Line("rendered", "text=" + name + " | way=" + api + " | base=" + face + verdict + " | picture=" + Size(ink) + " " + Hash(ink));
+                }
+                catch (Exception e) { Report.Line("rendered", "text=" + name + " | way=" + api + " | base=" + face + " | FAILED | " + e.Message); }
+            }
+        }
+
+        public static void Picture(string name, string api, string text, string face)
+        {
+            foreach (string row in Ink(face, dc => Draw(dc, api, text, 10, 10))) Report.Line("picture", "text=" + name + " | way=" + api + " | base=" + face + " | " + row);
+        }
+
         // The ink of the drawn text, cut to its own box, one string for each row.
         static string[] Ink(string face, Action<IntPtr> draw)
         {
@@ -431,13 +597,15 @@ namespace FontChoice
             IntPtr bitmap = CreateDIBSection(dc, ref info, 0, out bits, IntPtr.Zero, 0);
             IntPtr oldBitmap = SelectObject(dc, bitmap), oldFont = SelectObject(dc, font);
             SetTextColor(dc, 0xFFFFFF); SetBkMode(dc, 1);
+            CurrentFace = face;
             draw(dc);
             GdiFlush();
             var p = new int[Width * Height]; Marshal.Copy(bits, p, 0, p.Length);
             SelectObject(dc, oldBitmap); SelectObject(dc, oldFont); DeleteObject(bitmap); DeleteObject(font); DeleteDC(dc);
+            int paper = p[p.Length - 1] & 0xFFFFFF; // the last corner is never written on
             int left = Width, right = -1, top = Height, bottom = -1;
             for (int i = 0; i < p.Length; i++)
-                if ((p[i] & 0xFFFFFF) != 0)
+                if ((p[i] & 0xFFFFFF) != paper)
                 {
                     left = Math.Min(left, i % Width); right = Math.Max(right, i % Width); top = Math.Min(top, i / Width); bottom = Math.Max(bottom, i / Width);
                 }
@@ -445,7 +613,7 @@ namespace FontChoice
             for (int y = top; y <= bottom; y++)
             {
                 var row = new StringBuilder();
-                for (int x = left; x <= right; x++) row.Append((p[y * Width + x] & 0xFFFFFF) != 0 ? '#' : '.');
+                for (int x = left; x <= right; x++) row.Append((p[y * Width + x] & 0xFFFFFF) != paper ? '#' : '.');
                 rows.Add(row.ToString());
             }
             return rows.ToArray();
@@ -490,10 +658,6 @@ namespace FontChoice
             }
         }
 
-        public static void Picture(string text, string face)
-        {
-            foreach (string row in Ink(face, dc => Draw(dc, "ExtTextOut", text, 10, 10))) Report.Line("GDI-picture-explicit", "font=" + face + " | " + row);
-        }
 
         public static void Coverage(string text, string face)
         {
@@ -606,13 +770,31 @@ namespace FontChoice
             string face = Marshal.PtrToStringUni(new IntPtr(f.ToInt64() + 26)); Marshal.FreeHGlobal(f); return face;
         }
 
-        public static void Measure(string text, string face)
+        static IntPtr Create()
         {
             if (LoadLibraryW("msftedit.dll") == IntPtr.Zero) throw new Exception("msftedit.dll error " + Marshal.GetLastWin32Error());
+            IntPtr window = CreateWindowExW(0, "RICHEDIT50W", "", 0x80000004, 0, 0, 500, 200, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
+            if (window == IntPtr.Zero) throw new Exception("CreateWindowEx error " + Marshal.GetLastWin32Error());
+            return window;
+        }
+
+        // Ordinary drawing of the control's text, at 96 dots to the inch.
+        internal static int DrawTo(IntPtr dc, int width, int height, string text, string face)
+        {
+            IntPtr window = Create(); SetFace(window, face);
+            SendText(window, 0x0C, IntPtr.Zero, text);
+            var page = new Gdi.Rect { Right = width * 15, Bottom = height * 15 };
+            var range = new FormatRange { Dc = dc, Target = dc, Area = page, Page = page, Min = 0, Max = -1 };
+            SendRange(window, 0x439, new IntPtr(1), ref range);
+            SendMessageW(window, 0x439, IntPtr.Zero, IntPtr.Zero);
+            DestroyWindow(window); return 0;
+        }
+
+        public static void Measure(string text, string face)
+        {
             foreach (string way in new[] { "set text", "typed" })
             {
-                IntPtr window = CreateWindowExW(0, "RICHEDIT50W", "", 0x80000004, 0, 0, 400, 200, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
-                if (window == IntPtr.Zero) throw new Exception("CreateWindowEx error " + Marshal.GetLastWin32Error());
+                IntPtr window = Create();
                 SetFace(window, face);
                 string all = "ab" + text;
                 if (way == "set text") SendText(window, 0x0C, IntPtr.Zero, all); // WM_SETTEXT
@@ -655,7 +837,7 @@ $text = -join ($codes | ForEach-Object { [char]::ConvertFromUtf32([int]$_) })
 $bases = 'Segoe UI', 'Calibri', 'Arial', 'Times New Roman'
 
 $v = Get-ItemProperty $FontKey
-Write-Result 'machine' "product=$($v.ProductName) $($v.DisplayVersion) | build=$($v.CurrentBuild).$($v.UBR) | architecture=$env:PROCESSOR_ARCHITECTURE | 64-bit process=$([Environment]::Is64BitProcess) | PowerShell=$($PSVersionTable.PSVersion) | process=$PID"
+Write-Result 'machine' "product=$($v.ProductName) $($v.DisplayVersion) | build=$($v.CurrentBuild).$($v.UBR) | architecture=$env:PROCESSOR_ARCHITECTURE | 64-bit process=$([Environment]::Is64BitProcess) | PowerShell=$($PSVersionTable.PSVersion) | user=$env:USERNAME | session=$([Diagnostics.Process]::GetCurrentProcess().SessionId)"
 foreach ($file in 'dwrite.dll', 'usp10.dll', 'gdi32full.dll', 'msftedit.dll') {
   $i = (Get-Item "$env:windir\System32\$file").VersionInfo
   Write-Result 'machine' "file=$file | version=$($i.FileMajorPart).$($i.FileMinorPart).$($i.FileBuildPart).$($i.FilePrivatePart)"
@@ -663,16 +845,7 @@ foreach ($file in 'dwrite.dll', 'usp10.dll', 'gdi32full.dll', 'msftedit.dll') {
 
 Measure-System 'registry' {
   $link = Get-Item $LinkKey
-  foreach ($n in 'Segoe UI', 'Tahoma', 'Microsoft Sans Serif', 'Calibri', 'Arial', 'Times New Roman') { Write-Result 'registry' "SystemLink[$n]=$(@($link.GetValue($n)) -join ' ; ')" }
-  $subs = Get-Item "$FontKey\FontSubstitutes"
-  foreach ($n in $subs.GetValueNames()) { Write-Result 'registry' "FontSubstitutes[$n]=$($subs.GetValue($n))" }
-  if (Test-Path $SurrogateKey) {
-    foreach ($k in @(Get-Item $SurrogateKey) + @(Get-ChildItem $SurrogateKey -Recurse)) {
-      $names = @($k.GetValueNames())
-      if (-not $names.Count) { Write-Result 'registry' "$($k.Name -replace '^.*LanguagePack\\') has no values" }
-      foreach ($n in $names) { Write-Result 'registry' "$($k.Name -replace '^.*LanguagePack\\')[$n]=$($k.GetValue($n))" }
-    }
-  } else { Write-Result 'registry' 'LanguagePack\SurrogateFallback is absent' }
+  foreach ($n in 'Segoe UI', 'Tahoma', 'Microsoft Sans Serif', 'Calibri', 'Georgia') { Write-Result 'registry' "SystemLink[$n]=$(@($link.GetValue($n)) -join ' ; ')" }
   $fonts = Get-Item "$FontKey\Fonts"
   foreach ($n in @($fonts.GetValueNames() | Where-Object { $_ -match 'RLI|Rohingya' })) { Write-Result 'registry' "Fonts[$n]=$($fonts.GetValue($n))" }
 }
@@ -714,13 +887,6 @@ if ($dw) {
   }
   Measure-System 'DirectWrite-TextLayout' { $dw.Layout($text, 'RLI Sans', 'rhg') }
 }
-Measure-System 'check-plane-2' {
-  $plane2 = [char]::ConvertFromUtf32(0x20000) + [char]::ConvertFromUtf32(0x20001) + [char]::ConvertFromUtf32(0x20002)
-  $names = @((New-Object Drawing.Text.InstalledFontCollection).Families | ForEach-Object { $_.Name } | Where-Object { $_ -match 'ExtB|ExtG' })
-  Write-Result 'check-plane-2' "installed=$($names -join '; ') | the next lines are for U+20000 U+20001 U+20002"
-  [FontChoice.Gdi]::Metafile($plane2, 'Segoe UI')
-}
-
 foreach ($base in $bases + 'RLI Sans') {
   Measure-System 'GDI-coverage' { [FontChoice.Gdi]::Coverage($text, $base) }
   Measure-System 'GDI-metafile' { [FontChoice.Gdi]::Metafile($text, $base) }
@@ -729,8 +895,48 @@ foreach ($base in $bases + 'RLI Sans') {
 }
 
 foreach ($font in @(@('RLI Sans', 'Segoe UI') + $covering | Select-Object -Unique)) {
-  Measure-System 'GDI-picture' { if ($font -in $covering) { [FontChoice.Gdi]::Picture($text, $font) } }
   Measure-System 'Uniscribe-shaping' { [FontChoice.Gdi]::Shape($text, $font) }
   if ($dw) { Measure-System 'DirectWrite-shaping' { $dw.Shape($text, $codes, $font, 'rhg') } }
+}
+
+# The pass line, by the drawn picture. The word has letters, vowels, the tone marks U+10D24-U+10D27 and the sakin U+10D22.
+$wordCodes = 0x10D0C, 0x10D1F, 0x10D07, 0x10D25, 0x10D1D, 0x10D1A, 0x10D12, 0x10D19, 0x10D1D, 0x10D24, 0x10D01, 0x10D1E, 0x10D26, 0x10D00, 0x10D20, 0x10D27, 0x10D0A, 0x10D22
+$word = -join ($wordCodes | ForEach-Object { [char]::ConvertFromUtf32($_) })
+$english = 'Hello World 123, quick fox.'
+$chess = -join [char[]](0x2654, 0x2656, 0x2658)
+[FontChoice.Gdi]::DirectWriteForDrawing = $dw
+Write-Result 'rendered' "the word is $(($wordCodes | ForEach-Object { 'U+' + $_.ToString('X') }) -join ' ')"
+if ($dw) {
+  foreach ($locale in 'en-us', 'rhg') { Measure-System 'DirectWrite-block' { $dw.Block(0x10D00, 0x10D3F, 'Segoe UI', $locale) } }
+  foreach ($base in 'Segoe UI', 'RLI Sans') { Measure-System 'DirectWrite-TextLayout' { $dw.Layout($word, $base, 'rhg') } }
+}
+foreach ($base in 'Segoe UI', 'Calibri', 'Microsoft Sans Serif') {
+  Measure-System 'rendered' { [FontChoice.Gdi]::Rendered('Rohingya word', $word, $base, 'RLI Sans') }
+}
+foreach ($base in 'Segoe UI', 'Calibri', 'Microsoft Sans Serif', 'Arial', 'Times New Roman') {
+  Measure-System 'rendered' { [FontChoice.Gdi]::Rendered('English', $english, $base, $null) }
+  if ($dw) { Measure-System 'English' { $dw.Layout($english, $base, 'en-us') } }
+  Measure-System 'English' { [FontChoice.Gdi]::Metafile($english, $base) }
+}
+Measure-System 'check-link' { [FontChoice.Gdi]::Rendered('check of a new link, U+2654 U+2656 U+2658', $chess, 'Georgia', 'Segoe UI Symbol') }
+if ($Phase -eq 'A') {
+  foreach ($way in 'DirectWrite', 'Edit control', 'RichEdit') {
+    foreach ($base in 'Segoe UI', 'RLI Sans') { Measure-System 'picture' { [FontChoice.Gdi]::Picture('Rohingya word', $way, $word, $base) } }
+  }
+  # Where the names of the fallback fonts are kept: read from the files of Windows, nothing is changed.
+  foreach ($file in 'dwrite.dll', 'gdi32full.dll', 'gdi32.dll', 'usp10.dll', 'TextShaping.dll', 'msftedit.dll', 'win32kfull.sys', 'win32kbase.sys') {
+    Measure-System 'names-in-files' {
+      $bytes = [Text.Encoding]::GetEncoding(28591).GetString([IO.File]::ReadAllBytes("$env:windir\System32\$file"))
+      $found = foreach ($name in 'Sans Serif Collection', 'Ebrima', 'Microsoft Sans Serif', 'Calibri', 'FontLink\SystemLink', 'SurrogateFallback', 'RLI Sans') {
+        $wide = [Text.Encoding]::GetEncoding(28591).GetString([Text.Encoding]::Unicode.GetBytes($name))
+        "$name=$($bytes.IndexOf($wide, [StringComparison]::Ordinal) -ge 0 -or $bytes.IndexOf($name, [StringComparison]::Ordinal) -ge 0)"
+      }
+      Write-Result 'names-in-files' "file=$file | $($found -join ' | ')"
+    }
+  }
+  Measure-System 'language-packages' {
+    $packages = @(Get-WindowsCapability -Online | Where-Object { $_.Name -like 'Language.Fonts*' })
+    Write-Result 'language-packages' "font packages offered=$($packages.Count) | names=$(@($packages | ForEach-Object { $_.Name -replace '^Language.Fonts.|~.*$' } | Sort-Object -Unique) -join ', ')"
+  }
 }
 Write-Result 'end' 'all systems were asked'
