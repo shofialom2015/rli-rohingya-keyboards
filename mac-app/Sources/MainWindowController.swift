@@ -17,6 +17,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTextVi
     private let languageControl = NSSegmentedControl(labels: ["Rohingya", "English"], trackingMode: .selectOne,
                                                      target: nil, action: nil)
     private let suggestionBar = NSStackView()
+    /// The row of the suggestions, in the colour of the writing area, of which it is the top line.
+    private let suggestionRow = NSBox()
     private let hint = NSTextField(labelWithString: "")
     private var chartSection = NSStackView()
 
@@ -81,6 +83,12 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTextVi
         suggestionBar.spacing = 10
         suggestionBar.userInterfaceLayoutDirection = .rightToLeft
         suggestionBar.edgeInsets = NSEdgeInsets(top: 0, left: 18, bottom: 0, right: 18)
+        suggestionRow.boxType = .custom
+        suggestionRow.borderWidth = 0
+        suggestionRow.cornerRadius = 0
+        suggestionRow.fillColor = .textBackgroundColor
+        suggestionRow.contentViewMargins = .zero
+        suggestionRow.addSubview(suggestionBar)
 
         writingView.configure()
         writingView.writingDelegate = self
@@ -114,12 +122,12 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTextVi
         chartSection.edgeInsets = NSEdgeInsets(top: 4, left: 0, bottom: 10, right: 0)
 
         // A stack view gives the room of a hidden part (suggestions, key chart) to the writing area.
-        let body = NSStackView(views: [suggestionBar, scrollView, chartSection])
+        let body = NSStackView(views: [suggestionRow, scrollView, chartSection])
         body.orientation = .vertical
         body.alignment = .centerX
         body.spacing = 0
-        suggestionBar.isHidden = true
-        for view in [header, headerRow, body, suggestionBar, scrollView, chartSection, chart] as [NSView] {
+        suggestionRow.isHidden = true
+        for view in [header, headerRow, body, suggestionRow, suggestionBar, scrollView, chartSection, chart] as [NSView] {
             view.translatesAutoresizingMaskIntoConstraints = false
         }
         content.addSubview(header)
@@ -145,8 +153,12 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTextVi
             body.trailingAnchor.constraint(equalTo: content.trailingAnchor),
             body.bottomAnchor.constraint(equalTo: content.bottomAnchor),
 
-            suggestionBar.widthAnchor.constraint(equalTo: body.widthAnchor),
-            suggestionBar.heightAnchor.constraint(equalToConstant: 40),
+            suggestionRow.widthAnchor.constraint(equalTo: body.widthAnchor),
+            suggestionRow.heightAnchor.constraint(equalToConstant: 40),
+            suggestionBar.topAnchor.constraint(equalTo: suggestionRow.topAnchor),
+            suggestionBar.bottomAnchor.constraint(equalTo: suggestionRow.bottomAnchor),
+            suggestionBar.leadingAnchor.constraint(equalTo: suggestionRow.leadingAnchor),
+            suggestionBar.trailingAnchor.constraint(equalTo: suggestionRow.trailingAnchor),
             scrollView.widthAnchor.constraint(equalTo: body.widthAnchor),
             scrollView.heightAnchor.constraint(greaterThanOrEqualToConstant: 140),
             chart.widthAnchor.constraint(lessThanOrEqualToConstant: 940),
@@ -288,7 +300,12 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTextVi
             suggestionBar.addArrangedSubview(button)
         }
         if !words.isEmpty { suggestionRowInUse = true }
-        suggestionBar.isHidden = !(suggestionRowInUse && language == .rohingya)
+        suggestionRow.isHidden = !(suggestionRowInUse && language == .rohingya)
+    }
+
+    /// The suggestions on offer at the moment, first choice first.
+    var shownSuggestions: [String] {
+        suggestionBar.arrangedSubviews.compactMap { ($0 as? NSButton)?.title }
     }
 
     @objc private func suggestionChosen(_ sender: NSButton) {

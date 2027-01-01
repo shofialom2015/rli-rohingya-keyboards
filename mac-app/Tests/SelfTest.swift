@@ -205,6 +205,29 @@ enum SelfTest {
         }
         window.setContentSize(NSSize(width: 960, height: 720))
 
+        // Suggestions belong to the word before the cursor: they follow the cursor, and a chosen word takes the place
+        // of the word being typed. Checked only in a build that carries a word list.
+        clear()
+        for code in [UInt16(15), UInt16(32), UInt16(4)] {
+            if let event = keyEvent(code, [], in: window) { view.keyDown(with: event) }
+        }
+        let offered = main.shownSuggestions
+        if offered.isEmpty {
+            print("suggestions: not checked, this build carries no word list")
+        } else {
+            let typed = view.string
+            view.setSelectedRange(NSRange(location: 0, length: 0))
+            if !main.shownSuggestions.isEmpty { fail("suggestions stayed after the cursor left the word") }
+            view.setSelectedRange(NSRange(location: (typed as NSString).length, length: 0))
+            if main.shownSuggestions != offered { fail("suggestions did not return with the cursor") }
+            view.pick(offered[0])
+            if !view.string.hasPrefix(offered[0]) || view.string.hasPrefix(typed + offered[0]) {
+                fail("chosen word: the text is \(scalars(view.string))")
+            }
+            view.undoManager?.undo()
+            print("suggestions: \(offered.count) offered, followed the cursor, first choice put in place of the word")
+        }
+
         // VoiceOver finds every key of the chart as a button with a name.
         let elements = chart.accessibilityChildren() ?? []
         let allKeys = KeyTable.rows.flatMap { $0 }
@@ -247,6 +270,10 @@ enum Pictures {
         window.setContentSize(NSSize(width: 960, height: 720))
         settle()
         save(frame, "1-empty", in: folder)
+        for keyCode: UInt16 in [15, 32, 4] { main.writingView.typeKey(keyCode: keyCode, shift: false, option: false) }
+        settle()
+        save(frame, "1-suggestions", in: folder)
+        main.writingView.clearAll()
 
         // The word "Rohingya" in Rohingya Script, typed key by key: R U H A Tela Nga G Kinna-Ya A.
         let word: [(UInt16, Bool)] = [(15, false), (32, false), (4, false), (0, false), (3, true), (5, true),
