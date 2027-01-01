@@ -5,9 +5,15 @@ import InputMethodKit
 import Carbon
 
 /// Turning the keyboard on for the person signed in, so it is in the input menu and in System Settings > Keyboard >
-/// Text Input straight after installing, with nothing to set up. macOS asks nothing for this: it is the same as
-/// adding the keyboard there by hand.
-///   --enable       registers the keyboard with macOS and turns it on; tries for about a minute.
+/// Text Input straight after installing, with nothing to set up.
+///
+/// What macOS allows (measured 1 Jan 2027 on macOS 15.8 and 26.5 to 26.7): a program may switch on a keyboard
+/// LAYOUT, and macOS saves it in the person's list at once. A keyboard PROGRAM (this input method) it does not
+/// switch on: the request is passed to Keyboard settings, which does not know an input method installed during
+/// the running session, and the call still answers "no error". So the installer's package carries the plain layout
+/// "Rohingya Phonetic Keyboard" as well, and that is what is switched on here. The input method is not asked for
+/// here, because every such request opens System Settings.
+///   --enable       registers the layout with macOS and turns it on; tries for about a minute.
 ///   --enable-once  the same, but only once for each installed copy and each person: started by the installer and at
 ///                  sign-in (see installer/com.shofialom.RLIRohingyaPhonetic.enable.plist), so a keyboard the person
 ///                  took out of the list later stays out until the next install.
@@ -15,11 +21,13 @@ import Carbon
 ///                  list of input sources it read first and does not see a keyboard that macOS listed afterwards.
 enum TurnOn {
     static let stampKey = "TurnedOnForCopy"
+    static let layoutPath = "/Library/Keyboard Layouts/Rohingya Phonetic Keyboard.bundle"
+    static let layoutBundle = "org.rohingyalanguageinstitute.keyboardlayout.rli-rohingya-phonetic"
 
-    /// One attempt: true when at least one input source of this keyboard is switched on afterwards.
+    /// One attempt: true when the layout is switched on afterwards.
     static func attempt() -> Bool {
-        _ = TISRegisterInputSource(Bundle.main.bundleURL as CFURL)
-        let filter = [kTISPropertyBundleID as String: Bundle.main.bundleIdentifier ?? ""] as CFDictionary
+        _ = TISRegisterInputSource(URL(fileURLWithPath: layoutPath) as CFURL)
+        let filter = [kTISPropertyBundleID as String: layoutBundle] as CFDictionary
         guard let list = TISCreateInputSourceList(filter, true)?.takeRetainedValue() as? [TISInputSource] else { return false }
         var on = 0
         for source in list where flag(source, kTISPropertyInputSourceIsEnableCapable) {

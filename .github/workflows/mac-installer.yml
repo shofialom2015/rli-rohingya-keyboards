@@ -69,43 +69,17 @@ jobs:
         run: |
           echo "signed in at the screen: $(stat -f %Su /dev/console)"
           swiftc -O test/list-sources.swift -o /tmp/list-sources
-          for n in $(seq 1 45); do
-            /tmp/list-sources > /tmp/sources.txt || true
-            if grep -q "RLIRohingyaPhonetic.Rohingya | Rohingya Phonetic Keyboard | on: true" /tmp/sources.txt; then break; fi
-            sleep 2
-          done
+          saved() { defaults read com.apple.HIToolbox AppleEnabledInputSources 2>/dev/null | grep -c '"KeyboardLayout Name" = "Rohingya Phonetic Keyboard"'; }
+          for n in $(seq 1 45); do [ "$(saved)" != 0 ] && break; sleep 2; done
           echo "seconds waited: about $(( (n - 1) * 2 ))"
-          cat /tmp/sources.txt
+          /tmp/list-sources
           launchctl print "gui/$(id -u)/com.shofialom.RLIRohingyaPhonetic.enable" 2>&1 | grep -E "state|last exit|runs" || echo "job not loaded"
           defaults read com.apple.HIToolbox AppleEnabledInputSources
-          defaults read com.shofialom.inputmethod.RLIRohingyaPhonetic 2>&1 | head -5
-          ls -l /Library/LaunchAgents/com.shofialom.RLIRohingyaPhonetic.enable.plist
-          grep -q "RLIRohingyaPhonetic.Rohingya | Rohingya Phonetic Keyboard | on: true" /tmp/sources.txt
-          defaults read com.apple.HIToolbox AppleEnabledInputSources | grep -q "com.shofialom.inputmethod.RLIRohingyaPhonetic"
-      - name: 'Trial: the plain layout switched on by a program'
-        if: always()
-        working-directory: desktop/mac
-        run: |
-          swiftc -O test/enable-tool.swift -o /tmp/enable-tool
-          saved() { { defaults read com.apple.HIToolbox AppleEnabledInputSources; defaults read com.apple.inputsources AppleEnabledThirdPartyInputSources; } 2>/dev/null | grep -c -i "rohingya"; }
-          id=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "keylayout/Rohingya Phonetic Keyboard.bundle/Contents/Info.plist")
-          for place in "$HOME/Library/Keyboard Layouts" "/Library/Keyboard Layouts"; do
-            echo "=== layout in $place"
-            sudo mkdir -p "$place"; sudo cp -R "keylayout/Rohingya Phonetic Keyboard.bundle" "$place/"
-            /tmp/enable-tool "$place/Rohingya Phonetic Keyboard.bundle" "$id"
-            sleep 3
-            /tmp/enable-tool "$place/Rohingya Phonetic Keyboard.bundle" "$id" look
-            echo "saved $(saved) times"
-            /usr/bin/log show --last 20s --predicate 'process == "KeyboardSettings" OR process == "System Settings"' 2>/dev/null | grep -i -E "inputSource|Invalid" | tail -5 || true
-            [ "$(saved)" != 0 ] && break
-          done
-          defaults read com.apple.HIToolbox AppleEnabledInputSources
-          defaults read com.apple.inputsources 2>&1 | head -20
-          echo "=== the input method, with what Keyboard settings says"
-          "/Library/Input Methods/Rohingya Phonetic Keyboard.app/Contents/MacOS/RLIRohingyaPhonetic" --enable-try; echo "exit $?"
-          sleep 5
-          /usr/bin/log show --last 30s --predicate 'process == "KeyboardSettings" OR process == "System Settings"' 2>/dev/null | grep -i -E "inputSource|Invalid" | tail -8 || true
-          pgrep -fl "System Settings" || echo "System Settings not running"
+          ls -l "/Library/Keyboard Layouts" /Library/LaunchAgents/com.shofialom.RLIRohingyaPhonetic.enable.plist
+          pgrep -fl "System Settings" || echo "System Settings not opened"
+          sleep 60
+          echo "a minute later: saved $(saved) times"
+          [ "$(saved)" = 1 ]
       - uses: actions/upload-artifact@v4
         with:
           name: mac-installer-${{ matrix.os }}

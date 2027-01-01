@@ -36,10 +36,11 @@ xattr -cr "$APP"
 codesign --force --deep --options runtime --timestamp --sign "${SIGN_APP:--}" "$APP"
 
 # Installer package: input method + font, for all users.
-# The plain layout bundle is NOT in the package: it has the same name, so the list would show "Rohingya Phonetic Keyboard" twice.
-# It is offered as its own download (zip) for people who want no program running.
+# The plain layout bundle is in the package too: it is the part macOS lets an installer switch on, so the keyboard is
+# in the person's list straight after installing (see main.swift, TurnOn).
 ROOT=build/pkgroot
-rm -rf "$ROOT"; mkdir -p "$ROOT/Library/Input Methods" "$ROOT/Library/Fonts" "$ROOT/Library/LaunchAgents"
+rm -rf "$ROOT"; mkdir -p "$ROOT/Library/Input Methods" "$ROOT/Library/Fonts" "$ROOT/Library/LaunchAgents" "$ROOT/Library/Keyboard Layouts"
+ditto --norsrc --noextattr "keylayout/$NAME.bundle" "$ROOT/Library/Keyboard Layouts/$NAME.bundle"
 ditto --norsrc --noextattr "$APP" "$ROOT/Library/Input Methods/$NAME.app"
 cp ../fonts/RLISans-Regular.ttf "$ROOT/Library/Fonts/"   # see ../fonts/SOURCE.md
 # Turns the keyboard on for each person of this Mac, once: straight after installing and at sign-in.
@@ -50,7 +51,7 @@ PKG="build/Rohingya-Phonetic-Keyboard-$V-macOS.pkg"
 # The keyboard is installed where this package says, not where macOS finds an earlier copy of it: an upgrade
 # from "RLI Rohingya Phonetic.app" would otherwise keep the old name (measured on macOS 26, 29 Dec 2026).
 pkgbuild --analyze --root "$ROOT" build/component.plist >/dev/null
-plutil -replace 0.BundleIsRelocatable -bool NO build/component.plist
+for i in 0 1; do plutil -replace $i.BundleIsRelocatable -bool NO build/component.plist 2>/dev/null || true; done   # the program and the layout
 pkgbuild --root "$ROOT" --component-plist build/component.plist --identifier com.shofialom.pkg.RLIRohingyaPhonetic --version $V \
   --install-location / --scripts installer/scripts build/component.pkg   # postinstall starts the turning on
 productbuild --distribution installer/distribution.xml --resources installer --package-path build \
