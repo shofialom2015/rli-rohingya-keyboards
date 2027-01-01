@@ -91,3 +91,26 @@ jobs:
           name: mac-installer-${{ matrix.os }}
           path: desktop/mac/build/Rohingya-Phonetic-Keyboard-*-macOS.pkg
           if-no-files-found: error
+
+  steps:
+    name: Which call opens System Settings on ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, macos-15]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: One call at a time
+        run: |
+          sw_vers
+          cd desktop/mac
+          bash build-mac.sh >/dev/null 2>&1 || true
+          layout=$(find build -name "Rohingya Phonetic Keyboard.bundle" -maxdepth 6 | head -1)
+          echo "layout: $layout"
+          sudo mkdir -p "/Library/Keyboard Layouts"
+          sudo ditto "$layout" "/Library/Keyboard Layouts/Rohingya Phonetic Keyboard.bundle"
+          osascript -e 'quit app "System Settings"' || true
+          sleep 3
+          swift test/enable-steps.swift "/Library/Keyboard Layouts/Rohingya Phonetic Keyboard.bundle" org.rohingyalanguageinstitute.keyboardlayout.rli-rohingya-phonetic
+          defaults read com.apple.HIToolbox AppleEnabledInputSources | grep -c "Rohingya Phonetic Keyboard" || true
