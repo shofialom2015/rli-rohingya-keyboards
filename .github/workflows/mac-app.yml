@@ -50,9 +50,10 @@ jobs:
           mkdir /tmp/test-build
           cp -R "$APP" /tmp/test-build/
           bash mac-app/build.sh
-          echo "test modes in the App Store build (expected: none):"
-          strings "$PROGRAM" | grep -c -e "--selftest" -e "--pictures" || true
-          test "$(strings "$PROGRAM" | grep -c -e '--selftest' -e '--pictures')" = 0
+          echo "the checks are in the test build and not in the App Store build:"
+          strings /tmp/test-build/*/Contents/MacOS/RohingyaPhoneticKeyboard | grep -c "no test file on standard input"
+          test "$(strings "$PROGRAM" | grep -c 'no test file on standard input')" = 0
+          echo "App Store build: none"
       - name: Bundle, signature and sandbox
         run: |
           find "$APP" -type f | sort

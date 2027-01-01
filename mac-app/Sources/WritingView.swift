@@ -29,7 +29,7 @@ final class WritingView: NSTextView {
 
     var language: TypingLanguage = .rohingya {
         didSet {
-            // A half-finished entry of an input method of macOS must not stay behind in the text.
+            // An entry that an input method of macOS has not finished is closed as it stands.
             if hasMarkedText() {
                 inputContext?.discardMarkedText()
                 unmarkText()
@@ -205,8 +205,9 @@ final class WritingView: NSTextView {
         }
         let clicked = writingDelegate?.clickedModifiers(for: self) ?? (shift: false, option: false)
         var shift = flags.contains(.shift) || clicked.shift
-        // Caps Lock gives English capitals. Rohingya Script has no capitals, so there it does nothing.
-        if language == .english, flags.contains(.capsLock), KeyTable.letterKeyCodes.contains(keyCode) { shift.toggle() }
+        // Caps Lock gives English capitals, with or without Shift, as on every Mac. Rohingya Script has no capitals,
+        // so there it does nothing.
+        if language == .english, flags.contains(.capsLock), KeyTable.letterKeyCodes.contains(keyCode) { shift = true }
         if typeKey(keyCode: keyCode, shift: shift, option: flags.contains(.option) || clicked.option) {
             writingDelegate?.writingViewDidUseClickedModifiers(self)
         } else {

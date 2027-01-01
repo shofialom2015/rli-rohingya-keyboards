@@ -199,7 +199,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTextVi
     private func refreshLanguage() {
         hint.stringValue = language == .rohingya
             ? "Hold Shift for the second characters and Option for English. A blank key types nothing."
-            : "English: the keyboard of this Mac types as usual."
+            : "English: the keys type the US English layout. Hold Option for the special characters of this Mac."
         writingView.emptyHint = language == .rohingya
             ? "Type here. The keys of this Mac type Rohingya Script."
             : "Type here. The keys of this Mac type English."
@@ -257,6 +257,16 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTextVi
         // The application quits with its window: what was agreed to is not asked a second time.
         writingView.clearAll()
         return true
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        // The writing window is the application: with it closed, nothing is left to do, also while Help is open.
+        NSApp.terminate(nil)
+    }
+
+    func windowDidBecomeKey(_ notification: Notification) {
+        // Caps Lock may have been pressed while another program was in front.
+        chart.capsLock = NSEvent.modifierFlags.contains(.capsLock)
     }
 
     @objc func clearAll(_ sender: Any?) {

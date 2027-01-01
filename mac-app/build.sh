@@ -37,6 +37,10 @@ if [ -n "${TEAM_ID:-}${SIGN_APP:-}${SIGN_PKG:-}${PROFILE:-}" ]; then
       exit 1
     fi
   done
+  if [ ! -f "$PROFILE" ]; then
+    echo "The provisioning profile $PROFILE was not found (give its full path)." >&2
+    exit 1
+  fi
   if [ -n "${TEST_BUILD:-}" ]; then
     echo "A build with the automatic checks (TEST_BUILD) is not signed for the App Store." >&2
     exit 1
@@ -45,6 +49,10 @@ fi
 if [ -n "${WORDS:-}" ]; then
   if [ ! -s "$WORDS" ]; then
     echo "The word list $WORDS is missing or empty." >&2
+    exit 1
+  fi
+  if [ -e build-words-before ]; then
+    echo "An earlier build was interrupted: restore $WORD_LIST from mac-app/build-words-before, then delete that file." >&2
     exit 1
   fi
   # The word list is built into the engine and leaves no copy behind in the source folder.

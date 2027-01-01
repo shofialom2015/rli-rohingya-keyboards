@@ -139,7 +139,7 @@ enum SelfTest {
         }
         // English from the Mac's keys: letters, Shift, Caps Lock (letters only), and Option left to macOS.
         let english: [(UInt16, NSEvent.ModifierFlags, String)] = [
-            (0, [], "a"), (0, .shift, "A"), (0, .capsLock, "A"), (0, [.capsLock, .shift], "a"),
+            (0, [], "a"), (0, .shift, "A"), (0, .capsLock, "A"), (0, [.capsLock, .shift], "A"),
             (18, [], "1"), (18, .capsLock, "1"), (18, .shift, "!"), (33, [], "["), (30, .shift, "}"),
         ]
         for (keyCode, flags, expected) in english {

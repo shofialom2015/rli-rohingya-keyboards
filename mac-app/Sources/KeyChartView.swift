@@ -51,7 +51,7 @@ final class KeyChartView: NSView {
         // The English level of the layout is its Option level.
         if language == .english {
             let capitals = capsLock && KeyTable.letterKeyCodes.contains(key.keyCode)
-            return Engine.character(keyCode: key.keyCode, shift: shift != capitals, option: true)
+            return Engine.character(keyCode: key.keyCode, shift: shift || capitals, option: true)
         }
         return Engine.character(keyCode: key.keyCode, shift: shift, option: option)
     }
@@ -200,8 +200,16 @@ final class KeyChartView: NSView {
     override func accessibilityRole() -> NSAccessibility.Role? { .group }
     override func accessibilityLabel() -> String? { "Key chart" }
 
+    /// The elements are kept, so that VoiceOver holds on to the key it is on; they are made again for a new size.
+    private var keyElements: [KeyElement] = []
+    private var keyElementsSize = NSSize.zero
+
     override func accessibilityChildren() -> [Any]? {
-        frames().map { KeyElement(chart: self, key: $0.key, frame: $0.frame) }
+        if keyElements.isEmpty || keyElementsSize != bounds.size {
+            keyElements = frames().map { KeyElement(chart: self, key: $0.key, frame: $0.frame) }
+            keyElementsSize = bounds.size
+        }
+        return keyElements
     }
 
     /// What VoiceOver says for a key: the name printed on it and the character it types now.
@@ -233,14 +241,21 @@ final class KeyChartView: NSView {
 private final class KeyElement: NSAccessibilityElement {
     private weak var chart: KeyChartView?
     private let key: ChartKey
+    /// The key's place in the chart's own coordinates.
+    private let frame: NSRect
 
     init(chart: KeyChartView, key: ChartKey, frame: NSRect) {
         self.chart = chart
         self.key = key
+        self.frame = frame
         super.init()
         setAccessibilityParent(chart)
         setAccessibilityRole(.button)
-        setAccessibilityFrameInParentSpace(frame)
+    }
+
+    override func accessibilityFrame() -> NSRect {
+        guard let chart = chart else { return .zero }
+        return NSAccessibility.screenRect(fromView: chart, rect: frame)
     }
 
     override func accessibilityLabel() -> String? { chart?.spokenName(of: key) }
