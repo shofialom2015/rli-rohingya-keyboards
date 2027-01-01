@@ -7,17 +7,15 @@ import Carbon
 /// Turning the keyboard on for the person signed in, so it is in the input menu and in System Settings > Keyboard >
 /// Text Input straight after installing, with nothing to set up.
 ///
-/// What macOS allows (measured 1 Jan 2027 on macOS 15.8 and 26.5 to 26.7): a program may switch on a keyboard
-/// LAYOUT, and macOS saves it in the person's list at once. A keyboard PROGRAM (this input method) it does not
-/// switch on: the request is passed to Keyboard settings, which does not know an input method installed during
-/// the running session, and the call still answers "no error". So the installer's package carries the plain layout
-/// "Rohingya Phonetic Keyboard" as well, and that is what is switched on here. The input method is not asked for
-/// here, because every such request opens System Settings.
-///   --enable       registers the layout with macOS and turns it on; tries for about a minute.
+/// What macOS allows (measured 1 Jan 2027 on macOS 26.5 with its system protection on): a request to switch a
+/// keyboard on is passed to Keyboard settings, which puts Apple's own question to the person ("Allow ... to enable
+/// ...?"). Nothing answers that question for them. So the keyboard is asked for once, for each installed copy
+/// and each person, and never again. Keyboard settings must know the keyboard for the request to be taken.
+///   --enable       makes the keyboard known to macOS and asks for it to be switched on; waits about a minute.
 ///   --enable-once  the same, but only once for each installed copy and each person: started by the installer and at
 ///                  sign-in (see installer/com.shofialom.RLIRohingyaPhonetic.enable.plist), so a keyboard the person
 ///                  took out of the list later stays out until the next install.
-///   --enable-look  looks whether the layout is on; asks macOS for nothing.
+///   --enable-look  looks whether the keyboard is on; asks macOS for nothing.
 ///   --enable-try   one attempt. Every attempt is a program run of its own, because a running program keeps the
 ///                  list of input sources it read first and does not see a keyboard that macOS listed afterwards.
 enum TurnOn {
@@ -28,38 +26,34 @@ enum TurnOn {
     /// What one program run found.
     enum Result: Int32 { case on = 0, notListed = 1, asked = 2 }
 
-    private static func copies() -> [TISInputSource] {
-        let filter = [kTISPropertyBundleID as String: layoutBundle] as CFDictionary
-        return (TISCreateInputSourceList(filter, true)?.takeRetainedValue() as? [TISInputSource]) ?? []
+    /// The keyboard program itself, as macOS lists it (not its typing mode, which always reads as on).
+    private static func program() -> TISInputSource? {
+        guard let id = Bundle.main.bundleIdentifier else { return nil }
+        let filter = [kTISPropertyInputSourceID as String: id] as CFDictionary
+        return (TISCreateInputSourceList(filter, true)?.takeRetainedValue() as? [TISInputSource])?.first
     }
 
-    /// Looks only: is the layout on?
+    /// Looks only: is the keyboard on?
     static func check() -> Result {
-        let list = copies()
-        if list.isEmpty { return .notListed }
-        return list.contains(where: { flag($0, kTISPropertyInputSourceIsEnabled) }) ? .on : .asked
+        guard let source = program() else { return .notListed }
+        return flag(source, kTISPropertyInputSourceIsEnabled) ? .on : .asked
     }
 
-    /// One attempt. macOS is asked at most once, and for one copy only: it can list the layout twice, and a second
-    /// request opens System Settings.
+    /// One attempt. macOS is asked at most once: it answers with its own question to the person ("Allow ...?"),
+    /// and a second request would only open System Settings again. The plain layout is made known as well,
+    /// because the Keyboard Viewer draws its keys; it is not switched on.
     static func attempt() -> Result {
         _ = TISRegisterInputSource(URL(fileURLWithPath: layoutPath) as CFURL)
-        let list = copies()
-        if list.contains(where: { flag($0, kTISPropertyInputSourceIsEnabled) }) { return .on }
-        guard let source = list.first(where: { flag($0, kTISPropertyInputSourceIsEnableCapable) }) else { return .notListed }
+        _ = TISRegisterInputSource(Bundle.main.bundleURL as CFURL)
+        guard let source = program() else { return .notListed }
+        if flag(source, kTISPropertyInputSourceIsEnabled) { return .on }
         _ = TISEnableInputSource(source)
         return flag(source, kTISPropertyInputSourceIsEnabled) ? .on : .asked
     }
 
-    /// The person already uses the keyboard program itself: the layout would be a second entry of the same name.
-    static func programIsOn() -> Bool {
-        guard let id = Bundle.main.bundleIdentifier else { return false }
-        let filter = [kTISPropertyInputSourceID as String: id] as CFDictionary
-        let list = (TISCreateInputSourceList(filter, true)?.takeRetainedValue() as? [TISInputSource]) ?? []
-        return list.contains(where: { flag($0, kTISPropertyInputSourceIsEnabled) })
-    }
+    static func programIsOn() -> Bool { return check() == .on }
 
-    /// Program runs of their own, two seconds apart: attempts until macOS lists the layout (about a minute at
+    /// Program runs of their own, two seconds apart: attempts until macOS lists the keyboard (about a minute at
     /// most) and has been asked once, then looks only (ten times). `asked` says that the one request was made.
     static func run() -> (on: Bool, asked: Bool) {
         guard let program = Bundle.main.executableURL else { return (false, false) }
@@ -103,7 +97,7 @@ if CommandLine.arguments.contains("--enable-look") {
 if CommandLine.arguments.contains("--enable-once") {
     let copy = TurnOn.stamp()
     if UserDefaults.standard.string(forKey: TurnOn.stampKey) == copy { exit(0) }
-    let result = TurnOn.programIsOn() ? (on: true, asked: true) : TurnOn.run()
+    let result = TurnOn.run()
     // Once macOS has been asked, this copy does not ask again at later sign-ins, whatever the answer was.
     if result.asked { UserDefaults.standard.set(copy, forKey: TurnOn.stampKey); UserDefaults.standard.synchronize() }
     exit(result.on ? 0 : 1)

@@ -1,6 +1,7 @@
 // Rohingya Phonetic Keyboard for Mac: one key press -> the RLI engine (rsk.h) -> text in the app.
 // Nothing typed is stored or sent; there is no network code.
 import Cocoa
+import Carbon
 import InputMethodKit
 
 @objc(RLIInputController)
@@ -122,6 +123,18 @@ class RLIInputController: IMKInputController {
         }
     }
 
-    override func activateServer(_ sender: Any!) { buffer = "" }
+    override func activateServer(_ sender: Any!) {
+        buffer = ""
+        // The Keyboard Viewer draws the keys of a key layout. The keys themselves are still read by their position.
+        if let layout = InputController.viewerLayout { (sender as? IMKTextInput)?.overrideKeyboard(withKeyboardNamed: layout) }
+    }
+
+    /// The installed plain layout of the same design, by the name macOS knows it under.
+    private static let viewerLayout: String? = {
+        let filter = [kTISPropertyBundleID as String: TurnOn.layoutBundle] as CFDictionary
+        guard let list = TISCreateInputSourceList(filter, true)?.takeRetainedValue() as? [TISInputSource],
+              let first = list.first, let value = TISGetInputSourceProperty(first, kTISPropertyInputSourceID) else { return nil }
+        return Unmanaged<CFString>.fromOpaque(value).takeUnretainedValue() as String
+    }()
     override func deactivateServer(_ sender: Any!) { buffer = ""; hideSuggestions() }
 }
