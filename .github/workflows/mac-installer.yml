@@ -57,6 +57,8 @@ jobs:
           sudo installer -pkg /tmp/old.pkg -target /
           ls "/Library/Input Methods"
           swift test/list-sources.swift
+          osascript -e 'quit app "System Settings"' || true
+          sleep 3
           pgrep -fl "System Settings" || echo "before installing: System Settings not running"
           lsappinfo front
           sudo installer -pkg build/Rohingya-Phonetic-Keyboard-*-macOS.pkg -target / -verbose
