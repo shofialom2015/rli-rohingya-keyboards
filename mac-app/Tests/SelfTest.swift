@@ -194,6 +194,17 @@ enum SelfTest {
         clear()
         if !main.mayDiscardText() { fail("closing with no text was refused") }
 
+        // The writing area is as wide as what is seen of it, at the starting size and at the smallest size.
+        for size in [NSSize(width: 960, height: 720), NSSize(width: 720, height: 560)] {
+            window.setContentSize(size)
+            window.contentView?.layoutSubtreeIfNeeded()
+            RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.2))
+            let seen = main.scrollView.contentSize.width
+            print("writing area at window width \(Int(window.frame.width)): \(Int(view.frame.width)) wide, \(Int(seen)) seen")
+            if abs(view.frame.width - seen) > 1 { fail("the writing area is \(view.frame.width) wide, \(seen) is seen") }
+        }
+        window.setContentSize(NSSize(width: 960, height: 720))
+
         // VoiceOver finds every key of the chart as a button with a name.
         let elements = chart.accessibilityChildren() ?? []
         let allKeys = KeyTable.rows.flatMap { $0 }

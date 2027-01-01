@@ -9,7 +9,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTextVi
     let chart = KeyChartView()
     /// The text itself. The text view does not keep it alive, so the window does.
     private let storage = NSTextStorage()
-    private let scrollView = NSScrollView()
+    let scrollView = NSScrollView()
     private var copyButton: NSButton!
     private var shareButton: NSButton!
     /// Once suggestions have been shown, their row keeps its place, so that the text does not jump while typing.
@@ -89,7 +89,9 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTextVi
         writingView.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
         writingView.isVerticallyResizable = true
         writingView.isHorizontallyResizable = false
-        writingView.autoresizingMask = [.width]
+        // The width is set by fitWritingView(), never by automatic resizing, which adds the change of the scroll
+        // view's width to whatever width the text view had before and so can leave it wider than what is seen.
+        writingView.autoresizingMask = []
         let savedSize = UserDefaults.standard.double(forKey: MainWindowController.fontSizeKey)
         if savedSize > 0 { writingView.fontSize = CGFloat(savedSize) }
         scrollView.documentView = writingView
@@ -97,6 +99,10 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTextVi
         scrollView.borderType = .noBorder
         scrollView.drawsBackground = true
         scrollView.backgroundColor = .textBackgroundColor
+        scrollView.hasHorizontalScroller = false
+        scrollView.contentView.postsFrameChangedNotifications = true
+        NotificationCenter.default.addObserver(self, selector: #selector(fitWritingView),
+                                               name: NSView.frameDidChangeNotification, object: scrollView.contentView)
 
         chart.delegate = self
         hint.textColor = .secondaryLabelColor
@@ -153,8 +159,17 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSTextVi
         setChartVisible(visible)
         refreshLanguage()
         refreshButtons()
+        content.layoutSubtreeIfNeeded()
+        fitWritingView()
         window?.initialFirstResponder = writingView
         window?.makeFirstResponder(writingView)
+    }
+
+    /// The writing area is exactly as wide as the part of it that is seen, so that lines wrap at the window's edge.
+    @objc func fitWritingView() {
+        let width = scrollView.contentSize.width
+        guard width > 0, abs(writingView.frame.width - width) > 0.5 else { return }
+        writingView.setFrameSize(NSSize(width: width, height: writingView.frame.height))
     }
 
     // MARK: Language
