@@ -69,6 +69,7 @@ jobs:
           powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step show
           powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step read
   name:
+    if: false
     name: Setup names the language on ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -126,13 +127,12 @@ jobs:
           powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step show
           "definition file still there: $(Test-Path "$env:windir\Globalization\rhg-Zzzz.nlp")"
   candidate:
-    if: false
     name: ${{ matrix.case }} on ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
         os: [windows-2025, windows-2022]
-        case: [fresh, upgrade]
+        case: [fresh, upgrade from 2.0.20, upgrade from RC5]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -142,17 +142,29 @@ jobs:
           $v = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion'
           "$($v.ProductName) $($v.DisplayVersion) build $($v.CurrentBuild).$($v.UBR) $env:PROCESSOR_ARCHITECTURE"
       - name: The version that is public today
-        if: matrix.case == 'upgrade'
+        if: matrix.case == 'upgrade from 2.0.20'
         shell: powershell
         run: |
           $url = 'https://www.shofialom.com/wp-content/uploads/learn-rohingya-script-app/rohingya-keyboard/windows/2.0.20/RLI-Rohingya-Phonetic-2.0.20-Windows-Setup.exe'
           Invoke-WebRequest $url -OutFile before.exe
-          $got = (Get-FileHash before.exe -Algorithm SHA256).Hash.ToLower()
-          if (-not $got.StartsWith('93d273bc')) { throw 'not the published 2.0.20 file' }
+          if (-not (Get-FileHash before.exe -Algorithm SHA256).Hash.ToLower().StartsWith('93d273bc')) { throw 'not the published 2.0.20 file' }
           $p = Start-Process .\before.exe -ArgumentList '/S' -Wait -PassThru
           "2.0.20 Setup exit code $($p.ExitCode)"
           Start-Sleep -Seconds 10
           powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step show
+      - name: Release candidate 5 first, used and shown in the list
+        if: matrix.case == 'upgrade from RC5'
+        shell: powershell
+        run: |
+          $old = Get-Item desktop\windows\release-candidate\previous\Rohingya-Phonetic-Keyboard-2.0.21-RC5-Setup.exe
+          if (-not (Get-FileHash $old.FullName -Algorithm SHA256).Hash.ToLower().StartsWith('574cb18a')) { throw 'not the signed RC5 file' }
+          $p = Start-Process $old.FullName -ArgumentList '/S' -Wait -PassThru
+          "RC5 Setup exit code $($p.ExitCode)"
+          Start-Sleep -Seconds 20
+          powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step show
+          & desktop\windows\release-candidate\tsftest.exe | Select-String 'TEST' | ForEach-Object { "typing on RC5: $_" }
+          powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step screens -Name rc5
+          exit 0
       - name: Install the signed candidate
         shell: powershell
         run: |
@@ -168,34 +180,35 @@ jobs:
           "Setup exit code $($p.ExitCode)"
           Start-Sleep -Seconds 20
           powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step show
-          Get-Content "$env:ProgramData\RLI Rohingya Phonetic\setup.log" -ErrorAction SilentlyContinue | ForEach-Object { "setup log: $_" }
+          powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step picker -Tags rhg-Zzzz
+          "named in the registry: [$((Get-ItemProperty 'HKLM:\Software\Rohingya Language Institute\RLI Rohingya Phonetic').NamedLanguage)]"
+          $log = Get-Content "$env:ProgramData\RLI Rohingya Phonetic\setup.log" -ErrorAction SilentlyContinue
+          $from = ($log | Select-String '---- install' | Select-Object -Last 1).LineNumber
+          $log | Select-Object -Skip ([Math]::Max(0, $from - 1)) | ForEach-Object { "setup log: $_" }
+      - name: Pictures straight after Setup
+        shell: powershell
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step screens -Name first
       - name: Typing
         shell: powershell
         run: |
           & desktop\windows\release-candidate\tsftest.exe | ForEach-Object { "typing: $_" }
           "typing exit code $LASTEXITCODE"
           exit 0
-      - name: Pictures
+      - name: Pictures after the programs of the list start again, as at a sign-in
         shell: powershell
         run: |
-          Start-Process 'ms-settings:regionlanguage'
-          Start-Sleep -Seconds 25
-          & desktop\windows\tests\language-name-trial.ps1 -Step picture -Name settings
-          Add-Type -Namespace Trial -Name Keys -MemberDefinition '[DllImport("user32.dll")] public static extern void keybd_event(byte vk, byte scan, uint flags, System.UIntPtr extra);'
-          [Trial.Keys]::keybd_event(0x5B, 0, 0, [UIntPtr]::Zero); [Trial.Keys]::keybd_event(0x20, 0, 0, [UIntPtr]::Zero)
-          Start-Sleep -Milliseconds 200
-          [Trial.Keys]::keybd_event(0x20, 0, 2, [UIntPtr]::Zero)
-          Start-Sleep -Seconds 2
-          & desktop\windows\tests\language-name-trial.ps1 -Step picture -Name list
-          [Trial.Keys]::keybd_event(0x5B, 0, 2, [UIntPtr]::Zero)
+          powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step shell
           powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step show
-          powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step read
+          powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step screens -Name again
       - name: Remove
         shell: powershell
         run: |
           $u = Get-ChildItem 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall', 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall' -ErrorAction SilentlyContinue | Get-ItemProperty | Where-Object { $_.DisplayName -like '*Rohingya Phonetic*' }
           "uninstall entries: $(@($u).Count) [$(@($u).DisplayName -join ', ')]"
           $p = Start-Process (@($u)[0].UninstallString.Trim('"')) -ArgumentList '/S' -Wait -PassThru
-          Start-Sleep -Seconds 15
+          Start-Sleep -Seconds 25
           "uninstall exit code $($p.ExitCode)"
           powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step show
+          powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step picker -Tags rhg-Zzzz
+          "definition file still there: $(Test-Path "$env:windir\Globalization\rhg-Zzzz.nlp")"
+          Get-Content "$env:ProgramData\RLI Rohingya Phonetic\setup.log" -ErrorAction SilentlyContinue | Select-String 'language name|removed' | Select-Object -Last 4 | ForEach-Object { "setup log: $_" }
