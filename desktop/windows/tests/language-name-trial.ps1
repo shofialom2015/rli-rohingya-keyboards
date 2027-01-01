@@ -3,7 +3,7 @@
 #   language-name-trial.ps1 -Step read      prints what Windows says about the tags
 #   language-name-trial.ps1 -Step register  registers the custom locales
 #   language-name-trial.ps1 -Step list      adds the tag to the user's language list and prints the list
-param([ValidateSet('read', 'register', 'list', 'entry', 'picture', 'apply', 'before', 'command', 'show', 'control', 'define', 'add', 'picker', 'replace', 'region', 'append', 'drop', 'tipoff', 'tipon')][string]$Step = 'read', [string[]]$Tags = @('rhg-Rohg', 'rhg-Rohg-MM', 'rhg'), [string]$Name = 'screen')
+param([ValidateSet('read', 'register', 'list', 'entry', 'picture', 'apply', 'before', 'command', 'show', 'control', 'define', 'add', 'picker', 'replace', 'region', 'append', 'drop', 'tipoff', 'tipon', 'screens', 'shell')][string]$Step = 'read', [string[]]$Tags = @('rhg-Rohg', 'rhg-Rohg-MM', 'rhg'), [string]$Name = 'screen')
 
 $known = 'rhg', 'rhg-Rohg', 'rhg-Rohg-MM', 'qaa-Latn'
 
@@ -178,6 +178,33 @@ switch ($Step) {
             $k = Get-ItemProperty $_.PSPath
             "apply: profile [$($_.PSChildName)] cached [$($k.CachedLanguageName)] number [$($k.TransientLangId)]"
         }
+    }
+    'screens' {
+        # Pictures of the Settings page of languages and of the list that Windows+Space opens.
+        Start-Process 'ms-settings:regionlanguage'
+        Start-Sleep -Seconds 25
+        & $PSCommandPath -Step picture -Name "$Name-settings"
+        Add-Type -Namespace Trial -Name Keys -MemberDefinition '[DllImport("user32.dll")] public static extern void keybd_event(byte vk, byte scan, uint flags, System.UIntPtr extra);'
+        [Trial.Keys]::keybd_event(0x5B, 0, 0, [UIntPtr]::Zero); [Trial.Keys]::keybd_event(0x20, 0, 0, [UIntPtr]::Zero)
+        Start-Sleep -Milliseconds 200
+        [Trial.Keys]::keybd_event(0x20, 0, 2, [UIntPtr]::Zero)
+        Start-Sleep -Seconds 2
+        & $PSCommandPath -Step picture -Name "$Name-list"
+        [Trial.Keys]::keybd_event(0x5B, 0, 2, [UIntPtr]::Zero)
+    }
+    'shell' {
+        # What a sign-out and sign-in does to the programs that draw the language list: they start again.
+        # Only for a throw-away test machine.
+        foreach ($n in 'SystemSettings', 'TextInputHost', 'ShellExperienceHost', 'StartMenuExperienceHost', 'ctfmon', 'explorer') {
+            $found = @(Get-Process $n -ErrorAction SilentlyContinue)
+            "shell: $n running $($found.Count)"
+            $found | Stop-Process -Force -ErrorAction SilentlyContinue
+        }
+        Start-Sleep -Seconds 5
+        if (-not (Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process explorer.exe }
+        if (-not (Get-Process ctfmon -ErrorAction SilentlyContinue)) { Start-Process ctfmon.exe }
+        Start-Sleep -Seconds 20
+        foreach ($n in 'TextInputHost', 'ctfmon', 'explorer') { "shell: $n running again $(@(Get-Process $n -ErrorAction SilentlyContinue).Count)" }
     }
     'show' {
         "show: languages [$((Get-ItemProperty 'HKCU:\Control Panel\International\User Profile').Languages -join ', ')]"

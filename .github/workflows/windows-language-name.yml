@@ -20,6 +20,7 @@ jobs:
           & desktop\windows\tests\language-name-trial.ps1 -Step control -Tags rhg-Qaaa, rhg-Qaaa-MM, rhg-Zzzz, rhg-Zyyy, rhg-Zxxx, rhg-Qabx, rhg-Rohg, rhg-Mymr, rhg-Latn-BD, rhg-Latn-001, en-Rohg, tbi-Rohg, tbi-Adlm, tbi-Hmnp, tbi-Qaaa
 
   order:
+    if: false
     runs-on: windows-2025
     steps:
       - uses: actions/checkout@v4
@@ -66,6 +67,55 @@ jobs:
           [Trial.Keys]::keybd_event(0x5B, 0, 2, [UIntPtr]::Zero)
           powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step show
           powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step read
+  name:
+    name: The name Rohingya on ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, windows-2022]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install the signed candidate
+        shell: powershell
+        run: |
+          $v = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion'
+          "$($v.ProductName) $($v.DisplayVersion) build $($v.CurrentBuild).$($v.UBR) $env:PROCESSOR_ARCHITECTURE"
+          $setup = Get-ChildItem desktop\windows\release-candidate -Filter '*-Windows-Setup.exe' | Select-Object -First 1
+          $p = Start-Process $setup.FullName -ArgumentList '/S' -Wait -PassThru
+          "Setup exit code $($p.ExitCode)"
+          Start-Sleep -Seconds 20
+          powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step show
+          Get-Content "$env:ProgramData\RLI Rohingya Phonetic\setup.log" -ErrorAction SilentlyContinue | ForEach-Object { "setup log: $_" }
+      - name: The definition of the tag is named Rohingya
+        shell: powershell
+        run: |
+          & desktop\windows\tests\language-name-trial.ps1 -Step replace -Tags rhg-Zzzz
+          powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step picker -Tags rhg-Zzzz
+          powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step show
+          powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step read
+      - name: Pictures while the programs of the list still run
+        shell: powershell
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step screens -Name before
+      - name: The programs that draw the list start again, as at a sign-in
+        shell: powershell
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step shell
+          powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step show
+          powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step screens -Name after
+      - name: The list is written back and read again
+        shell: powershell
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -Command "`$l = Get-WinUserLanguageList; Set-WinUserLanguageList `$l -Force; 'written back'"
+          Start-Sleep -Seconds 5
+          powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step show
+          powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step screens -Name written
+      - name: Typing
+        shell: powershell
+        run: |
+          & desktop\windows\release-candidate\tsftest.exe | ForEach-Object { "typing: $_" }
+          "typing exit code $LASTEXITCODE"
+          exit 0
   candidate:
     if: false
     name: ${{ matrix.case }} on ${{ matrix.os }}
