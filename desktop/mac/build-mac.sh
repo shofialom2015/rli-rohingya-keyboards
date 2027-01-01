@@ -50,8 +50,10 @@ PKG="build/Rohingya-Phonetic-Keyboard-$V-macOS.pkg"
 # 1. component package, 2. installer with the RLI logo, welcome and finish pages (installer/)
 # The keyboard is installed where this package says, not where macOS finds an earlier copy of it: an upgrade
 # from "RLI Rohingya Phonetic.app" would otherwise keep the old name (measured on macOS 26, 29 Dec 2026).
+xattr -cr "$ROOT"   # no Finder marks in the package
 pkgbuild --analyze --root "$ROOT" build/component.plist >/dev/null
-for i in 0 1; do plutil -replace $i.BundleIsRelocatable -bool NO build/component.plist 2>/dev/null || true; done   # the program and the layout
+for i in 0 1; do plutil -replace $i.BundleIsRelocatable -bool NO build/component.plist; done   # the program and the layout
+if grep -A1 BundleIsRelocatable build/component.plist | grep -q true; then echo "a bundle is still relocatable"; exit 1; fi
 pkgbuild --root "$ROOT" --component-plist build/component.plist --identifier com.shofialom.pkg.RLIRohingyaPhonetic --version $V \
   --install-location / --scripts installer/scripts build/component.pkg   # postinstall starts the turning on
 productbuild --distribution installer/distribution.xml --resources installer --package-path build \

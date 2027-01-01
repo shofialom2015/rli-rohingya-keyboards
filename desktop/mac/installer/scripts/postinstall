@@ -12,8 +12,10 @@ if [ -n "$user" ] && [ "$user" != root ] && [ "$user" != loginwindow ]; then
   uid=$(id -u "$user")
   pkill -f "$APP/Contents/MacOS/RLIRohingyaPhonetic" 2>/dev/null || true   # an older copy that is still running
   launchctl bootout "gui/$uid/$LABEL" 2>/dev/null || true                  # the job of an earlier install
+  # An install is a fresh start for this person: the new copy turns the keyboard on once more.
+  sudo -H -u "$user" defaults delete com.shofialom.inputmethod.RLIRohingyaPhonetic TurnedOnForCopy >/dev/null 2>&1 || true
   if ! launchctl bootstrap "gui/$uid" "$JOB" 2>/dev/null; then
-    launchctl asuser "$uid" sudo -u "$user" "$APP/Contents/MacOS/RLIRohingyaPhonetic" --enable-once >/dev/null 2>&1 &
+    launchctl asuser "$uid" sudo -H -u "$user" "$APP/Contents/MacOS/RLIRohingyaPhonetic" --enable-once >/dev/null 2>&1 &
   fi
 fi
 exit 0

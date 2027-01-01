@@ -17,6 +17,7 @@ import Carbon
 ///   --enable-once  the same, but only once for each installed copy and each person: started by the installer and at
 ///                  sign-in (see installer/com.shofialom.RLIRohingyaPhonetic.enable.plist), so a keyboard the person
 ///                  took out of the list later stays out until the next install.
+///   --enable-look  looks whether the layout is on; asks macOS for nothing.
 ///   --enable-try   one attempt. Every attempt is a program run of its own, because a running program keeps the
 ///                  list of input sources it read first and does not see a keyboard that macOS listed afterwards.
 enum TurnOn {
@@ -24,34 +25,60 @@ enum TurnOn {
     static let layoutPath = "/Library/Keyboard Layouts/Rohingya Phonetic Keyboard.bundle"
     static let layoutBundle = "org.rohingyalanguageinstitute.keyboardlayout.rli-rohingya-phonetic"
 
-    /// One attempt: true when the layout is switched on afterwards.
-    static func attempt() -> Bool {
-        _ = TISRegisterInputSource(URL(fileURLWithPath: layoutPath) as CFURL)
+    /// What one program run found.
+    enum Result: Int32 { case on = 0, notListed = 1, asked = 2 }
+
+    private static func copies() -> [TISInputSource] {
         let filter = [kTISPropertyBundleID as String: layoutBundle] as CFDictionary
-        guard let list = TISCreateInputSourceList(filter, true)?.takeRetainedValue() as? [TISInputSource] else { return false }
-        // macOS can list the layout twice. One request is enough, and a second one for a layout that is already
-        // on opens System Settings, so this stops at the first copy that is on.
-        if list.contains(where: { flag($0, kTISPropertyInputSourceIsEnabled) }) { return true }
-        for source in list where flag(source, kTISPropertyInputSourceIsEnableCapable) {
-            _ = TISEnableInputSource(source)
-            if flag(source, kTISPropertyInputSourceIsEnabled) { return true }
-        }
-        return false
+        return (TISCreateInputSourceList(filter, true)?.takeRetainedValue() as? [TISInputSource]) ?? []
     }
 
-    /// Attempts in fresh program runs, two seconds apart, for about a minute.
-    static func run() -> Bool {
-        guard let program = Bundle.main.executableURL else { return false }
+    /// Looks only: is the layout on?
+    static func check() -> Result {
+        let list = copies()
+        if list.isEmpty { return .notListed }
+        return list.contains(where: { flag($0, kTISPropertyInputSourceIsEnabled) }) ? .on : .asked
+    }
+
+    /// One attempt. macOS is asked at most once, and for one copy only: it can list the layout twice, and a second
+    /// request opens System Settings.
+    static func attempt() -> Result {
+        _ = TISRegisterInputSource(URL(fileURLWithPath: layoutPath) as CFURL)
+        let list = copies()
+        if list.contains(where: { flag($0, kTISPropertyInputSourceIsEnabled) }) { return .on }
+        guard let source = list.first(where: { flag($0, kTISPropertyInputSourceIsEnableCapable) }) else { return .notListed }
+        _ = TISEnableInputSource(source)
+        return flag(source, kTISPropertyInputSourceIsEnabled) ? .on : .asked
+    }
+
+    /// The person already uses the keyboard program itself: the layout would be a second entry of the same name.
+    static func programIsOn() -> Bool {
+        guard let id = Bundle.main.bundleIdentifier else { return false }
+        let filter = [kTISPropertyInputSourceID as String: id] as CFDictionary
+        let list = (TISCreateInputSourceList(filter, true)?.takeRetainedValue() as? [TISInputSource]) ?? []
+        return list.contains(where: { flag($0, kTISPropertyInputSourceIsEnabled) })
+    }
+
+    /// Program runs of their own, two seconds apart: attempts until macOS lists the layout (about a minute at
+    /// most) and has been asked once, then looks only (ten times). `asked` says that the one request was made.
+    static func run() -> (on: Bool, asked: Bool) {
+        guard let program = Bundle.main.executableURL else { return (false, false) }
+        var asked = false, looks = 0
         for round in 0..<30 {
             if round > 0 { Thread.sleep(forTimeInterval: 2) }
             let child = Process()
             child.executableURL = program
-            child.arguments = ["--enable-try"]
+            child.arguments = [asked ? "--enable-look" : "--enable-try"]
             guard (try? child.run()) != nil else { continue }
             child.waitUntilExit()
-            if child.terminationStatus == 0 { return true }
+            switch Result(rawValue: child.terminationStatus) {
+            case .on?: return (true, true)
+            case .asked?: asked = true
+            default: break
+            }
+            if asked { looks += 1; if looks > 10 { break } }
         }
-        return false
+        return (false, asked)
     }
 
     /// Names the installed copy: the time its program file was written.
@@ -68,17 +95,21 @@ enum TurnOn {
 }
 
 if CommandLine.arguments.contains("--enable-try") {
-    exit(TurnOn.attempt() ? 0 : 1)
+    exit(TurnOn.attempt().rawValue)
+}
+if CommandLine.arguments.contains("--enable-look") {
+    exit(TurnOn.check().rawValue)
 }
 if CommandLine.arguments.contains("--enable-once") {
     let copy = TurnOn.stamp()
     if UserDefaults.standard.string(forKey: TurnOn.stampKey) == copy { exit(0) }
-    let done = TurnOn.run()
-    if done { UserDefaults.standard.set(copy, forKey: TurnOn.stampKey); UserDefaults.standard.synchronize() }
-    exit(done ? 0 : 1)
+    let result = TurnOn.programIsOn() ? (on: true, asked: true) : TurnOn.run()
+    // Once macOS has been asked, this copy does not ask again at later sign-ins, whatever the answer was.
+    if result.asked { UserDefaults.standard.set(copy, forKey: TurnOn.stampKey); UserDefaults.standard.synchronize() }
+    exit(result.on ? 0 : 1)
 }
 if CommandLine.arguments.contains("--enable") {
-    exit(TurnOn.run() ? 0 : 1)
+    exit(TurnOn.run().on ? 0 : 1)
 }
 
 let connectionName = Bundle.main.infoDictionary?["InputMethodConnectionName"] as? String ?? "RohingyaKeyboardRLI_Connection"
