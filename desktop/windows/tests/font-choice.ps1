@@ -330,7 +330,7 @@ namespace FontChoice
             var scripts = new List<string>();
             for (int i = 0; i < source.Analyses.Count; i++)
             {
-                ScriptInfo info; Check(At<ScriptProperties>(analyzer1, 13)(analyzer1, source.Analyses[i], out info), "GetScriptProperties");
+                ScriptInfo info; Check(At<ScriptProperties>(analyzer1, 14)(analyzer1, source.Analyses[i], out info), "GetScriptProperties");
                 scripts.Add(source.Scripts[i] + ":" + Report.Tag(info.IsoCode) + "(" + info.IsoNumber + ")");
             }
             ScriptAnalysis a = source.Analyses[0]; uint n = 0; int max = 64;
@@ -364,7 +364,6 @@ namespace FontChoice
         [DllImport("gdi32.dll", CharSet = CharSet.Unicode)] static extern int GetTextFaceW(IntPtr dc, int count, StringBuilder face);
         [DllImport("gdi32.dll", CharSet = CharSet.Unicode)] static extern uint GetGlyphIndicesW(IntPtr dc, string text, int count, [Out] ushort[] glyphs, uint flags);
         [DllImport("gdi32.dll", CharSet = CharSet.Unicode)] static extern bool ExtTextOutW(IntPtr dc, int x, int y, uint options, IntPtr rect, string text, uint count, IntPtr dx);
-        [DllImport("gdi32.dll", EntryPoint = "ExtTextOutW")] static extern bool ExtTextOutGlyphs(IntPtr dc, int x, int y, uint options, IntPtr rect, ushort[] glyphs, uint count, IntPtr dx);
         [DllImport("gdi32.dll")] static extern uint SetTextColor(IntPtr dc, uint color);
         [DllImport("gdi32.dll")] static extern int SetBkMode(IntPtr dc, int mode);
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int DrawTextW(IntPtr dc, string text, int count, ref Rect rect, uint format);
@@ -436,6 +435,22 @@ namespace FontChoice
 
         static string Size(string[] ink) { return ink.Length == 0 ? "no ink" : ink[0].Length + "x" + ink.Length; }
 
+        // The test letters all differ, so two or more shapes that are all equal are missing-letter boxes. Returns 0 when they differ.
+        static int EqualShapes(string[] ink)
+        {
+            var shapes = new List<string>(); var shape = new StringBuilder();
+            int width = ink.Length == 0 ? 0 : ink[0].Length;
+            for (int x = 0; x <= width; x++)
+            {
+                var column = new StringBuilder();
+                if (x < width) foreach (string row in ink) column.Append(row[x]);
+                if (column.ToString().IndexOf('#') >= 0) shape.Append(column).Append('|');
+                else if (shape.Length > 0) { shapes.Add(shape.ToString()); shape.Length = 0; }
+            }
+            foreach (string s in shapes) if (s != shapes[0]) return 0;
+            return shapes.Count;
+        }
+
         // What was drawn with the base font is compared with the same text drawn with each font that has the letters.
         public static void Pixels(string text, string face, string[] candidates)
         {
@@ -450,14 +465,10 @@ namespace FontChoice
                     string font = c;
                     if (string.Join("\n", Ink(font, dc => Draw(dc, api, text, 10, 10))) == drawn) same.Add(font);
                 }
-                foreach (int count in new[] { 3, 6 })
-                {
-                    int n = count;
-                    if (string.Join("\n", Ink(face, dc => ExtTextOutGlyphs(dc, 10, 10, 0x10, IntPtr.Zero, new ushort[n], (uint)n, IntPtr.Zero))) == drawn)
-                        same.Add(n + " missing-letter boxes of " + face);
-                }
+                int boxes = EqualShapes(ink);
+                if (boxes > 1) same.Add(boxes + " equal boxes, the sign for a missing letter");
                 Report.Line("GDI-pixels-" + api, "base=" + face + " | picked=" + (ink.Length == 0 ? "(no ink)" : same.Count == 0 ? "(no exact match)" : string.Join("; ", same.ToArray())) + " | detail=ink " + Size(ink) + " result 0x" + hr.ToString("X8"));
-                if (api == "ExtTextOut") foreach (string row in ink) Report.Line("GDI-picture-" + api, "base=" + face + " | " + row);
+                if (api == "ExtTextOut" && face == "Segoe UI") foreach (string row in ink) Report.Line("GDI-picture-" + api, "base=" + face + " | " + row);
             }
         }
 
