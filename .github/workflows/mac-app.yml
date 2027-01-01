@@ -72,13 +72,14 @@ jobs:
           shasum -a 256 desktop/layout/layoutD.json
           python3 desktop/mac/test/make-expect.py /tmp/expect.json
           python3 mac-app/test/make_test_file.py /tmp/expect.json desktop/layout/layoutD.json /tmp/test.json
-          "$TEST_PROGRAM" --selftest < /tmp/test.json > /tmp/report.txt || true
+          # A check that does not end by itself is stopped after four minutes and counts as failed.
+          perl -e 'alarm 240; exec @ARGV' "$TEST_PROGRAM" --selftest < /tmp/test.json > /tmp/report.txt || true
           cat /tmp/report.txt
           grep -q "RESULT: PASS" /tmp/report.txt
           grep -q "sandbox: com.shofialom.rohingyakeyboard" /tmp/report.txt
       - name: Pictures of the windows
         run: |
-          folder=$("$TEST_PROGRAM" --pictures pictures | tail -1)
+          folder=$(perl -e 'alarm 240; exec @ARGV' "$TEST_PROGRAM" --pictures pictures | tail -1)
           ls -l "$folder"
           for picture in "$folder"/*.png; do
             echo "PICTURE-BEGIN $(basename "$picture")"

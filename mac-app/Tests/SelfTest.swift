@@ -224,7 +224,6 @@ enum SelfTest {
             if !view.string.hasPrefix(offered[0]) || view.string.hasPrefix(typed + offered[0]) {
                 fail("chosen word: the text is \(scalars(view.string))")
             }
-            view.undoManager?.undo()
             print("suggestions: \(offered.count) offered, followed the cursor, first choice put in place of the word")
         }
 
