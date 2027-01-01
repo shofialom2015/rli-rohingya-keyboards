@@ -113,3 +113,7 @@ jobs:
           sleep 3
           swift test/enable-steps.swift "/Library/Keyboard Layouts/Rohingya Phonetic Keyboard.bundle" org.rohingyalanguageinstitute.keyboardlayout.rli-rohingya-phonetic
           defaults read com.apple.HIToolbox AppleEnabledInputSources | grep -c "Rohingya Phonetic Keyboard" || true
+          echo "system integrity protection: $(csrutil status 2>&1)"
+          echo "started: $(sysctl -n kern.boottime)"
+          defaults read com.apple.inputsources 2>&1 | head -40 || true
+          find /private/var/folders -name "com.apple.IntlDataCache*" -exec ls -la {} \; 2>/dev/null | head -10 || true
