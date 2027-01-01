@@ -59,10 +59,24 @@ jobs:
           test -x "/Library/Input Methods/Rohingya Phonetic Keyboard.app/Contents/MacOS/RLIRohingyaPhonetic"
           test -f /Library/Fonts/RLISans-Regular.ttf
           plutil -p "/Library/Input Methods/Rohingya Phonetic Keyboard.app/Contents/Info.plist" | grep -i -E "version|BundleName|DisplayName"
-          "/Library/Input Methods/Rohingya Phonetic Keyboard.app/Contents/MacOS/RLIRohingyaPhonetic" --enable && echo "turned on: yes" || echo "turned on: no (exit $?)"
-          swift test/list-sources.swift
-          pgrep -fl RLIRohingyaPhonetic || echo "no keyboard process running"
           sw_vers
+      - name: 'The keyboard is in the list by itself: nobody turns it on'
+        working-directory: desktop/mac
+        run: |
+          echo "signed in at the screen: $(stat -f %Su /dev/console)"
+          swiftc -O test/list-sources.swift -o /tmp/list-sources
+          for n in $(seq 1 45); do
+            /tmp/list-sources > /tmp/sources.txt || true
+            if grep -q "RLIRohingyaPhonetic.Rohingya | Rohingya Phonetic Keyboard | on: true" /tmp/sources.txt; then break; fi
+            sleep 2
+          done
+          echo "seconds waited: about $(( (n - 1) * 2 ))"
+          cat /tmp/sources.txt
+          launchctl print "gui/$(id -u)/com.shofialom.RLIRohingyaPhonetic.enable" 2>&1 | grep -E "state|last exit|runs" || echo "job not loaded"
+          defaults read com.apple.HIToolbox AppleEnabledInputSources
+          defaults read com.shofialom.inputmethod.RLIRohingyaPhonetic 2>&1 | head -5
+          ls -l /Library/LaunchAgents/com.shofialom.RLIRohingyaPhonetic.enable.plist
+          grep -q "RLIRohingyaPhonetic.Rohingya | Rohingya Phonetic Keyboard | on: true" /tmp/sources.txt
       - uses: actions/upload-artifact@v4
         with:
           name: mac-installer

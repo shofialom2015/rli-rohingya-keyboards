@@ -29,6 +29,7 @@ done
 lipo -create build/RLIRohingyaPhonetic-arm64 build/RLIRohingyaPhonetic-x86_64 -output "$APP/Contents/MacOS/RLIRohingyaPhonetic"
 cp Info.plist "$APP/Contents/"
 cp rli.icns menu-icon.tiff "$APP/Contents/Resources/"
+cp -R en.lproj "$APP/Contents/Resources/"     # the name the input menu shows for the keyboard
 # Files under ~/Documents or ~/Desktop get Finder/File Provider extended attributes, which codesign refuses
 # ("resource fork, Finder information, or similar detritus not allowed"): strip them first.
 xattr -cr "$APP"
@@ -38,9 +39,12 @@ codesign --force --deep --options runtime --timestamp --sign "${SIGN_APP:--}" "$
 # The plain layout bundle is NOT in the package: it has the same name, so the list would show "Rohingya Phonetic Keyboard" twice.
 # It is offered as its own download (zip) for people who want no program running.
 ROOT=build/pkgroot
-rm -rf "$ROOT"; mkdir -p "$ROOT/Library/Input Methods" "$ROOT/Library/Fonts"
+rm -rf "$ROOT"; mkdir -p "$ROOT/Library/Input Methods" "$ROOT/Library/Fonts" "$ROOT/Library/LaunchAgents"
 ditto --norsrc --noextattr "$APP" "$ROOT/Library/Input Methods/$NAME.app"
 cp ../fonts/RLISans-Regular.ttf "$ROOT/Library/Fonts/"   # see ../fonts/SOURCE.md
+# Turns the keyboard on for each person of this Mac, once: straight after installing and at sign-in.
+cp installer/com.shofialom.RLIRohingyaPhonetic.enable.plist "$ROOT/Library/LaunchAgents/"
+chmod 644 "$ROOT/Library/LaunchAgents/com.shofialom.RLIRohingyaPhonetic.enable.plist"
 PKG="build/Rohingya-Phonetic-Keyboard-$V-macOS.pkg"
 # 1. component package, 2. installer with the RLI logo, welcome and finish pages (installer/)
 # The keyboard is installed where this package says, not where macOS finds an earlier copy of it: an upgrade
@@ -48,7 +52,7 @@ PKG="build/Rohingya-Phonetic-Keyboard-$V-macOS.pkg"
 pkgbuild --analyze --root "$ROOT" build/component.plist >/dev/null
 plutil -replace 0.BundleIsRelocatable -bool NO build/component.plist
 pkgbuild --root "$ROOT" --component-plist build/component.plist --identifier com.shofialom.pkg.RLIRohingyaPhonetic --version $V \
-  --install-location / --scripts installer/scripts build/component.pkg   # postinstall turns the keyboard on
+  --install-location / --scripts installer/scripts build/component.pkg   # postinstall starts the turning on
 productbuild --distribution installer/distribution.xml --resources installer --package-path build \
   ${SIGN_PKG:+--sign "$SIGN_PKG"} "$PKG"
 if [ -n "${NOTARY_PROFILE:-}" ]; then

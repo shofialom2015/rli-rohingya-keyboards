@@ -4,26 +4,71 @@ import Cocoa
 import InputMethodKit
 import Carbon
 
-/// Run once by the installer for the person signed in ("--enable"): registers the keyboard with macOS and turns it
-/// on, so it is in the input menu (top right) straight after installing, with nothing to set up.
-/// macOS asks nothing for this: it is the same as adding it in System Settings > Keyboard > Text Input.
-if CommandLine.arguments.contains("--enable") {
-    let url = Bundle.main.bundleURL as CFURL
-    _ = TISRegisterInputSource(url)
-    let filter = [kTISPropertyBundleID as String: Bundle.main.bundleIdentifier ?? ""] as CFDictionary
-    var enabled = 0
-    for _ in 0..<20 {   // macOS can take a moment to list a newly registered input method
-        if let list = TISCreateInputSourceList(filter, true)?.takeRetainedValue() as? [TISInputSource] {
-            for src in list {
-                guard let cap = TISGetInputSourceProperty(src, kTISPropertyInputSourceIsEnableCapable) else { continue }
-                if CFBooleanGetValue(Unmanaged<CFBoolean>.fromOpaque(cap).takeUnretainedValue()),
-                   TISEnableInputSource(src) == noErr { enabled += 1 }
-            }
+/// Turning the keyboard on for the person signed in, so it is in the input menu and in System Settings > Keyboard >
+/// Text Input straight after installing, with nothing to set up. macOS asks nothing for this: it is the same as
+/// adding the keyboard there by hand.
+///   --enable       registers the keyboard with macOS and turns it on; tries for about a minute.
+///   --enable-once  the same, but only once for each installed copy and each person: started by the installer and at
+///                  sign-in (see installer/com.shofialom.RLIRohingyaPhonetic.enable.plist), so a keyboard the person
+///                  took out of the list later stays out until the next install.
+///   --enable-try   one attempt. Every attempt is a program run of its own, because a running program keeps the
+///                  list of input sources it read first and does not see a keyboard that macOS listed afterwards.
+enum TurnOn {
+    static let stampKey = "TurnedOnForCopy"
+
+    /// One attempt: true when at least one input source of this keyboard is switched on afterwards.
+    static func attempt() -> Bool {
+        _ = TISRegisterInputSource(Bundle.main.bundleURL as CFURL)
+        let filter = [kTISPropertyBundleID as String: Bundle.main.bundleIdentifier ?? ""] as CFDictionary
+        guard let list = TISCreateInputSourceList(filter, true)?.takeRetainedValue() as? [TISInputSource] else { return false }
+        var on = 0
+        for source in list where flag(source, kTISPropertyInputSourceIsEnableCapable) {
+            _ = TISEnableInputSource(source)
+            if flag(source, kTISPropertyInputSourceIsEnabled) { on += 1 }
         }
-        if enabled > 0 { break }
-        Thread.sleep(forTimeInterval: 0.5)
+        return on > 0
     }
-    exit(enabled > 0 ? 0 : 1)
+
+    /// Attempts in fresh program runs, two seconds apart, for about a minute.
+    static func run() -> Bool {
+        guard let program = Bundle.main.executableURL else { return false }
+        for round in 0..<30 {
+            if round > 0 { Thread.sleep(forTimeInterval: 2) }
+            let child = Process()
+            child.executableURL = program
+            child.arguments = ["--enable-try"]
+            guard (try? child.run()) != nil else { continue }
+            child.waitUntilExit()
+            if child.terminationStatus == 0 { return true }
+        }
+        return false
+    }
+
+    /// Names the installed copy: the time its program file was written.
+    static func stamp() -> String {
+        let path = Bundle.main.executablePath ?? ""
+        let written = (try? FileManager.default.attributesOfItem(atPath: path))?[.modificationDate] as? Date
+        return String(Int(written?.timeIntervalSince1970 ?? 0))
+    }
+
+    private static func flag(_ source: TISInputSource, _ key: CFString) -> Bool {
+        guard let value = TISGetInputSourceProperty(source, key) else { return false }
+        return CFBooleanGetValue(Unmanaged<CFBoolean>.fromOpaque(value).takeUnretainedValue())
+    }
+}
+
+if CommandLine.arguments.contains("--enable-try") {
+    exit(TurnOn.attempt() ? 0 : 1)
+}
+if CommandLine.arguments.contains("--enable-once") {
+    let copy = TurnOn.stamp()
+    if UserDefaults.standard.string(forKey: TurnOn.stampKey) == copy { exit(0) }
+    let done = TurnOn.run()
+    if done { UserDefaults.standard.set(copy, forKey: TurnOn.stampKey); UserDefaults.standard.synchronize() }
+    exit(done ? 0 : 1)
+}
+if CommandLine.arguments.contains("--enable") {
+    exit(TurnOn.run() ? 0 : 1)
 }
 
 let connectionName = Bundle.main.infoDictionary?["InputMethodConnectionName"] as? String ?? "RohingyaKeyboardRLI_Connection"
