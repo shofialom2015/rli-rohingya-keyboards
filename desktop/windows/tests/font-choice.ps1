@@ -1,13 +1,13 @@
 # Which font Windows draws Rohingya letters with, in each of its text systems.
 #
 #   -Step measure   reads only; every result is one line that starts with "FONT-CHOICE |"
-#   -Step apply     one registry trial (-Trial systemlink | surrogate | control), for throwaway machines only
+#   -Step apply     one registry trial (-Trial systemlink | surrogate | surrogate-typeface | control), for throwaway machines only
 #
 # Start each step in its own process: the text systems keep what they read at the first use.
 param(
   [ValidateSet('measure', 'apply')][string]$Step = 'measure',
   [string]$Phase = 'A',
-  [ValidateSet('control', 'systemlink', 'surrogate')][string]$Trial = 'control',
+  [ValidateSet('control', 'systemlink', 'surrogate', 'surrogate-typeface')][string]$Trial = 'control',
   [string]$Os = $env:MATRIX_OS
 )
 
@@ -35,11 +35,18 @@ if ($Step -eq 'apply') {
       Set-ItemProperty $SurrogateKey -Name 'Plane1' -Type String -Value 'RLI Sans'
       Write-Result 'trial' "applied=SurrogateFallback Plane1 | before=$before | now=$((Get-Item $SurrogateKey).GetValue('Plane1'))"
     }
+    'surrogate-typeface' {
+      $key = "$SurrogateKey\Segoe UI"
+      if (-not (Test-Path $key)) { New-Item $key -Force | Out-Null }
+      Set-ItemProperty $key -Name 'Plane1' -Type String -Value 'RLI Sans'
+      Write-Result 'trial' "applied=SurrogateFallback\Segoe UI Plane1 | now=$((Get-Item $key).GetValue('Plane1'))"
+    }
     'control' { Write-Result 'trial' 'applied=nothing' }
   }
   return
 }
 
+Add-Type -AssemblyName System.Drawing
 Add-Type -TypeDefinition @'
 using System;
 using System.Collections.Generic;
@@ -315,6 +322,17 @@ namespace FontChoice
             var reader = new RunReader(this);
             Check(At<DrawLayout>(layout, 58)(layout, IntPtr.Zero, reader, 0, 0), "Draw");
             Report.Line("DirectWrite-TextLayout", "base=" + family + " | locale=" + locale + " | picked=" + string.Join(" ; ", reader.Runs.ToArray()));
+        }
+
+        // The script that DirectWrite itself names for a text.
+        public void Script(string text, string expected)
+        {
+            IntPtr analyzer; Check(At<GetObject>(factory, 21)(factory, out analyzer), "CreateTextAnalyzer");
+            var source = new TextSource(text, "en-us");
+            Check(At<Analyze>(analyzer, 3)(analyzer, source, 0, (uint)text.Length, source), "AnalyzeScript");
+            IntPtr analyzer1 = Query(analyzer, "80DAD800-E21F-4E83-96CE-BFCCE500DB7C");
+            ScriptInfo info; Check(At<ScriptProperties>(analyzer1, 14)(analyzer1, source.Analyses[0], out info), "GetScriptProperties");
+            Report.Line("check-script-names", "expected=" + expected + " | DirectWrite=" + Report.Tag(info.IsoCode) + "(" + info.IsoNumber + ") | index=" + source.Analyses[0].Script + " | shapes=" + source.Analyses[0].Shapes);
         }
 
         public void Shape(string text, uint[] characters, string family, string locale)
@@ -687,7 +705,23 @@ Measure-System 'WPF' {
   }
 }
 
-foreach ($base in $bases) {
+# Checks of the measurement itself: the same calls with the font named outright, and with scripts whose answer is known.
+if ($dw) {
+  Measure-System 'check-script-names' {
+    foreach ($c in @(0x61, 'Latn'), @(0x628, 'Arab'), @(0x10F00, 'Sogo'), @(0x10F30, 'Sogd'), @(0x1E900, 'Adlm'), @(0x10D00, 'Rohg'), @(0x10D22, 'Rohg')) {
+      $dw.Script([char]::ConvertFromUtf32($c[0]), "$($c[1]) U+$($c[0].ToString('X'))")
+    }
+  }
+  Measure-System 'DirectWrite-TextLayout' { $dw.Layout($text, 'RLI Sans', 'rhg') }
+}
+Measure-System 'check-plane-2' {
+  $plane2 = [char]::ConvertFromUtf32(0x20000) + [char]::ConvertFromUtf32(0x20001) + [char]::ConvertFromUtf32(0x20002)
+  $names = @((New-Object Drawing.Text.InstalledFontCollection).Families | ForEach-Object { $_.Name } | Where-Object { $_ -match 'ExtB|ExtG' })
+  Write-Result 'check-plane-2' "installed=$($names -join '; ') | the next lines are for U+20000 U+20001 U+20002"
+  [FontChoice.Gdi]::Metafile($plane2, 'Segoe UI')
+}
+
+foreach ($base in $bases + 'RLI Sans') {
   Measure-System 'GDI-coverage' { [FontChoice.Gdi]::Coverage($text, $base) }
   Measure-System 'GDI-metafile' { [FontChoice.Gdi]::Metafile($text, $base) }
   Measure-System 'GDI-pixels' { [FontChoice.Gdi]::Pixels($text, $base, [string[]]$covering) }
