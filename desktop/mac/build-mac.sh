@@ -70,6 +70,6 @@ if [ "${1:-}" != "--no-install" ]; then
   rm -f ~/Library/Fonts/NotoSansHanifiRohingya-Regular.ttf ~/Library/Fonts/NotoSansHanifiRohingya-Bold.ttf
   cp ../fonts/RLISans-Regular.ttf ~/Library/Fonts/
   "$HOME/Library/Input Methods/$NAME.app/Contents/MacOS/RLIRohingyaPhonetic" --enable &&
-    echo "Installed for this user and switched on: choose $NAME in the input menu (top right)." ||
+    echo "Installed for this user and switched on: choose Rohingya Phonetic in the input menu (top right)." ||
     echo "Installed for this user. macOS may ask to allow it; otherwise add it in System Settings, Keyboard, Text Input."
 fi
