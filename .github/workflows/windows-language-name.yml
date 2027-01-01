@@ -19,40 +19,55 @@ jobs:
         run: |
           & desktop\windows\tests\language-name-trial.ps1 -Step control -Tags rhg-Qaaa, rhg-Qaaa-MM, rhg-Zzzz, rhg-Zyyy, rhg-Zxxx, rhg-Qabx, rhg-Rohg, rhg-Mymr, rhg-Latn-BD, rhg-Latn-001, en-Rohg, tbi-Rohg, tbi-Adlm, tbi-Hmnp, tbi-Qaaa
 
-  defined:
-    runs-on: windows-2025
+  candidate:
+    name: ${{ matrix.case }} on ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, windows-2022]
+        case: [fresh, upgrade]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
-      - name: Definition first, then the language, then Setup
+      - name: Windows version
         shell: powershell
         run: |
-          & desktop\windows\tests\language-name-trial.ps1 -Step define -Tags rhg-Zzzz
-          powershell -NoProfile -ExecutionPolicy Bypass -Command "& desktop\windows\tests\language-name-trial.ps1 -Step picker -Tags rhg-Zzzz; & desktop\windows\tests\language-name-trial.ps1 -Step append -Tags rhg-Zzzz; & desktop\windows\tests\language-name-trial.ps1 -Step show"
-          $setup = Get-ChildItem desktop\windows\release-candidate -Filter *Setup.exe | Select-Object -First 1
+          $v = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion'
+          "$($v.ProductName) $($v.DisplayVersion) build $($v.CurrentBuild).$($v.UBR) $env:PROCESSOR_ARCHITECTURE"
+      - name: The version that is public today
+        if: matrix.case == 'upgrade'
+        shell: powershell
+        run: |
+          $url = 'https://www.shofialom.com/wp-content/uploads/learn-rohingya-script-app/rohingya-keyboard/windows/2.0.20/RLI-Rohingya-Phonetic-2.0.20-Windows-Setup.exe'
+          Invoke-WebRequest $url -OutFile before.exe
+          $got = (Get-FileHash before.exe -Algorithm SHA256).Hash.ToLower()
+          if (-not $got.StartsWith('93d273bc')) { throw 'not the published 2.0.20 file' }
+          $p = Start-Process .\before.exe -ArgumentList '/S' -Wait -PassThru
+          "2.0.20 Setup exit code $($p.ExitCode)"
+          Start-Sleep -Seconds 10
+          powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step show
+      - name: Install the signed candidate
+        shell: powershell
+        run: |
+          $rc = 'desktop\windows\release-candidate'
+          $setup = Get-ChildItem $rc -Filter '*-Windows-Setup.exe' | Select-Object -First 1
+          $want = (Get-Content "$rc\SHA256.txt" | Select-Object -First 1).Split(' ')[0]
+          $got = (Get-FileHash $setup.FullName -Algorithm SHA256).Hash.ToLower()
+          "$($setup.Name) $got"
+          if ($got -ne $want) { throw "SHA-256 differs from $want" }
+          $s = Get-AuthenticodeSignature $setup.FullName
+          "signature $($s.Status) [$($s.SignerCertificate.Subject)]"
           $p = Start-Process $setup.FullName -ArgumentList '/S' -Wait -PassThru
           "Setup exit code $($p.ExitCode)"
-          Start-Sleep -Seconds 10
-          & desktop\windows\tests\language-name-trial.ps1 -Step show
-      - name: The keyboard under the definition's own number
+          Start-Sleep -Seconds 20
+          powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step show
+          Get-Content "$env:ProgramData\RLI Rohingya Phonetic\setup.log" -ErrorAction SilentlyContinue | ForEach-Object { "setup log: $_" }
+      - name: Typing
         shell: powershell
         run: |
-          & desktop\windows\tests\language-name-trial.ps1 -Step tipoff
-          Start-Sleep -Seconds 3
-          foreach ($k in 'HKLM:\Software\Rohingya Language Institute\RLI Rohingya Phonetic', 'HKLM:\Software\WOW6432Node\Rohingya Language Institute\RLI Rohingya Phonetic') { New-ItemProperty -Path $k -Name LangId -PropertyType DWord -Value 0x1000 -Force | Out-Null }
-          $dll = Get-ChildItem "$env:ProgramFiles", "${env:ProgramFiles(x86)}" -Recurse -Filter 'RLIRohingyaPhonetic-x86_64.dll' -ErrorAction SilentlyContinue | Select-Object -First 1
-          "keyboard file [$($dll.FullName)]"
-          $p = Start-Process "$env:SystemRoot\System32\regsvr32.exe" -ArgumentList '/s', ('"{0}"' -f $dll.FullName) -Wait -PassThru
-          "registered again: exit $($p.ExitCode)"
-          Add-Type -Namespace Trial -Name Input -MemberDefinition '[DllImport("input.dll", CharSet = CharSet.Unicode)] public static extern bool InstallLayoutOrTip(string id, uint flags);'
-          $id = '1000:{B9D4760F-4C07-44E5-86C5-54B783A942D2}{0BF6E755-2B23-405A-9AD0-885B6636A4AB}'
-          "direct: $id $([Trial.Input]::InstallLayoutOrTip($id, 0))"
-          Start-Sleep -Seconds 3
-          & desktop\windows\tests\language-name-trial.ps1 -Step show
-          $list = Get-WinUserLanguageList
-          $entry = $list | Where-Object { $_.LanguageTag -eq 'rhg-Zzzz' } | Select-Object -First 1
-          if ($entry) { $entry.InputMethodTips.Clear(); $entry.InputMethodTips.Add($id); Set-WinUserLanguageList $list -Force -WarningAction SilentlyContinue }
-          "by the list command: entry found $([bool]$entry)"
-          & desktop\windows\tests\language-name-trial.ps1 -Step show
+          & desktop\windows\release-candidate\tsftest.exe | ForEach-Object { "typing: $_" }
+          "typing exit code $LASTEXITCODE"
+          exit 0
       - name: Pictures
         shell: powershell
         run: |
@@ -68,3 +83,12 @@ jobs:
           [Trial.Keys]::keybd_event(0x5B, 0, 2, [UIntPtr]::Zero)
           powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step show
           powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step read
+      - name: Remove
+        shell: powershell
+        run: |
+          $u = Get-ChildItem 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall', 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall' -ErrorAction SilentlyContinue | Get-ItemProperty | Where-Object { $_.DisplayName -like '*Rohingya Phonetic*' }
+          "uninstall entries: $(@($u).Count) [$(@($u).DisplayName -join ', ')]"
+          $p = Start-Process (@($u)[0].UninstallString.Trim('"')) -ArgumentList '/S' -Wait -PassThru
+          Start-Sleep -Seconds 15
+          "uninstall exit code $($p.ExitCode)"
+          powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step show
