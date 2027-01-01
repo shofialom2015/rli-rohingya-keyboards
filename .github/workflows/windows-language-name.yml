@@ -6,6 +6,7 @@ on:
     branches: [windows/2.0.21-clean-install-test]
     paths:
       - desktop/windows/tests/language-name-trial.ps1
+      - desktop/windows/add-language.ps1
       - .github/workflows/windows-language-name.yml
 
 jobs:
