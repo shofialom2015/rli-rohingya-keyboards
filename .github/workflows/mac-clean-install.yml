@@ -1,0 +1,68 @@
+# Clean-computer test of the signed and notarised Mac installer kept in desktop/mac/release-candidate: one of
+# GitHub's own Mac machines checks its signature and notarisation, installs it (once from nothing, once over the
+# published 2.0.19) and looks at what it put there. Nothing is published by this file.
+name: Mac clean install
+
+on:
+  push:
+    branches: [mac-installer]
+    paths:
+      - desktop/mac/release-candidate/**
+      - .github/workflows/mac-clean-install.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  install:
+    name: ${{ matrix.case }} on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-14, macos-15-intel]
+        case: [fresh, upgrade]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: The package is the file that was notarised
+        working-directory: desktop/mac/release-candidate
+        run: |
+          sw_vers; uname -m
+          shasum -a 256 -c SHA256.txt
+          unzip -o -q Rohingya-Phonetic-Keyboard-2.0.21-macOS.zip -d /tmp/candidate
+          find /tmp/candidate -type f | head -20
+          pkg=$(find /tmp/candidate -name '*.pkg' | head -1)
+          cp "$pkg" /tmp/candidate.pkg
+          echo "$(cat PKG-SHA256.txt)  /tmp/candidate.pkg" | shasum -a 256 -c
+          pkgutil --check-signature /tmp/candidate.pkg
+          spctl --assess --type install -vv /tmp/candidate.pkg
+          xcrun stapler validate /tmp/candidate.pkg
+      - name: The published 2.0.19 first
+        if: matrix.case == 'upgrade'
+        run: |
+          git fetch -q --depth 1 origin mac-builds
+          git show FETCH_HEAD:mac/2.0.19/RLI-Rohingya-Phonetic-2.0.19-macOS.pkg > /tmp/old.pkg
+          echo "d25f2b17bd0f55a4ce8d66d118c5b4755f8fcdd2b13eb4776769b606d8b2b933  /tmp/old.pkg" | shasum -a 256 -c
+          sudo installer -pkg /tmp/old.pkg -target /
+          ls "/Library/Input Methods"
+      - name: Install and look
+        working-directory: desktop/mac
+        run: |
+          sudo installer -pkg /tmp/candidate.pkg -target / -verbose
+          ls "/Library/Input Methods"
+          test ! -e "/Library/Input Methods/RLI Rohingya Phonetic.app"
+          app="/Library/Input Methods/Rohingya Phonetic Keyboard.app"
+          test -x "$app/Contents/MacOS/RLIRohingyaPhonetic"
+          test -f /Library/Fonts/RLISans-Regular.ttf
+          plutil -p "$app/Contents/Info.plist" | grep -i -E "version|BundleName|DisplayName"
+          lipo -info "$app/Contents/MacOS/RLIRohingyaPhonetic"
+          codesign --verify --deep --strict --verbose=2 "$app"
+          codesign -dv --verbose=2 "$app" 2>&1 | grep -E "Authority|TeamIdentifier|Timestamp|flags"
+          spctl --assess --type execute -vv "$app" || echo "spctl on the app: exit $?"
+          "$app/Contents/MacOS/RLIRohingyaPhonetic" --enable && echo "turned on: yes" || echo "turned on: no (exit $?)"
+          swift test/list-sources.swift
+          pgrep -fl RLIRohingyaPhonetic || echo "no keyboard process running"
