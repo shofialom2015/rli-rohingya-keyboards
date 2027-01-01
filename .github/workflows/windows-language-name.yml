@@ -68,11 +68,12 @@ jobs:
           powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step show
           powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step read
   name:
-    name: The name Rohingya on ${{ matrix.os }}
+    name: The name Rohingya (${{ matrix.way }}) on ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
         os: [windows-2025, windows-2022]
+        way: [again, value]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -86,36 +87,58 @@ jobs:
           "Setup exit code $($p.ExitCode)"
           Start-Sleep -Seconds 20
           powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step show
-          Get-Content "$env:ProgramData\RLI Rohingya Phonetic\setup.log" -ErrorAction SilentlyContinue | ForEach-Object { "setup log: $_" }
+      - name: Typing as installed
+        shell: powershell
+        run: |
+          & desktop\windows\release-candidate\tsftest.exe | ForEach-Object { "typing as installed: $_" }
+          exit 0
       - name: The definition of the tag is named Rohingya
         shell: powershell
         run: |
           & desktop\windows\tests\language-name-trial.ps1 -Step replace -Tags rhg-Zzzz
           powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step picker -Tags rhg-Zzzz
-          powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step show
-          powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step read
-      - name: Pictures while the programs of the list still run
+      - name: Typing with the definition
         shell: powershell
-        run: powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step screens -Name before
-      - name: The programs that draw the list start again, as at a sign-in
+        run: |
+          & desktop\windows\release-candidate\tsftest.exe | ForEach-Object { "typing with the definition: $_" }
+          exit 0
+      - name: The language is taken out and added again, so that Windows names it anew
+        if: matrix.way == 'again'
+        shell: powershell
+        run: |
+          & desktop\windows\tests\language-name-trial.ps1 -Step tipoff -Name 2000
+          & desktop\windows\tests\language-name-trial.ps1 -Step drop -Tags rhg-Zzzz
+          powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step show
+          & desktop\windows\tests\language-name-trial.ps1 -Step append -Tags rhg-Zzzz
+          powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step show
+          & desktop\windows\tests\language-name-trial.ps1 -Step tipon -Tags rhg-Zzzz
+          Start-Sleep -Seconds 3
+          powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step show
+      - name: The name Windows keeps for the entry is set to the definition's name
+        if: matrix.way == 'value'
+        shell: powershell
+        run: |
+          Set-ItemProperty 'HKCU:\Control Panel\International\User Profile\rhg-Zzzz' -Name CachedLanguageName -Value 'Rohingya'
+          powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step show
+          powershell -NoProfile -ExecutionPolicy Bypass -Command "`$l = Get-WinUserLanguageList; Set-WinUserLanguageList `$l -Force; 'written back'"
+          Start-Sleep -Seconds 5
+          powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step show
+      - name: Pictures
+        shell: powershell
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step screens -Name first
+          powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step show
+      - name: Typing at the end
+        shell: powershell
+        run: |
+          & desktop\windows\release-candidate\tsftest.exe | ForEach-Object { "typing at the end: $_" }
+          exit 0
+      - name: Pictures after the programs of the list start again, as at a sign-in
         shell: powershell
         run: |
           powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step shell
           powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step show
-          powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step screens -Name after
-      - name: The list is written back and read again
-        shell: powershell
-        run: |
-          powershell -NoProfile -ExecutionPolicy Bypass -Command "`$l = Get-WinUserLanguageList; Set-WinUserLanguageList `$l -Force; 'written back'"
-          Start-Sleep -Seconds 5
-          powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step show
-          powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step screens -Name written
-      - name: Typing
-        shell: powershell
-        run: |
-          & desktop\windows\release-candidate\tsftest.exe | ForEach-Object { "typing: $_" }
-          "typing exit code $LASTEXITCODE"
-          exit 0
+          powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step screens -Name again
   candidate:
     if: false
     name: ${{ matrix.case }} on ${{ matrix.os }}
