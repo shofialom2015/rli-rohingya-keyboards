@@ -1,22 +1,22 @@
-# Puts RLI Rohingya Phonetic in the person's Windows keyboard list, under English (United States), so it is ready
-# to use right after Setup with nothing to select by hand (Windows has no name for Rohingya and would show
-# "Private use (qaa-Latn)"). English stays first and stays the default keyboard.
+# Registers Rohingya Phonetic Keyboard for Windows and tidies the person's keyboard list. The keyboard stands under
+# the Rohingya language, which the language helper adds to the list (see addlang.cpp). English stays first and stays
+# the default keyboard.
 # Designed, developed, and built by Shofi Alom, Founder of the Rohingya Language Institute. No network; nothing typed is read here.
 # Logs: %TEMP%\RLIRohingyaPhonetic-setup.log and %ProgramData%\RLI Rohingya Phonetic\setup.log.
 #
-#   -Dir <folder>          run by Setup (administrator): registers the keyboard files and puts the keyboard on English
-#   -Dir <folder> -User    run at sign-in for each user (no administrator rights needed), once per user
+#   -Dir <folder>          run by Setup (administrator): registers the keyboard files under every language number
+#                          Windows may lend Rohingya, and takes the keyboard off English (United States)
+#   -Dir <folder> -User    kept for earlier sign-in entries; the language helper does this work now
 #   -Dir <folder> -Remove  run by the uninstaller
-# After this script, Setup runs RLIRohingyaPhoneticAddLanguage.exe, which uses Windows' own functions to add the
-# keyboard and checks the list again (see addlang.cpp). Last resort, only if Windows refuses English (United States):
-# the keyboard's own language (a "transient" number 0x2000/0x2400/0x2800/0x2C00 lent per user, shown by Windows as
-# "Private use"), which is what version 2.0.0 did and always reached the list.
-param([string]$Dir, [switch]$Remove, [switch]$User)
+#   -Name <tag>            run by the language helper during Setup (administrator): names the tag Windows kept
+#                          for the language "Rohingya", right to left
+# After this script, Setup runs RLIRohingyaPhoneticAddLanguage.exe, which adds the Rohingya language, reads back the
+# number Windows lent it, adds the keyboard under that number with Windows' own functions and checks the list again.
+param([string]$Dir, [switch]$Remove, [switch]$User, [string]$Name)
 $ErrorActionPreference = 'Stop'
 $tag   = 'rhg-Rohg'
 $clsid = '{B9D4760F-4C07-44E5-86C5-54B783A942D2}'
 $prof  = '{0BF6E755-2B23-405A-9AD0-885B6636A4AB}'
-$transient = @(0x2000, 0x2400, 0x2800, 0x2C00)
 $keys  = @('HKLM:\Software\Rohingya Language Institute\RLI Rohingya Phonetic',
            'HKLM:\Software\WOW6432Node\Rohingya Language Institute\RLI Rohingya Phonetic')
 $ukey  = 'HKCU:\Software\Rohingya Language Institute\RLI Rohingya Phonetic'
@@ -76,89 +76,21 @@ function Remove-Strays($list) {
   }
   return $changed
 }
-# The keyboard sits under English (United States), because Windows has no name for Rohingya
-# and showed "Private use (qaa-Latn)". Our keyboard is taken off every other language, and a Rohingya or
-# "Private use" language that is left with nothing but Windows' placeholder keyboard is taken away too.
-function Remove-Elsewhere($list) {
-  $changed = $false
-  foreach ($l in @($list)) {
-    if ($l.LanguageTag -eq 'en-US') { continue }
-    $mine = @($l.InputMethodTips | Where-Object { $_ -like "*$clsid*" })
-    if ($mine.Count -eq 0) { continue }
-    foreach ($t in $mine) { [void]$l.InputMethodTips.Remove($t) }
-    $rest = @($l.InputMethodTips | Where-Object { $_ -notmatch '^(2000|2400|2800|2C00):0000(2000|2400|2800|2C00)$' })
-    if ($rest.Count -eq 0 -and ($l.LanguageTag -like 'rhg*' -or $l.LanguageTag -like 'qaa*')) { [void]$list.Remove($l); Log ("removed language {0}" -f $l.LanguageTag) }
-    elseif ($l.InputMethodTips.Count -eq 0) { [void]$list.Remove($l); Log ("removed language {0}" -f $l.LanguageTag) }
-    $changed = $true
-    Log ("removed our keyboard from {0}" -f $l.LanguageTag)
-  }
-  return $changed
-}
 function Set-LangId($id) { foreach ($k in $keys) { New-Item -Path $k -Force | Out-Null; New-ItemProperty -Path $k -Name 'LangId' -PropertyType DWord -Value $id -Force | Out-Null } }
-# English stays first. Returns $true when the list read back has it under English (United States).
-function Put-Home {
-  $list = Get-WinUserLanguageList
-  if (Remove-Elsewhere $list) { Set-WinUserLanguageList $list -Force }
-  return (Put-English)
-}
-# Rohingya in the list, and the number Windows lent it (User Profile value first, then its placeholder keyboard).
-function Ensure-Language {
-  $list = Get-WinUserLanguageList
-  if (Remove-Strays $list) { Set-WinUserLanguageList $list -Force; $list = Get-WinUserLanguageList }
-  $lang = Rohingya $list
-  if (-not $lang) {
-    $list.Add($tag); Set-WinUserLanguageList $list -Force
-    $list = Get-WinUserLanguageList; $lang = Rohingya $list
-    if (-not $lang) {   # some Windows versions only keep the plain language code
-      Log "$tag was not kept by Windows, trying rhg"
-      $list.Add('rhg'); Set-WinUserLanguageList $list -Force
-      $list = Get-WinUserLanguageList; $lang = Rohingya $list
-    }
-  }
-  if (-not $lang) { throw "Windows did not add $tag to the language list" }
-  $id = 0
-  for ($i = 0; $i -lt 10 -and -not $id; $i++) {
-    $p = "$uprof\$($lang.LanguageTag)"
-    if (Test-Path $p) { $v = (Get-ItemProperty $p -ErrorAction SilentlyContinue).TransientLangId; if ($v) { $id = [int]$v } }
-    if (-not $id) {
-      foreach ($t in $lang.InputMethodTips) { if ($t -match '^([0-9A-Fa-f]{4}):') { $id = [Convert]::ToInt32($Matches[1], 16); break } }
-    }
-    if (-not $id) { Start-Sleep -Milliseconds 500; $lang = Rohingya (Get-WinUserLanguageList) }
-  }
-  if (-not $id) {
-    try { $c = [Globalization.CultureInfo]::GetCultureInfo($lang.LanguageTag); if ($c.LCID -and $c.LCID -ne 0x1000 -and $c.LCID -ne 0x7F) { $id = $c.LCID -band 0xFFFF } } catch {}
-  }
-  if (-not $id) { throw "Windows gave $($lang.LanguageTag) no language number" }
-  Log ("language {0}, number 0x{1:X4}" -f $lang.LanguageTag, $id)
-  return $id
-}
-# Switch the keyboard on for Rohingya: ours is added first, then Windows' placeholder keyboard is taken away.
-function Put-Keyboard($id) {
-  $tip = Tip $id
-  $list = Get-WinUserLanguageList
-  $lang = Rohingya $list
-  if (-not ($lang.InputMethodTips -contains $tip)) { $lang.InputMethodTips.Add($tip) }
-  foreach ($t in @($lang.InputMethodTips)) { if ($t -ne $tip) { [void]$lang.InputMethodTips.Remove($t) } }
-  Set-WinUserLanguageList $list -Force
-  $lang = Rohingya (Get-WinUserLanguageList)
-  return [bool]($lang -and (@($lang.InputMethodTips) -contains $tip))
-}
-# Fallback if this Windows will not keep Rohingya in the list: the keyboard goes on English (United States),
-# like other Rohingya keyboards on Windows. Its name still shows as RLI Rohingya Phonetic.
-function Put-English {
-  $tip = Tip 0x0409
+# Versions 2.0.4 to 2.0.13 put the keyboard under English (United States). It is taken off English here; English
+# itself and its own keyboards stay as they are.
+function Remove-FromEnglish {
   $list = Get-WinUserLanguageList
   $en = $list | Where-Object { $_.LanguageTag -eq 'en-US' } | Select-Object -First 1
-  if (-not $en) { $list.Add('en-US'); Set-WinUserLanguageList $list -Force; $list = Get-WinUserLanguageList; $en = $list | Where-Object { $_.LanguageTag -eq 'en-US' } | Select-Object -First 1 }
-  if (-not ($en.InputMethodTips -contains $tip)) { $en.InputMethodTips.Add($tip) }
+  if (-not $en) { return }
+  $mine = @($en.InputMethodTips | Where-Object { $_ -like "*$clsid*" })
+  if ($mine.Count -eq 0) { return }
+  foreach ($t in $mine) { [void]$en.InputMethodTips.Remove($t) }
   Set-WinUserLanguageList $list -Force
-  $en = (Get-WinUserLanguageList) | Where-Object { $_.LanguageTag -eq 'en-US' } | Select-Object -First 1
-  $ok = [bool]($en -and (@($en.InputMethodTips) -contains $tip))
-  Log ("fallback on English (United States): {0}" -f $(if ($ok) {'OK'} else {'FAILED'}))
-  return $ok
+  Log 'taken off English (United States)'
 }
-# English stays first and the person's own default keyboard is kept. Version 2.0.3 made
-# RLI Rohingya Phonetic the default keyboard; that setting is taken away again, so Windows uses its own default.
+# English stays first and the person's own default keyboard is kept (Shofi 20 Dec 18:00Z). Version 2.0.3 made
+# Rohingya Phonetic Keyboard the default keyboard; that setting is taken away again, so Windows uses its own default.
 function Clear-OurOverride {
   try {
     $o = Get-WinDefaultInputMethodOverride
@@ -166,6 +98,44 @@ function Clear-OurOverride {
   } catch { Log ("override: " + $_) }
 }
 function Mark-Ready { New-Item -Path $ukey -Force | Out-Null; New-ItemProperty -Path $ukey -Name 'LanguageReady' -PropertyType DWord -Value 2 -Force | Out-Null }
+
+# The name of the language. Windows keeps the Rohingya language under a tag it has no name for, and shows the tag.
+# The tag gets a definition of our own in Windows' store of such definitions: the same tag, named Rohingya, right
+# to left, everything else as Windows has it. Windows' own builder writes it; it is taken out again on removal.
+function Named-Tag { (Get-ItemProperty $keys[0] -ErrorAction SilentlyContinue).NamedLanguage }
+function Name-Language([string]$t) {
+  if ($t -notmatch '^rhg-[A-Za-z]{4}$') { Log "language name: [$t] is not a tag of the Rohingya language"; return }
+  $me = New-Object Security.Principal.WindowsPrincipal ([Security.Principal.WindowsIdentity]::GetCurrent())
+  if (-not $me.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { Log 'language name: not run as administrator, left as it is'; return }
+  Add-Type -AssemblyName sysglobl
+  $now = New-Object Globalization.CultureInfo $t
+  if ($now.EnglishName -eq 'Rohingya') { Log "language name: [$t] is named Rohingya already"; return }
+  $file = Join-Path $env:TEMP ("rohingya-{0}.ldml" -f [Guid]::NewGuid().ToString('N'))
+  try {
+    $b = New-Object Globalization.CultureAndRegionInfoBuilder $t, ([Globalization.CultureAndRegionModifiers]'Neutral, Replacement')
+    $b.LoadDataFromCultureInfo($now)
+    $b.CultureEnglishName = 'Rohingya'; $b.CultureNativeName = 'Rohingya'
+    $b.IsRightToLeft = $true
+    $b.Save($file)
+    $text = [IO.File]::ReadAllText($file)
+    $text = [regex]::Replace($text, '(<msLocale:(?:englishLanguage|nativeLanguage) type=")[^"]*(")', '${1}Rohingya${2}')
+    [IO.File]::WriteAllText($file, $text)
+    [Globalization.CultureAndRegionInfoBuilder]::CreateFromLdml($file).Register()
+    New-Item -Path $keys[0] -Force | Out-Null
+    New-ItemProperty -Path $keys[0] -Name 'NamedLanguage' -PropertyType String -Value $t -Force | Out-Null
+    Log "language name: [$t] is named Rohingya"
+  } catch { Log ("language name: [$t] not named: " + $_.Exception.Message) }
+  finally { Remove-Item $file -ErrorAction SilentlyContinue }
+}
+function Unname-Language {
+  $t = Named-Tag
+  if (-not $t) { return }
+  try { Add-Type -AssemblyName sysglobl; [Globalization.CultureAndRegionInfoBuilder]::Unregister($t); Log "language name: definition of [$t] taken out" }
+  catch { Log ("language name: definition of [$t] not taken out: " + $_.Exception.Message) }
+  Remove-ItemProperty -Path $keys[0] -Name 'NamedLanguage' -ErrorAction SilentlyContinue
+}
+
+if ($Name) { Name-Language $Name; exit 0 }
 
 try {
   $mode = $(if ($Remove) {'remove'} elseif ($User) {'user'} else {'install'})
@@ -178,51 +148,32 @@ try {
     $lang = Rohingya $list
     if ($lang) {
       foreach ($t in @($lang.InputMethodTips | Where-Object { $_ -like "*$clsid*" })) { [void]$lang.InputMethodTips.Remove($t) }
-      if ($lang.InputMethodTips.Count -eq 0) { [void]$list.Remove($lang) }
+      # Windows may leave its plain US keyboard on the entry; a Rohingya entry holding nothing else goes with ours.
+      $rest = @($lang.InputMethodTips | Where-Object { $_ -notmatch '^[0-9A-Fa-f]{4}:00000409$' })
+      if ($rest.Count -eq 0) { [void]$list.Remove($lang) }
     }
     [void](Remove-Strays $list)
     if ($list.Count -gt 0) { Set-WinUserLanguageList $list -Force }
     Clear-OurOverride
+    Unname-Language
     Unregister-Dlls
     State 'after'; Log 'removed'; exit 0
   }
 
-  if ($User) {
-    # At sign-in: once per user. If the person later removes the keyboard, it is not added again.
-    $done = (Get-ItemProperty $ukey -ErrorAction SilentlyContinue).LanguageReady
-    if ($done -eq 2) { Log 'already set up for this user'; exit 0 }   # 1 = set up by 2.0.1-2.0.3 (own language): moved once
-    $ok = $false
-    for ($n = 1; $n -le 3 -and -not $ok; $n++) { try { $ok = Put-Home } catch { Log ("English: " + $_) }; if (-not $ok) { Start-Sleep -Seconds 1 } }
-    if (-not $ok) {   # never end without the keyboard: the earlier route (its own language) as a last resort
-      try { $id = Ensure-Language; $ok = Put-Keyboard $id } catch { Log ("Rohingya: " + $_) }
-    }
-    State 'after'
-    if (-not $ok) { throw 'the keyboard could not be added for this user' }
-    Mark-Ready; Log 'ready for this user'; exit 0
-  }
+  if ($User) { Log 'sign-in: handled by RLIRohingyaPhoneticAddLanguage.exe'; exit 0 }
 
-  # Setup (administrator). 1. Take away an earlier registration and wait until it is gone.
-  Unregister-Dlls
-  # 2. Register the keyboard; it is switched on by default under English (United States) 0x0409 (tip.cpp).
-  $id = 0x0409
+  # Setup (administrator). 1. Register the keyboard over any earlier registration. It is not taken away first:
+  #    open programs (Windows search among them) are using it, and taking it away under them made them close, and
+  #    took it out of the person's keyboard list. Registering again updates the file path and settings in place.
+  #    The keyboard is registered under each number Windows may lend (tip.cpp) and switched on by default under
+  #    0x2000, the first one Windows lends; the language helper adds it under the number Rohingya really got.
+  $id = 0x2000
   Set-LangId $id
   Register-Dlls
-  # 3. Under English (United States), off every other language, and check by reading the list back.
-  $ok = $false
-  for ($n = 1; $n -le 3 -and -not $ok; $n++) {
-    try { $ok = Put-Home } catch { Log ("attempt {0}: {1}" -f $n, $_) }
-    if (-not $ok) { Log "attempt $n did not keep the keyboard"; Start-Sleep -Seconds 2 }
-  }
-  if (-not $ok) {
-    # Never end without the keyboard: the earlier route (its own language; Windows may call it "Private use").
-    Log 'English (United States) was not kept after 3 attempts: using its own language'
-    try {
-      $id = Ensure-Language; Set-LangId $id
-      Unregister-Dlls; Register-Dlls; $ok = Put-Keyboard $id
-    } catch { Log ("fallback: " + $_) }
-  }
+  # 2. Off English (United States), where 2.0.4 to 2.0.13 put it. The language helper adds it under its own
+  #    language next and reads the list back.
+  try { Remove-FromEnglish } catch { Log ("English: " + $_) }
   State 'after'
-  if (-not $ok) { throw 'the keyboard could not be added; it will be tried again when the person signs in' }
   Mark-Ready
-  Log ("installed, tip {0}" -f (Tip $id)); exit 0
+  Log ("registered, tip {0}" -f (Tip $id)); exit 0
 } catch { Log ("error: " + $_); State 'error'; exit 1 }

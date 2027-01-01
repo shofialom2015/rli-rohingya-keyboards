@@ -68,12 +68,11 @@ jobs:
           powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step show
           powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step read
   name:
-    name: The name Rohingya (${{ matrix.way }}) on ${{ matrix.os }}
+    name: Setup names the language on ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
         os: [windows-2025, windows-2022]
-        way: [again, value]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -87,58 +86,39 @@ jobs:
           "Setup exit code $($p.ExitCode)"
           Start-Sleep -Seconds 20
           powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step show
-      - name: Typing as installed
+      - name: The next Setup's own naming step
         shell: powershell
         run: |
-          & desktop\windows\release-candidate\tsftest.exe | ForEach-Object { "typing as installed: $_" }
-          exit 0
-      - name: The definition of the tag is named Rohingya
-        shell: powershell
-        run: |
-          & desktop\windows\tests\language-name-trial.ps1 -Step replace -Tags rhg-Zzzz
+          $dir = (Get-ChildItem $env:ProgramFiles, ${env:ProgramFiles(x86)} -Recurse -Filter RLIRohingyaPhoneticAddLanguage.exe -ErrorAction SilentlyContinue | Select-Object -First 1).DirectoryName
+          "installed in [$dir]"
+          powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File desktop\windows\add-language.ps1 -Dir "$dir" -Name rhg-Zzzz
+          "naming step exit code $LASTEXITCODE"
+          powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File desktop\windows\add-language.ps1 -Dir "$dir" -Name rhg-Zzzz
+          "naming step, second time, exit code $LASTEXITCODE"
+          Get-Content "$env:ProgramData\RLI Rohingya Phonetic\setup.log" | Select-String 'language name' | ForEach-Object { "setup log: $_" }
           powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step picker -Tags rhg-Zzzz
-      - name: Typing with the definition
+          powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step show
+          "named in the registry: [$((Get-ItemProperty 'HKLM:\Software\Rohingya Language Institute\RLI Rohingya Phonetic').NamedLanguage)]"
+      - name: Typing
         shell: powershell
         run: |
-          & desktop\windows\release-candidate\tsftest.exe | ForEach-Object { "typing with the definition: $_" }
+          & desktop\windows\release-candidate\tsftest.exe | ForEach-Object { "typing: $_" }
           exit 0
-      - name: The language is taken out and added again, so that Windows names it anew
-        if: matrix.way == 'again'
-        shell: powershell
-        run: |
-          & desktop\windows\tests\language-name-trial.ps1 -Step tipoff -Name 2000
-          & desktop\windows\tests\language-name-trial.ps1 -Step drop -Tags rhg-Zzzz
-          powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step show
-          & desktop\windows\tests\language-name-trial.ps1 -Step append -Tags rhg-Zzzz
-          powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step show
-          & desktop\windows\tests\language-name-trial.ps1 -Step tipon -Tags rhg-Zzzz
-          Start-Sleep -Seconds 3
-          powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step show
-      - name: The name Windows keeps for the entry is set to the definition's name
-        if: matrix.way == 'value'
-        shell: powershell
-        run: |
-          Set-ItemProperty 'HKCU:\Control Panel\International\User Profile\rhg-Zzzz' -Name CachedLanguageName -Value 'Rohingya'
-          powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step show
-          powershell -NoProfile -ExecutionPolicy Bypass -Command "`$l = Get-WinUserLanguageList; Set-WinUserLanguageList `$l -Force; 'written back'"
-          Start-Sleep -Seconds 5
-          powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step show
       - name: Pictures
         shell: powershell
-        run: |
-          powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step screens -Name first
-          powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step show
-      - name: Typing at the end
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step screens -Name named
+      - name: Removal takes the name out again
         shell: powershell
         run: |
-          & desktop\windows\release-candidate\tsftest.exe | ForEach-Object { "typing at the end: $_" }
-          exit 0
-      - name: Pictures after the programs of the list start again, as at a sign-in
-        shell: powershell
-        run: |
-          powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step shell
+          $dir = (Get-ChildItem $env:ProgramFiles, ${env:ProgramFiles(x86)} -Recurse -Filter RLIRohingyaPhoneticAddLanguage.exe -ErrorAction SilentlyContinue | Select-Object -First 1).DirectoryName
+          & "$dir\RLIRohingyaPhoneticAddLanguage.exe" --remove | Out-Null
+          Start-Sleep -Seconds 5
+          powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File desktop\windows\add-language.ps1 -Dir "$dir" -Remove
+          "removal exit code $LASTEXITCODE"
+          Get-Content "$env:ProgramData\RLI Rohingya Phonetic\setup.log" | Select-String 'language name|removed' | ForEach-Object { "setup log: $_" }
+          powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step picker -Tags rhg-Zzzz
           powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step show
-          powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step screens -Name again
+          "definition file still there: $(Test-Path "$env:windir\Globalization\rhg-Zzzz.nlp")"
   candidate:
     if: false
     name: ${{ matrix.case }} on ${{ matrix.os }}
