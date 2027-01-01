@@ -172,7 +172,8 @@ enum SelfTest {
 
         // Caps Lock changes nothing in Rohingya, and Escape types nothing.
         clear()
-        for (keyCode, flags) in [(UInt16(11), NSEvent.ModifierFlags.capsLock), (UInt16(53), [])] {
+        let quietKeys: [(UInt16, NSEvent.ModifierFlags)] = [(11, .capsLock), (53, [])]
+        for (keyCode, flags) in quietKeys {
             if let event = keyEvent(keyCode, flags, in: window) { view.keyDown(with: event) }
         }
         if view.string != ba { fail("Caps Lock and Escape: typed \(scalars(view.string))") }
