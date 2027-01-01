@@ -127,6 +127,7 @@ jobs:
           powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step show
           "definition file still there: $(Test-Path "$env:windir\Globalization\rhg-Zzzz.nlp")"
   candidate:
+    if: false
     name: ${{ matrix.case }} on ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -226,3 +227,72 @@ jobs:
           powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step picker -Tags rhg-Zzzz
           "definition file still there: $(Test-Path "$env:windir\Globalization\rhg-Zzzz.nlp")"
           Get-Content "$env:ProgramData\RLI Rohingya Phonetic\setup.log" -ErrorAction SilentlyContinue | Select-String 'language name|removed' | Select-Object -Last 4 | ForEach-Object { "setup log: $_" }
+
+  keyman:
+    name: Keyman installed first, on ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, windows-11-arm]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Keyman for Windows with its Rohingya keyboard
+        shell: powershell
+        run: |
+          $v = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion'
+          "$($v.ProductName) $($v.DisplayVersion) build $($v.CurrentBuild).$($v.UBR) $env:PROCESSOR_ARCHITECTURE"
+          choco install keyman -y --no-progress | Select-Object -Last 6
+          $shell = Get-ChildItem "${env:ProgramFiles(x86)}\Keyman", "$env:ProgramFiles\Keyman" -Recurse -Filter kmshell.exe -ErrorAction SilentlyContinue | Select-Object -First 1
+          "kmshell: $($shell.FullName) version $($shell.VersionInfo.FileVersion)"
+          try { Invoke-WebRequest 'https://keyman.com/go/package/download/hanifi_rohingya?platform=windows&tier=stable' -OutFile hanifi_rohingya.kmp } catch { "download failed: $_" }
+          "package bytes: $((Get-Item hanifi_rohingya.kmp -ErrorAction SilentlyContinue).Length)"
+          if ($shell -and (Test-Path hanifi_rohingya.kmp)) {
+            $p = Start-Process $shell.FullName -ArgumentList '-s', '-i', "$PWD\hanifi_rohingya.kmp" -Wait -PassThru
+            "keyboard install exit code $($p.ExitCode)"
+          }
+          Start-Sleep -Seconds 15
+          Get-ChildItem 'HKLM:\SOFTWARE\Microsoft\CTF\TIP\{FE0420F1-38D1-4B4C-96BF-E7E20A74CFB7}\LanguageProfile' -ErrorAction SilentlyContinue | ForEach-Object {
+            $lang = $_.PSChildName
+            Get-ChildItem $_.PSPath | ForEach-Object { $q = Get-ItemProperty $_.PSPath; "Keyman profile: $lang $($_.PSChildName) [$($q.Description)] Enable=$($q.Enable)" }
+          }
+          powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step show
+      - name: Release candidate 5, used and shown in the list
+        shell: powershell
+        run: |
+          $old = Get-Item desktop\windows\release-candidate\previous\Rohingya-Phonetic-Keyboard-2.0.21-RC5-Setup.exe
+          $p = Start-Process $old.FullName -ArgumentList '/S' -Wait -PassThru
+          "RC5 Setup exit code $($p.ExitCode)"
+          Start-Sleep -Seconds 25
+          powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step show
+          powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step screens -Name rc5
+          exit 0
+      - name: The signed candidate
+        shell: powershell
+        run: |
+          $setup = Get-ChildItem desktop\windows\release-candidate -Filter '*-Windows-Setup.exe' | Select-Object -First 1
+          $p = Start-Process $setup.FullName -ArgumentList '/S' -Wait -PassThru
+          "Setup exit code $($p.ExitCode)"
+          Start-Sleep -Seconds 25
+          powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step show
+          $log = Get-Content "$env:ProgramData\RLI Rohingya Phonetic\setup.log" -ErrorAction SilentlyContinue
+          $from = ($log | Select-String '---- install' | Select-Object -Last 1).LineNumber
+          $log | Select-Object -Skip ([Math]::Max(0, $from - 1)) | ForEach-Object { "setup log: $_" }
+          & desktop\windows\release-candidate\tsftest.exe | Select-String 'TEST|listed under|activate' | ForEach-Object { "typing: $_" }
+          powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step shell
+          powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step screens -Name first
+          exit 0
+      - name: 'Settings started again, and the list read for eight minutes'
+        shell: powershell
+        run: |
+          function Items { Get-ChildItem 'HKCU:\Software\Microsoft\CTF\SortOrder\AssemblyItem' -ErrorAction SilentlyContinue | ForEach-Object { $lang = $_.PSChildName; $n = @(Get-ChildItem $_.PSPath -Recurse | Where-Object { $_.Property -contains 'CLSID' } | ForEach-Object { (Get-ItemProperty $_.PSPath).CLSID }); "$lang=$($n -join '+')" } }
+          "assembly items before: $((Items) -join '; ')"
+          Get-Process SystemSettings -ErrorAction SilentlyContinue | Stop-Process -Force
+          Start-Sleep -Seconds 3
+          Start-Process 'ms-settings:regionlanguage'
+          foreach ($wait in 20, 40, 60, 120, 120, 120) {
+            Start-Sleep -Seconds $wait
+            "after $wait more seconds: list [$((powershell -NoProfile -Command '(Get-WinUserLanguageList | ForEach-Object { $_.LanguageTag + \"=\" + ($_.InputMethodTips -join \"+\") }) -join \"; \"'))] assembly items [$((Items) -join '; ')]"
+          }
+          powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step screens -Name later
+          powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step show
