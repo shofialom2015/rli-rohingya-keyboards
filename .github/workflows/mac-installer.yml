@@ -105,8 +105,7 @@ jobs:
         run: |
           sw_vers
           cd desktop/mac
-          bash build-mac.sh >/dev/null 2>&1 || true
-          layout=$(find build -name "Rohingya Phonetic Keyboard.bundle" -maxdepth 6 | head -1)
+          layout="keylayout/Rohingya Phonetic Keyboard.bundle"
           echo "layout: $layout"
           sudo mkdir -p "/Library/Keyboard Layouts"
           sudo ditto "$layout" "/Library/Keyboard Layouts/Rohingya Phonetic Keyboard.bundle"
