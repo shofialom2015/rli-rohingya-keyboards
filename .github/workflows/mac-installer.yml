@@ -57,6 +57,8 @@ jobs:
           sudo installer -pkg /tmp/old.pkg -target /
           ls "/Library/Input Methods"
           swift test/list-sources.swift
+          pgrep -fl "System Settings" || echo "before installing: System Settings not running"
+          lsappinfo front
           sudo installer -pkg build/Rohingya-Phonetic-Keyboard-*-macOS.pkg -target / -verbose
           ls "/Library/Input Methods"
           test ! -e "/Library/Input Methods/RLI Rohingya Phonetic.app"
@@ -77,6 +79,8 @@ jobs:
           defaults read com.apple.HIToolbox AppleEnabledInputSources
           ls -l "/Library/Keyboard Layouts" /Library/LaunchAgents/com.shofialom.RLIRohingyaPhonetic.enable.plist
           pgrep -fl "System Settings" || echo "System Settings not opened"
+          echo "in front: $(lsappinfo front)"; lsappinfo info -only name "$(lsappinfo front)"
+          lsappinfo list | grep -B1 -A6 '"System Settings"' | head -12 || true
           sleep 60
           echo "a minute later: saved $(saved) times"
           [ "$(saved)" = 1 ]
