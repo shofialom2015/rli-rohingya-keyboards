@@ -19,7 +19,7 @@ import Carbon
 ///                  list of input sources it read first and does not see a keyboard that macOS listed afterwards.
 enum TurnOn {
     static let stampKey = "TurnedOnForCopy"
-    static let layoutPath = "/Library/Keyboard Layouts/Rohingya Phonetic Keyboard.bundle"
+    static let layoutPath = NSHomeDirectory() + "/Library/Keyboard Layouts/Rohingya Phonetic Keyboard.bundle"
     static let layoutBundle = "org.rohingyalanguageinstitute.keyboardlayout.rli-rohingya-phonetic"
 
     /// What one program run found.
@@ -72,11 +72,12 @@ enum TurnOn {
         return (false, asked)
     }
 
-    /// Names the installed copy: the time its program file was written.
+    /// Names the installed copy: its version and the size of its program file.
     static func stamp() -> String {
         let path = Bundle.main.executablePath ?? ""
-        let written = (try? FileManager.default.attributesOfItem(atPath: path))?[.modificationDate] as? Date
-        return String(Int(written?.timeIntervalSince1970 ?? 0))
+        let size = ((try? FileManager.default.attributesOfItem(atPath: path))?[.size] as? NSNumber)?.intValue ?? 0
+        let version = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? ""
+        return "\(version)-\(size)"
     }
 
     private static func flag(_ source: TISInputSource, _ key: CFString) -> Bool {

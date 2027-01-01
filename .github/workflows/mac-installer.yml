@@ -45,7 +45,6 @@ jobs:
           ls -l build/Rohingya-Phonetic-Keyboard-*-macOS.pkg
           shasum -a 256 build/Rohingya-Phonetic-Keyboard-*-macOS.pkg
           pkgutil --payload-files build/Rohingya-Phonetic-Keyboard-*-macOS.pkg
-          plutil -p build/component.plist
           lipo -info "build/Rohingya Phonetic Keyboard.app/Contents/MacOS/RLIRohingyaPhonetic"
           codesign --verify --deep --strict --verbose=2 "build/Rohingya Phonetic Keyboard.app"
       - name: 'Upgrade: the published 2.0.19 package first, then this one'
@@ -63,10 +62,16 @@ jobs:
           lsappinfo front
           sudo installer -pkg build/Rohingya-Phonetic-Keyboard-*-macOS.pkg -target / -verbose
           ls "/Library/Input Methods"
+          for n in $(seq 1 30); do [ -x "$HOME/Library/Input Methods/Rohingya Phonetic Keyboard.app/Contents/MacOS/RLIRohingyaPhonetic" ] && break; sleep 2; done
+          ls "$HOME/Library/Input Methods" "$HOME/Library/Keyboard Layouts"
           test ! -e "/Library/Input Methods/RLI Rohingya Phonetic.app"
-          test -x "/Library/Input Methods/Rohingya Phonetic Keyboard.app/Contents/MacOS/RLIRohingyaPhonetic"
+          test ! -e "/Library/Input Methods/Rohingya Phonetic Keyboard.app"
+          test -x "$HOME/Library/Input Methods/Rohingya Phonetic Keyboard.app/Contents/MacOS/RLIRohingyaPhonetic"
+          test -d "$HOME/Library/Keyboard Layouts/Rohingya Phonetic Keyboard.bundle"
+          codesign --verify --deep --strict "$HOME/Library/Input Methods/Rohingya Phonetic Keyboard.app" && echo "placed copy: signature intact"
+          cat "$HOME/Library/Application Support/Rohingya Phonetic Keyboard/installed"
           test -f /Library/Fonts/RLISans-Regular.ttf
-          plutil -p "/Library/Input Methods/Rohingya Phonetic Keyboard.app/Contents/Info.plist" | grep -i -E "version|BundleName|DisplayName"
+          plutil -p "$HOME/Library/Input Methods/Rohingya Phonetic Keyboard.app/Contents/Info.plist" | grep -i -E "version|BundleName|DisplayName"
           sw_vers
       - name: 'After installing: the request is made once (these machines run without system protection, so no question appears)'
         working-directory: desktop/mac
@@ -78,7 +83,8 @@ jobs:
           launchctl print "gui/$(id -u)/com.shofialom.RLIRohingyaPhonetic.enable" 2>&1 | grep -E "state|last exit|runs" || echo "job not loaded"
           defaults read com.apple.HIToolbox AppleEnabledInputSources
           defaults read com.shofialom.inputmethod.RLIRohingyaPhonetic 2>&1 | head -5 || true
-          ls -l "/Library/Keyboard Layouts" /Library/LaunchAgents/com.shofialom.RLIRohingyaPhonetic.enable.plist
+          ls -l "$HOME/Library/Keyboard Layouts" /Library/LaunchAgents/com.shofialom.RLIRohingyaPhonetic.enable.plist "/Library/Application Support/Rohingya Phonetic Keyboard"
+          ls "/Library/Keyboard Layouts" "/Library/Input Methods" 2>&1 || true
           pgrep -fl "System Settings" || echo "System Settings not opened"
       - uses: actions/upload-artifact@v4
         with:
@@ -87,6 +93,7 @@ jobs:
           if-no-files-found: error
 
   steps:
+    if: false
     name: Which call opens System Settings on ${{ matrix.os }}
     strategy:
       fail-fast: false

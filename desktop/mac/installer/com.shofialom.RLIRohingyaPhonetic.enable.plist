@@ -1,14 +1,14 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<!-- Rohingya Phonetic Keyboard: asks macOS to switch the keyboard on for the person signed in, once for each
-     installed copy. It does nothing else and does not keep running. -->
+<!-- Rohingya Phonetic Keyboard: puts the keyboard into the Library folder of the person signed in and asks macOS
+     to switch it on, once for each installed version. It does nothing else and does not keep running. -->
 <plist version="1.0">
 <dict>
   <key>Label</key><string>com.shofialom.RLIRohingyaPhonetic.enable</string>
   <key>ProgramArguments</key>
   <array>
-    <string>/Library/Input Methods/Rohingya Phonetic Keyboard.app/Contents/MacOS/RLIRohingyaPhonetic</string>
-    <string>--enable-once</string>
+    <string>/bin/sh</string>
+    <string>/Library/Application Support/Rohingya Phonetic Keyboard/place.sh</string>
   </array>
   <key>RunAtLoad</key><true/>
   <key>LimitLoadToSessionType</key><string>Aqua</string>

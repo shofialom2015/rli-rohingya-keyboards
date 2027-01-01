@@ -1,21 +1,21 @@
 #!/bin/sh
-# Rohingya Phonetic Keyboard: after installing, ask macOS to switch the keyboard on for the person signed in (macOS
-# puts its own "Allow" question to them). The request is started in that person's own session and goes on after
-# this script has ended, because macOS lists a newly installed keyboard only once the installer has finished. The
-# same job runs at sign-in for every person of this Mac, once each. Never fails the install.
+# Rohingya Phonetic Keyboard: after installing, the keyboard is put into the Library folder of the person signed in
+# and macOS is asked to switch it on (macOS puts its own "Allow" question to them). That is started in the person's
+# own session and goes on after this script has ended. The same job runs at sign-in for every person of this Mac,
+# once each. Never fails the install.
 # Designed, developed, and built by Shofi Alom, Founder of the Rohingya Language Institute.
-APP="/Library/Input Methods/Rohingya Phonetic Keyboard.app"
+NAME="Rohingya Phonetic Keyboard"
+PLACE="/Library/Application Support/$NAME/place.sh"
 JOB="/Library/LaunchAgents/com.shofialom.RLIRohingyaPhonetic.enable.plist"
 LABEL="com.shofialom.RLIRohingyaPhonetic.enable"
 user=$(stat -f %Su /dev/console 2>/dev/null)
 if [ -n "$user" ] && [ "$user" != root ] && [ "$user" != loginwindow ]; then
   uid=$(id -u "$user")
-  pkill -f "$APP/Contents/MacOS/RLIRohingyaPhonetic" 2>/dev/null || true   # an older copy that is still running
   launchctl bootout "gui/$uid/$LABEL" 2>/dev/null || true                  # the job of an earlier install
-  # An install is a fresh start for this person: the new copy turns the keyboard on once more.
-  sudo -H -u "$user" defaults delete com.shofialom.inputmethod.RLIRohingyaPhonetic TurnedOnForCopy >/dev/null 2>&1 || true
+  # An install is a fresh start for this person: the keyboard is put in place and asked for once more.
+  sudo -H -u "$user" /bin/sh -c 'rm -f "$HOME/Library/Application Support/Rohingya Phonetic Keyboard/installed"' >/dev/null 2>&1 || true
   if ! launchctl bootstrap "gui/$uid" "$JOB" 2>/dev/null; then
-    launchctl asuser "$uid" sudo -H -u "$user" "$APP/Contents/MacOS/RLIRohingyaPhonetic" --enable-once >/dev/null 2>&1 &
+    launchctl asuser "$uid" sudo -H -u "$user" /bin/sh "$PLACE" >/dev/null 2>&1 &
   fi
 fi
 exit 0

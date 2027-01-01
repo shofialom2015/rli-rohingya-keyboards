@@ -35,26 +35,24 @@ cp -R en.lproj "$APP/Contents/Resources/"     # the name the input menu shows fo
 xattr -cr "$APP"
 codesign --force --deep --options runtime --timestamp --sign "${SIGN_APP:--}" "$APP"
 
-# Installer package: input method + font, for all users.
-# The plain layout bundle is in the package too: the Keyboard Viewer draws its keys while the keyboard is in use.
+# Installer package. The keyboard and its plain layout (whose keys the Keyboard Viewer draws) travel as archives
+# and are put into each person's own Library by installer/place.sh; the font is for all users.
 ROOT=build/pkgroot
-rm -rf "$ROOT"; mkdir -p "$ROOT/Library/Input Methods" "$ROOT/Library/Fonts" "$ROOT/Library/LaunchAgents" "$ROOT/Library/Keyboard Layouts"
-ditto --norsrc --noextattr "keylayout/$NAME.bundle" "$ROOT/Library/Keyboard Layouts/$NAME.bundle"
-ditto --norsrc --noextattr "$APP" "$ROOT/Library/Input Methods/$NAME.app"
+SUPPORT="$ROOT/Library/Application Support/$NAME"
+rm -rf "$ROOT"; mkdir -p "$SUPPORT" "$ROOT/Library/Fonts" "$ROOT/Library/LaunchAgents"
+ditto -c -k --norsrc --noextattr --keepParent "$APP" "$SUPPORT/keyboard.zip"
+ditto -c -k --norsrc --noextattr --keepParent "keylayout/$NAME.bundle" "$SUPPORT/layout.zip"
+echo "$V $(shasum -a 256 "$SUPPORT/keyboard.zip" | cut -c1-16)" > "$SUPPORT/version"
+cp installer/place.sh "$SUPPORT/place.sh"; chmod 755 "$SUPPORT/place.sh"
 cp ../fonts/RLISans-Regular.ttf "$ROOT/Library/Fonts/"   # see ../fonts/SOURCE.md
-# Turns the keyboard on for each person of this Mac, once: straight after installing and at sign-in.
+# Runs place.sh for each person of this Mac: straight after installing and at sign-in.
 cp installer/com.shofialom.RLIRohingyaPhonetic.enable.plist "$ROOT/Library/LaunchAgents/"
 chmod 644 "$ROOT/Library/LaunchAgents/com.shofialom.RLIRohingyaPhonetic.enable.plist"
 PKG="build/Rohingya-Phonetic-Keyboard-$V-macOS.pkg"
 # 1. component package, 2. installer with the RLI logo, welcome and finish pages (installer/)
-# The keyboard is installed where this package says, not where macOS finds an earlier copy of it: an upgrade
-# from "RLI Rohingya Phonetic.app" would otherwise keep the old name (measured on macOS 26, 29 Dec 2026).
 xattr -cr "$ROOT"   # no Finder marks in the package
-pkgbuild --analyze --root "$ROOT" build/component.plist >/dev/null
-for i in 0 1; do plutil -replace $i.BundleIsRelocatable -bool NO build/component.plist; done   # the program and the layout
-if grep -A1 BundleIsRelocatable build/component.plist | grep -q true; then echo "a bundle is still relocatable"; exit 1; fi
-pkgbuild --root "$ROOT" --component-plist build/component.plist --identifier com.shofialom.pkg.RLIRohingyaPhonetic --version $V \
-  --install-location / --scripts installer/scripts build/component.pkg   # postinstall starts the turning on
+pkgbuild --root "$ROOT" --identifier com.shofialom.pkg.RLIRohingyaPhonetic --version $V \
+  --install-location / --scripts installer/scripts build/component.pkg   # postinstall starts place.sh
 productbuild --distribution installer/distribution.xml --resources installer --package-path build \
   ${SIGN_PKG:+--sign "$SIGN_PKG"} "$PKG"
 if [ -n "${NOTARY_PROFILE:-}" ]; then
@@ -66,10 +64,11 @@ if [ "${1:-}" != "--no-install" ]; then
   mkdir -p ~/Library/Input\ Methods ~/Library/Keyboard\ Layouts ~/Library/Fonts
   pkill -f "RLIRohingyaPhonetic" 2>/dev/null || true
   rm -rf ~/Library/Input\ Methods/"$NAME.app" ~/Library/Input\ Methods/"$OLD_NAME.app"; cp -R "$APP" ~/Library/Input\ Methods/
+  rm -rf ~/Library/Keyboard\ Layouts/"$NAME.bundle"; cp -R "keylayout/$NAME.bundle" ~/Library/Keyboard\ Layouts/
   # Installed here by 2.0.0-2.0.8, replaced by RLI Sans.
   rm -f ~/Library/Fonts/NotoSansHanifiRohingya-Regular.ttf ~/Library/Fonts/NotoSansHanifiRohingya-Bold.ttf
   cp ../fonts/RLISans-Regular.ttf ~/Library/Fonts/
   "$HOME/Library/Input Methods/$NAME.app/Contents/MacOS/RLIRohingyaPhonetic" --enable &&
-    echo "Installed for this user and turned on: choose $NAME in the input menu (top right)." ||
-    echo "Installed for this user. If it is not in the input menu yet, log out and in once."
+    echo "Installed for this user and switched on: choose $NAME in the input menu (top right)." ||
+    echo "Installed for this user. macOS may ask to allow it; otherwise add it in System Settings, Keyboard, Text Input."
 fi
