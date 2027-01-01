@@ -22,6 +22,8 @@ enum AppText {
     static let titles = "Founder of the Rohingya Language Institute | Senior Electrical Engineering Student, "
         + "Western Michigan University | Software Developer | Rohingya Linguist and Advocate"
     static let publisher = "Published by Shofi Alom"
+    static let wordList = "The suggestion word list was compiled by Shofi Alom in collaboration with the Rohingya "
+        + "National Education Board (RNEB), of which he has been a senior member for seven years."
     static let websites = "www.shofialom.com  ·  www.rohingyalanguageinstitute.org"
 
     static var version: String {

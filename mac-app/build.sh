@@ -36,7 +36,7 @@ cp ../desktop/target/x86_64-apple-darwin/release/librsk_desktop.a build/lib/libr
 
 for ARCH in arm64 x86_64; do
   swiftc -O -target "$ARCH-apple-macos$MINIMUM" -import-objc-header ../desktop/mac/rsk.h Sources/*.swift \
-    "build/lib/librsk_desktop-$ARCH.a" -framework Cocoa -o "build/$EXECUTABLE-$ARCH"
+    "build/lib/librsk_desktop-$ARCH.a" -framework Cocoa -Xlinker -dead_strip -o "build/$EXECUTABLE-$ARCH"
 done
 lipo -create "build/$EXECUTABLE-arm64" "build/$EXECUTABLE-x86_64" -output "$APP/Contents/MacOS/$EXECUTABLE"
 

@@ -19,7 +19,7 @@ final class HelpWindowController: NSWindowController {
             "To type Rohingya Script directly in every program, the keyboard is also provided as a separate installer for macOS on the website of the publisher. It is free of charge, signed by the publisher and notarised by Apple, and it uses the same layout and the same writing rules.",
         ]),
         ("Privacy", [
-            "Text typed in this application is kept in the memory of the application only. It is never stored and never transmitted. The Mac edition has no network function, collects no data, and contains no advertising and no tracking.",
+            "Text typed in this application is kept in the memory of the application only. It is never stored and never transmitted. The Mac edition has no network access, collects no data, and contains no advertising and no tracking.",
             "The application remembers two settings on this Mac: the size of the text and whether the key chart is shown.",
         ]),
     ]

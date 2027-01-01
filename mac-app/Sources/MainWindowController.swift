@@ -49,6 +49,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, WritingV
         guard let content = window?.contentView else { return }
 
         let header = HeaderView()
+        // The band is dark green in both appearances: its controls are drawn for a dark background.
+        header.appearance = NSAppearance(named: .darkAqua)
         let title = NSTextField(labelWithString: AppText.name)
         title.font = NSFont.systemFont(ofSize: 18, weight: .medium)
         title.textColor = .white

@@ -31,7 +31,7 @@ keyboard to macOS. The keyboard for every program on the Mac is the signed and n
 
 ## Privacy
 
-The app runs in Apple's App Sandbox with no further permission: no network, no files, no camera, no microphone. Typed
+The app runs in Apple's App Sandbox with no further permission: no network access, no access to files, no camera, no microphone. Typed
 text is kept in memory only. It is never stored and never sent. Two settings are remembered on the Mac: the size of
 the text and whether the key chart is shown.
 

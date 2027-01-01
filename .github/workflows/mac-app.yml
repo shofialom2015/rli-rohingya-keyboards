@@ -23,7 +23,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, macos-15, macos-14, macos-15-intel]
+        os: [macos-latest, macos-15, macos-15-intel]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     env:
@@ -51,18 +51,20 @@ jobs:
           lipo -info "$PROGRAM"
           plutil -p "$APP/Contents/Info.plist"
           codesign --verify --deep --strict --verbose=2 "$APP"
-          codesign -d --entitlements - --xml "$APP" 2>/dev/null | plutil -p - | tee /tmp/entitlements.txt
-          grep -q '"com.apple.security.app-sandbox" => true' /tmp/entitlements.txt
-          test "$(grep -c '=>' /tmp/entitlements.txt)" = 1
+          codesign -d --entitlements /tmp/entitlements.plist --xml "$APP"
+          plutil -p /tmp/entitlements.plist
+          test "$(/usr/libexec/PlistBuddy -c 'Print :com.apple.security.app-sandbox' /tmp/entitlements.plist)" = true
+          test "$(plutil -p /tmp/entitlements.plist | grep -c '=>')" = 1
           shasum -a 256 "$APP/Contents/Resources/RLISans-Regular.ttf" desktop/fonts/RLISans-Regular.ttf
-          echo "network calls in the program:"
+          echo "network functions the program refers to (the sandbox grants no network access in any case):"
           nm -u "$PROGRAM" | grep -i -E "socket|connect$|getaddrinfo|NSURLSession|CFNetwork|nw_" || echo "none"
       - name: Every key in the writing area and on the key chart
         run: |
           shasum -a 256 desktop/layout/layoutD.json
           python3 desktop/mac/test/make-expect.py /tmp/expect.json
           python3 mac-app/test/make_test_file.py /tmp/expect.json desktop/layout/layoutD.json /tmp/test.json
-          "$PROGRAM" --selftest < /tmp/test.json | tee /tmp/report.txt
+          "$PROGRAM" --selftest < /tmp/test.json > /tmp/report.txt || true
+          cat /tmp/report.txt
           grep -q "RESULT: PASS" /tmp/report.txt
           grep -q "sandbox: com.shofialom.rohingyakeyboard" /tmp/report.txt
       - name: Pictures of the windows

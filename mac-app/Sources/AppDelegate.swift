@@ -147,7 +147,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         centre.alignment = .center
         centre.paragraphSpacing = 6
         let lines = [
-            AppText.credit, AppText.titles, AppText.publisher, AppText.websites,
+            AppText.credit, AppText.titles, AppText.publisher, AppText.websites, AppText.wordList,
             "The font RLI Sans is licensed under the SIL Open Font License, Version 1.1.",
         ]
         return NSAttributedString(string: lines.joined(separator: "\n"), attributes: [
