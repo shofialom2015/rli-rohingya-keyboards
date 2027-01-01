@@ -351,7 +351,7 @@ switch ($Step) {
         Add-Type -Namespace Trial -Name Input -MemberDefinition '[DllImport("input.dll", CharSet = CharSet.Unicode)] public static extern bool InstallLayoutOrTip(string id, uint flags);'
         foreach ($l in (Get-WinUserLanguageList)) {
             foreach ($m in @($l.InputMethodTips)) {
-                if ($m -match '^(2000|2400|2800|2C00):' -and ($m -like '*B9D4760F*' -or $m -match ':0000')) {
+                if ($m -match '^(2000|2400|2800|2C00):' -and ($Name -eq 'screen' -or $m.StartsWith($Name)) -and ($m -like '*B9D4760F*' -or $m -match ':0000')) {
                     "tipoff: $m from [$($l.LanguageTag)]: $([Trial.Input]::InstallLayoutOrTip($m, 1))"
                 }
             }

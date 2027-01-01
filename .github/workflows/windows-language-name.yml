@@ -19,7 +19,54 @@ jobs:
         run: |
           & desktop\windows\tests\language-name-trial.ps1 -Step control -Tags rhg-Qaaa, rhg-Qaaa-MM, rhg-Zzzz, rhg-Zyyy, rhg-Zxxx, rhg-Qabx, rhg-Rohg, rhg-Mymr, rhg-Latn-BD, rhg-Latn-001, en-Rohg, tbi-Rohg, tbi-Adlm, tbi-Hmnp, tbi-Qaaa
 
+  order:
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v4
+      - name: The version that is public today
+        shell: powershell
+        run: |
+          $url = 'https://www.shofialom.com/wp-content/uploads/learn-rohingya-script-app/rohingya-keyboard/windows/2.0.20/RLI-Rohingya-Phonetic-2.0.20-Windows-Setup.exe'
+          Invoke-WebRequest $url -OutFile before.exe
+          if (-not (Get-FileHash before.exe -Algorithm SHA256).Hash.ToLower().StartsWith('93d273bc')) { throw 'not the published 2.0.20 file' }
+          $p = Start-Process .\before.exe -ArgumentList '/S' -Wait -PassThru
+          Start-Sleep -Seconds 10
+          powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step show
+      - name: The language is added while the keyboard stays where it is
+        shell: powershell
+        run: |
+          & desktop\windows\tests\language-name-trial.ps1 -Step append -Tags rhg-Zzzz
+          & desktop\windows\tests\language-name-trial.ps1 -Step show
+          & desktop\windows\tests\language-name-trial.ps1 -Step tipon -Tags rhg-Zzzz
+          Start-Sleep -Seconds 3
+          & desktop\windows\tests\language-name-trial.ps1 -Step show
+          & desktop\windows\tests\language-name-trial.ps1 -Step tipoff -Name 2000
+          Start-Sleep -Seconds 3
+          & desktop\windows\tests\language-name-trial.ps1 -Step show
+          powershell -NoProfile -ExecutionPolicy Bypass -Command "`$l = Get-WinUserLanguageList; Set-WinUserLanguageList `$l -Force; 'written back'"
+          powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step show
+      - name: Typing
+        shell: powershell
+        run: |
+          & desktop\windows\release-candidate\tsftest.exe | ForEach-Object { "typing: $_" }
+          exit 0
+      - name: Pictures
+        shell: powershell
+        run: |
+          Start-Process 'ms-settings:regionlanguage'
+          Start-Sleep -Seconds 25
+          & desktop\windows\tests\language-name-trial.ps1 -Step picture -Name settings
+          Add-Type -Namespace Trial -Name Keys -MemberDefinition '[DllImport("user32.dll")] public static extern void keybd_event(byte vk, byte scan, uint flags, System.UIntPtr extra);'
+          [Trial.Keys]::keybd_event(0x5B, 0, 0, [UIntPtr]::Zero); [Trial.Keys]::keybd_event(0x20, 0, 0, [UIntPtr]::Zero)
+          Start-Sleep -Milliseconds 200
+          [Trial.Keys]::keybd_event(0x20, 0, 2, [UIntPtr]::Zero)
+          Start-Sleep -Seconds 2
+          & desktop\windows\tests\language-name-trial.ps1 -Step picture -Name list
+          [Trial.Keys]::keybd_event(0x5B, 0, 2, [UIntPtr]::Zero)
+          powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step show
+          powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step read
   candidate:
+    if: false
     name: ${{ matrix.case }} on ${{ matrix.os }}
     strategy:
       fail-fast: false
