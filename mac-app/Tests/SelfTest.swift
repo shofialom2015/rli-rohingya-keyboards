@@ -307,6 +307,25 @@ enum Pictures {
         save(frame, "8-dark", in: folder)
         NSApp.appearance = nil
 
+        // Pictures at a size the Mac App Store takes for its product page (1440 by 900).
+        window.setFrame(NSRect(x: 0, y: 0, width: 1440, height: 900), display: true)
+        main.writingView.fontSize = 44
+        settle()
+        save(frame, "store-1-typing", in: folder)
+        main.chart.heldShift = true
+        settle()
+        save(frame, "store-2-shift", in: folder)
+        main.chart.heldShift = false
+        main.language = .english
+        settle()
+        save(frame, "store-3-english", in: folder)
+        main.language = .rohingya
+        NSApp.appearance = NSAppearance(named: .darkAqua)
+        settle()
+        save(frame, "store-4-dark", in: folder)
+        NSApp.appearance = nil
+        main.writingView.fontSize = WritingView.defaultFontSize
+
         help.showWindow(nil)
         settle()
         if let helpFrame = help.window?.contentView?.superview { save(helpFrame, "9-help", in: folder) }

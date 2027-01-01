@@ -13,6 +13,8 @@
 #   WORDS=<path of the suggestion word list, which is not part of this repository>
 # all four signing settings together, and receives
 # "build/Rohingya-Phonetic-Keyboard-<version>-<build>-mac-app-store.pkg" for upload with Transporter.
+# ENGINE_LIBS=<folder> takes the engine already built (librsk_desktop-arm64.a and librsk_desktop-x86_64.a, with the
+# word list inside) instead of building it here; Rust and WORDS are then not needed.
 # BUILD_NUMBER=<n> sets the build number of the upload (each upload of one version needs a higher one).
 #
 # TEST_BUILD=1 adds the automatic checks (Tests/) to the program. Such a build is never sent to the App Store.
@@ -31,7 +33,9 @@ WORD_LIST=../engine-rust/rsk-core/data/words.txt
 STORE=0
 if [ -n "${TEAM_ID:-}${SIGN_APP:-}${SIGN_PKG:-}${PROFILE:-}" ]; then
   STORE=1
-  for SETTING in TEAM_ID SIGN_APP SIGN_PKG PROFILE WORDS; do
+  REQUIRED="TEAM_ID SIGN_APP SIGN_PKG PROFILE"
+  if [ -z "${ENGINE_LIBS:-}" ]; then REQUIRED="$REQUIRED WORDS"; fi
+  for SETTING in $REQUIRED; do
     if [ -z "${!SETTING:-}" ]; then
       echo "The App Store build needs $SETTING (see the top of this file)." >&2
       exit 1
@@ -46,7 +50,15 @@ if [ -n "${TEAM_ID:-}${SIGN_APP:-}${SIGN_PKG:-}${PROFILE:-}" ]; then
     exit 1
   fi
 fi
-if [ -n "${WORDS:-}" ]; then
+if [ -n "${ENGINE_LIBS:-}" ]; then
+  for ARCH in arm64 x86_64; do
+    if [ ! -s "$ENGINE_LIBS/librsk_desktop-$ARCH.a" ]; then
+      echo "ENGINE_LIBS: $ENGINE_LIBS/librsk_desktop-$ARCH.a was not found." >&2
+      exit 1
+    fi
+  done
+  ENGINE_LIBS=$(cd "$ENGINE_LIBS" && pwd)
+elif [ -n "${WORDS:-}" ]; then
   if [ ! -s "$WORDS" ]; then
     echo "The word list $WORDS is missing or empty." >&2
     exit 1
@@ -65,6 +77,9 @@ rm -rf build
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" build/lib
 
 # The typing engine, shared with every other edition, for both processors.
+if [ -n "${ENGINE_LIBS:-}" ]; then
+  cp "$ENGINE_LIBS/librsk_desktop-arm64.a" "$ENGINE_LIBS/librsk_desktop-x86_64.a" build/lib/
+else
 (
   cd ../desktop
   rustup target add aarch64-apple-darwin x86_64-apple-darwin >/dev/null
@@ -73,6 +88,7 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" build/lib
 )
 cp ../desktop/target/aarch64-apple-darwin/release/librsk_desktop.a build/lib/librsk_desktop-arm64.a
 cp ../desktop/target/x86_64-apple-darwin/release/librsk_desktop.a build/lib/librsk_desktop-x86_64.a
+fi
 
 SOURCES=(Sources/*.swift)
 FLAGS=()
