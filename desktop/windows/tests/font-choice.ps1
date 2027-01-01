@@ -423,14 +423,28 @@ namespace FontChoice
             Gdi.BitBlt(dc, 0, 0, width, height, At<GetDc>(target, 4)(target), 0, 0, 0xCC0020);
         }
 
-        public void Layout(string text, string family, string locale)
+        // The single form of each letter, before any joining; null when the font is not installed.
+        public ushort[] Unshaped(string text, string family)
+        {
+            IntPtr font = FontOf(family); if (font == IntPtr.Zero) return null;
+            var codes = new List<uint>();
+            for (int i = 0; i < text.Length; i += char.IsSurrogatePair(text, i) ? 2 : 1) codes.Add((uint)char.ConvertToUtf32(text, i));
+            return Nominal(FaceOf(font), codes.ToArray());
+        }
+
+        public string[] Runs(string text, string family, string locale)
         {
             IntPtr format, layout;
             Check(At<CreateFormat>(factory, 15)(factory, family, IntPtr.Zero, 400, 0, 5, 20f, locale, out format), "CreateTextFormat");
             Check(At<CreateLayout>(factory, 18)(factory, text, (uint)text.Length, format, 1000f, 200f, out layout), "CreateTextLayout");
             var reader = new RunReader(this);
             Check(At<DrawLayout>(layout, 58)(layout, IntPtr.Zero, reader, 0, 0), "Draw");
-            Report.Line("DirectWrite-TextLayout", "base=" + family + " | locale=" + locale + " | picked=" + string.Join(" ; ", reader.Runs.ToArray()));
+            return reader.Runs.ToArray();
+        }
+
+        public void Layout(string text, string family, string locale)
+        {
+            Report.Line("DirectWrite-TextLayout", "base=" + family + " | locale=" + locale + " | picked=" + string.Join(" ; ", Runs(text, family, locale)));
         }
 
         // The script that DirectWrite itself names for a text.
@@ -572,7 +586,103 @@ namespace FontChoice
             uint h = 2166136261; foreach (char c in string.Join("\n", ink)) h = unchecked((h ^ c) * 16777619); return h.ToString("X8");
         }
 
-        // The pass line: with another font asked for, the picture is the one that RLI Sans gives when it is asked for by name.
+        // What one way of drawing used for a text: the font that was selected, and the glyph numbers in it.
+        class Evidence
+        {
+            public string Selected = "(unknown)", Glyphs = "", Joining = "not known"; public bool Real;
+            public override string ToString() { return "selected=" + Selected + " glyphs=" + Glyphs + " joining=" + Joining; }
+        }
+
+        static Evidence EvidenceFor(string api, string text, string face)
+        {
+            var e = new Evidence(); var glyphs = new List<ushort>(); var fonts = new List<string>();
+            if (api == "DirectWrite")
+            {
+                foreach (string run in DirectWriteForDrawing.Runs(text, face, "en-us")) Take(run.Substring(0, run.IndexOf(" level=")), fonts, glyphs);
+            }
+            else
+            {
+                // The fonts are those recorded in a metafile while the text is drawn. RichEdit records its glyph numbers as well.
+                IntPtr dc = CreateEnhMetaFileW(IntPtr.Zero, null, IntPtr.Zero, null), font = MakeFont(face), old = SelectObject(dc, font);
+                CurrentFace = face;
+                Draw(dc, api == "ScriptString" ? "ScriptString-EMF" : api, text, 10, 10);
+                SelectObject(dc, old); DeleteObject(font);
+                string records = Records(CloseEnhMetaFile(dc)); records = records.Substring(0, records.IndexOf(" | fonts created="));
+                foreach (string record in records.Split(new[] { " ; " }, StringSplitOptions.None))
+                    if (!record.EndsWith("characters=0020") && record != "(no text record)") Take(record, fonts, glyphs);
+                if (glyphs.Count == 0 && fonts.Count > 0)
+                {
+                    // GDI records characters, so the glyph numbers come from Uniscribe (or plain GDI) with the font that was recorded last.
+                    string used = api == "ExtTextOut" ? RecordedFallback(text, face) : fonts[fonts.Count - 1];
+                    fonts.Clear(); fonts.Add(Realized(used));
+                    glyphs.AddRange(api == "ExtTextOut without Uniscribe" ? PlainGlyphs(text, used) : ShapedGlyphs(text, used));
+                }
+            }
+            if (fonts.Count == 0) return e;
+            e.Selected = string.Join("+", fonts.ToArray()); e.Glyphs = Report.Hex(glyphs.ToArray(), glyphs.Count);
+            e.Real = glyphs.Count > 0 && !glyphs.Contains(0) && !glyphs.Contains(0xFFFF);
+            if (e.Real && fonts.Count == 1 && DirectWriteForDrawing != null)
+            {
+                ushort[] plain = DirectWriteForDrawing.Unshaped(text, fonts[0]);
+                if (plain != null)
+                {
+                    var left = new List<ushort>(plain); foreach (ushort g in glyphs) left.Remove(g);
+                    e.Joining = left.Count == 0 ? "none, every glyph is the single form" : left.Count + " of " + plain.Length + " glyphs in a joined form";
+                }
+            }
+            return e;
+        }
+
+        static void Take(string record, List<string> fonts, List<ushort> glyphs)
+        {
+            int at = record.LastIndexOf(' '); string face = record.Substring(0, at), rest = record.Substring(at + 1);
+            if (!fonts.Contains(face)) fonts.Add(face);
+            if (!rest.StartsWith("glyphs=") || rest.Length == 7) return;
+            foreach (string g in rest.Substring(7).Split(',')) glyphs.Add(Convert.ToUInt16(g, 16));
+        }
+
+        // ExtTextOut records its text once under the requested font; the font that Uniscribe falls back to is read from ScriptString.
+        static string RecordedFallback(string text, string face)
+        {
+            IntPtr dc = CreateEnhMetaFileW(IntPtr.Zero, null, IntPtr.Zero, null), font = MakeFont(face), old = SelectObject(dc, font);
+            Draw(dc, "ScriptString-EMF", text, 10, 10);
+            SelectObject(dc, old); DeleteObject(font);
+            string records = Records(CloseEnhMetaFile(dc)); records = records.Substring(0, records.IndexOf(" | fonts created="));
+            string last = records.Substring(records.LastIndexOf(" ; ") < 0 ? 0 : records.LastIndexOf(" ; ") + 3);
+            return last.Substring(0, last.LastIndexOf(' '));
+        }
+
+        static string Realized(string face)
+        {
+            IntPtr dc = CreateCompatibleDC(IntPtr.Zero), font = MakeFont(face), old = SelectObject(dc, font);
+            var name = new StringBuilder(64); GetTextFaceW(dc, 64, name);
+            SelectObject(dc, old); DeleteObject(font); DeleteDC(dc); return name.ToString();
+        }
+
+        static ushort[] PlainGlyphs(string text, string face)
+        {
+            IntPtr dc = CreateCompatibleDC(IntPtr.Zero), font = MakeFont(face), old = SelectObject(dc, font);
+            var glyphs = new ushort[text.Length]; GetGlyphIndicesW(dc, text, text.Length, glyphs, 1);
+            SelectObject(dc, old); DeleteObject(font); DeleteDC(dc); return glyphs;
+        }
+
+        static ushort[] ShapedGlyphs(string text, string face)
+        {
+            var items = new ScriptItem[32]; var tags = new uint[32]; int found; var all = new List<ushort>();
+            if (ScriptItemizeOpenType(text, text.Length, 31, IntPtr.Zero, IntPtr.Zero, items, tags, out found) < 0) return new ushort[0];
+            IntPtr dc = CreateCompatibleDC(IntPtr.Zero), font = MakeFont(face), old = SelectObject(dc, font), cache = IntPtr.Zero;
+            for (int i = 0; i < found; i++)
+            {
+                int from = items[i].Position, n = items[i + 1].Position - from, count, max = 2 * n + 16;
+                uint analysis = items[i].Analysis | (uint)items[i].State << 16; var glyphs = new ushort[max];
+                if (ScriptShapeOpenType(dc, ref cache, ref analysis, tags[i], 0, IntPtr.Zero, IntPtr.Zero, 0, text.Substring(from, n), n, max, new ushort[max], new ushort[max], glyphs, new uint[max], out count) < 0) { all.Add(0); continue; }
+                for (int j = 0; j < count; j++) all.Add(glyphs[j]);
+            }
+            ScriptFreeCache(ref cache); SelectObject(dc, old); DeleteObject(font); DeleteDC(dc); return all.ToArray();
+        }
+
+        // The pass line. The font asked for by name is the measure, and it counts only when it is proven to have drawn:
+        // its own name selected, no missing glyph, and ink. A pass is that font selected, and the same picture.
         public static void Rendered(string name, string text, string face, string wanted)
         {
             foreach (string api in new[] { "DirectWrite", "ExtTextOut", "DrawText", "ScriptString", "ExtTextOut without Uniscribe", "Edit control", "RichEdit" })
@@ -582,17 +692,21 @@ namespace FontChoice
                 try
                 {
                     string[] ink = Ink(face, dc => Draw(dc, a, text, 10, 10));
+                    Evidence used = EvidenceFor(api, text, face);
                     string verdict = "";
                     if (!string.IsNullOrEmpty(wanted))
                     {
                         string[] right = Ink(wanted, dc => Draw(dc, a, text, 10, 10));
-                        int boxes = EqualShapes(ink);
-                        bool same = ink.Length > 0 && string.Join("\n", ink) == string.Join("\n", right);
-                        verdict = " | result=" + (same ? "PASS, same picture as " + wanted : ink.Length == 0 ? "FAIL, nothing drawn" : boxes > 1 ? "FAIL, " + boxes + " equal boxes" : "FAIL, another picture") + " | " + wanted + " by name=" + Size(right) + " " + Hash(right);
+                        Evidence measure = EvidenceFor(api, text, wanted);
+                        bool proven = measure.Selected == wanted && measure.Real && right.Length > 0;
+                        bool same = string.Join("\n", ink) == string.Join("\n", right);
+                        verdict = " | result=" + (!proven ? "NO MEASURE, " + wanted + " by name did not draw"
+                            : ink.Length == 0 ? "FAIL, nothing drawn" : !used.Real ? "FAIL, missing letters" : used.Selected != wanted ? "FAIL, another font" : same ? "PASS" : "FAIL, another picture")
+                            + " | by name: " + measure + " picture=" + Size(right) + " " + Hash(right);
                     }
-                    Report.Line("rendered", "text=" + name + " | way=" + api + " | base=" + face + verdict + " | picture=" + Size(ink) + " " + Hash(ink));
+                    Report.Line("rendered", "text=" + name + " | way=" + api + " | requested=" + face + " | " + used + " | picture=" + Size(ink) + " " + Hash(ink) + verdict);
                 }
-                catch (Exception e) { Report.Line("rendered", "text=" + name + " | way=" + api + " | base=" + face + " | FAILED | " + e.Message); }
+                catch (Exception e) { Report.Line("rendered", "text=" + name + " | way=" + api + " | requested=" + face + " | FAILED | " + e.Message); }
             }
         }
 
@@ -876,6 +990,9 @@ foreach ($file in 'dwrite.dll', 'usp10.dll', 'gdi32full.dll', 'msftedit.dll') {
 Measure-System 'registry' {
   $link = Get-Item $LinkKey
   foreach ($n in 'Segoe UI', 'Tahoma', 'Microsoft Sans Serif', 'Calibri', 'Georgia') { Write-Result 'registry' "SystemLink[$n]=$(@($link.GetValue($n)) -join ' ; ')" }
+  foreach ($file in "$env:windir\Fonts\RLISans-Regular.ttf", "$env:LOCALAPPDATA\Microsoft\Windows\Fonts\RLISans-Regular.ttf") {
+    if (Test-Path $file) { Write-Result 'registry' "font file=$file | SHA-256=$((Get-FileHash $file -Algorithm SHA256).Hash.ToLower())" }
+  }
   $fonts = Get-Item "$FontKey\Fonts"
   foreach ($n in @($fonts.GetValueNames() | Where-Object { $_ -match 'RLI|Rohingya' })) { Write-Result 'registry' "Fonts[$n]=$($fonts.GetValue($n))" }
 }
