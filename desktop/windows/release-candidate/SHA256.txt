@@ -1,2 +1,2 @@
 83dfb7f9ae894bb2c29c72605579236e5efb0ac7e82b5759efb0ed847aec73fb  Rohingya-Phonetic-Keyboard-2.0.21-Windows-Setup.exe
-394b16423a7129e8eb9935b8a5b1ce3da74d3c6f7e56a8fc579f597949bb6b95  tsftest.exe
+b3c3e3bf90a42043cf0324b3b823b2110bd78b9cb3ea85c325236c871ff9b1f7  tsftest.exe
