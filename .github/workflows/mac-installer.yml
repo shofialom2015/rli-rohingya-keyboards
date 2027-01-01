@@ -54,14 +54,14 @@ jobs:
           git show FETCH_HEAD:mac/2.0.19/RLI-Rohingya-Phonetic-2.0.19-macOS.pkg > /tmp/old.pkg
           echo "d25f2b17bd0f55a4ce8d66d118c5b4755f8fcdd2b13eb4776769b606d8b2b933  /tmp/old.pkg" | shasum -a 256 -c
           sudo installer -pkg /tmp/old.pkg -target /
-          ls "/Library/Input Methods" 2>&1 || true
+          ls -ld "/Library/Input Methods" "/Library/Keyboard Layouts"; ls "/Library/Input Methods"
           swift test/list-sources.swift
           osascript -e 'quit app "System Settings"' || true
           sleep 3
           pgrep -fl "System Settings" || echo "before installing: System Settings not running"
           lsappinfo front
           sudo installer -pkg build/Rohingya-Phonetic-Keyboard-*-macOS.pkg -target / -verbose
-          ls "/Library/Input Methods" 2>&1 || true
+          ls -ld "/Library/Input Methods" "/Library/Keyboard Layouts"; ls "/Library/Input Methods"
           for n in $(seq 1 30); do [ -x "$HOME/Library/Input Methods/Rohingya Phonetic Keyboard.app/Contents/MacOS/RLIRohingyaPhonetic" ] && break; sleep 2; done
           ls "$HOME/Library/Input Methods" "$HOME/Library/Keyboard Layouts"
           test ! -e "/Library/Input Methods/RLI Rohingya Phonetic.app"

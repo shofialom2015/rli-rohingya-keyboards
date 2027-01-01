@@ -8,6 +8,11 @@ NAME="Rohingya Phonetic Keyboard"
 PLACE="/Library/Application Support/$NAME/place.sh"
 JOB="/Library/LaunchAgents/com.shofialom.RLIRohingyaPhonetic.enable.plist"
 LABEL="com.shofialom.RLIRohingyaPhonetic.enable"
+# An upgrade from a version that kept the keyboard in the Mac-wide Library takes the emptied folders with it.
+# They are standard folders of macOS and stay.
+for folder in "/Library/Input Methods" "/Library/Keyboard Layouts"; do
+  [ -d "$folder" ] || { mkdir "$folder" && chown root:wheel "$folder" && chmod 755 "$folder"; } 2>/dev/null
+done
 user=$(stat -f %Su /dev/console 2>/dev/null)
 if [ -n "$user" ] && [ "$user" != root ] && [ "$user" != loginwindow ]; then
   uid=$(id -u "$user")
