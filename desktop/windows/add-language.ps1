@@ -147,6 +147,20 @@ function Unname-Language {
   return $gone
 }
 
+# Removal: the keyboard comes off the Rohingya entry of the person's list, and the entry goes when nothing else stands on it.
+function Remove-Language {
+  $list = Get-WinUserLanguageList
+  $lang = Rohingya $list
+  if ($lang) {
+    foreach ($t in @($lang.InputMethodTips | Where-Object { $_ -like "*$clsid*" })) { [void]$lang.InputMethodTips.Remove($t) }
+    # Windows may leave its plain US keyboard on the entry; a Rohingya entry holding nothing else goes with ours.
+    $rest = @($lang.InputMethodTips | Where-Object { $_ -notmatch '^[0-9A-Fa-f]{4}:00000409$' })
+    if ($rest.Count -eq 0) { [void]$list.Remove($lang) }
+  }
+  [void](Remove-Strays $list)
+  if ($list.Count -gt 0) { Set-WinUserLanguageList $list -Force }
+}
+
 if ($Name)   { if (Name-Language $Name) { exit 0 } else { exit 1 } }
 if ($Unname) { if (Unname-Language) { exit 0 } else { exit 1 } }
 
@@ -157,22 +171,11 @@ try {
   if (-not $Remove) { Clear-OurOverride }
 
   if ($Remove) {
-    [void](Unname-Language)   # first and on its own: it must go whatever the list commands below do
-    $list = Get-WinUserLanguageList
-    $lang = Rohingya $list
-    if ($lang) {
-      foreach ($t in @($lang.InputMethodTips | Where-Object { $_ -like "*$clsid*" })) { [void]$lang.InputMethodTips.Remove($t) }
-      # Windows may leave its plain US keyboard on the entry; a Rohingya entry holding nothing else goes with ours.
-      $rest = @($lang.InputMethodTips | Where-Object { $_ -notmatch '^[0-9A-Fa-f]{4}:00000409$' })
-      if ($rest.Count -eq 0) { [void]$list.Remove($lang) }
-    }
-    [void](Remove-Strays $list)
-    if ($list.Count -gt 0) { Set-WinUserLanguageList $list -Force }
-    Clear-OurOverride
+    try { Remove-Language } finally { [void](Unname-Language) }   # the name goes whatever the list commands do; Windows
+    Clear-OurOverride                                             # lets it go only once the language is off the list
     Unregister-Dlls
     State 'after'; Log 'removed'; exit 0
   }
-
   if ($User) { Log 'sign-in: handled by RLIRohingyaPhoneticAddLanguage.exe'; exit 0 }
 
   # Setup (administrator). 1. Register the keyboard over any earlier registration. It is not taken away first:
