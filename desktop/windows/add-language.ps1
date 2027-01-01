@@ -134,19 +134,28 @@ function Name-Language([string]$t) {
   finally { Remove-Item $file -ErrorAction SilentlyContinue }
 }
 # Takes the definition out. The note of it goes only when the definition is gone (or was never there).
+# Windows refuses while the language still holds its lent number (it then counts a region form of the tag as a child
+# of the definition), and a running PowerShell keeps the list of definitions it read first. So each try is a
+# PowerShell of its own, a few seconds apart (measured 1 Jan 2027 on Windows Server 2025 and 2022).
 function Unname-Language {
   $t = Named-Tag
   if (-not $t) { return $true }
   if ($t -notmatch '^rhg-[A-Za-z]{4}$') { Remove-ItemProperty -Path $keys[0] -Name 'NamedLanguage' -ErrorAction SilentlyContinue; return $true }
   if (-not (Is-Administrator)) { Log 'language name: not run as administrator, definition left in place'; return $false }
-  $gone = $false
-  try { Add-Type -AssemblyName sysglobl; [Globalization.CultureAndRegionInfoBuilder]::Unregister($t); $gone = $true; Log "language name: definition of [$t] taken out" }
-  catch [ArgumentException] { $gone = $true; Log "language name: no definition of [$t] was there" }
-  catch { Log ("language name: definition of [$t] not taken out: " + $_.Exception.Message) }
-  if ($gone) { Remove-ItemProperty -Path $keys[0] -Name 'NamedLanguage' -ErrorAction SilentlyContinue }
-  return $gone
+  $ps = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+  $try = "try { Add-Type -AssemblyName sysglobl; [Globalization.CultureAndRegionInfoBuilder]::Unregister('$t'); exit 0 } " +
+         "catch { if (`$_.Exception.InnerException -is [ArgumentException] -and `$_.Exception.InnerException.Message -notlike '*parent*') { exit 3 }; [Console]::Out.WriteLine(`$_.Exception.Message); exit 1 }"
+  $said = ''
+  foreach ($round in 1..5) {
+    $said = (& $ps -NoProfile -NonInteractive -Command $try 2>&1 | Out-String).Trim()
+    if ($LASTEXITCODE -eq 0) { Log "language name: definition of [$t] taken out"; break }
+    if ($LASTEXITCODE -eq 3) { Log "language name: no definition of [$t] was there"; break }
+    Start-Sleep -Seconds 3
+  }
+  if ($LASTEXITCODE -ne 0 -and $LASTEXITCODE -ne 3) { Log "language name: definition of [$t] not taken out: $said"; return $false }
+  Remove-ItemProperty -Path $keys[0] -Name 'NamedLanguage' -ErrorAction SilentlyContinue
+  return $true
 }
-
 # Removal: the keyboard comes off the Rohingya entry of the person's list, and the entry goes when nothing else stands on it.
 function Remove-Language {
   $list = Get-WinUserLanguageList
