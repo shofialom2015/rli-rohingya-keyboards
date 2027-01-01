@@ -77,6 +77,11 @@ jobs:
           defaults read com.shofialom.inputmethod.RLIRohingyaPhonetic 2>&1 | head -5
           ls -l /Library/LaunchAgents/com.shofialom.RLIRohingyaPhonetic.enable.plist
           grep -q "RLIRohingyaPhonetic.Rohingya | Rohingya Phonetic Keyboard | on: true" /tmp/sources.txt
+          defaults read com.apple.HIToolbox AppleEnabledInputSources | grep -q "com.shofialom.inputmethod.RLIRohingyaPhonetic"
+      - name: 'Trial: which description of the keyboard macOS keeps switched on'
+        if: always()
+        working-directory: desktop/mac
+        run: bash test/enable-variants.sh
       - uses: actions/upload-artifact@v4
         with:
           name: mac-installer
