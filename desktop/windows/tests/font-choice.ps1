@@ -95,9 +95,11 @@ if ($Step -eq 'session') {
   & quser 2>&1 | ForEach-Object { Write-Result 'session' "quser: $_" }
   if (Test-Path $output) { Get-Content $output -Encoding UTF8 | ForEach-Object { [Console]::WriteLine($_) } }
   if (-not (Test-Path "$folder\done.txt")) {
+    Write-Result 'session' "viewer exit code=$(if ($viewer.HasExited) { $viewer.ExitCode }) | other viewers=$(@(Get-Process mstsc -ErrorAction SilentlyContinue | ForEach-Object { "$($_.Id) [$($_.MainWindowTitle)]" }) -join ', ') | remote desktop service=$((Get-Service TermService).Status) | port 3389 open=$(@(Get-NetTCPConnection -LocalPort 3389 -State Listen -ErrorAction SilentlyContinue).Count -gt 0)"
+    Get-WinEvent -LogName 'Microsoft-Windows-TerminalServices-RDPClient/Operational' -MaxEvents 6 -ErrorAction SilentlyContinue | ForEach-Object { Write-Result 'session' "viewer event $($_.Id): $(($_.Message -split "`r?`n")[0])" }
     Write-Result 'session' "FAILED | no result from a new session | viewer running=$(-not $viewer.HasExited) window=[$((Get-Process -Id $viewer.Id -ErrorAction SilentlyContinue).MainWindowTitle)] task result=$((Get-ScheduledTaskInfo $user).LastTaskResult)"
     Get-WinEvent -LogName 'Microsoft-Windows-TerminalServices-LocalSessionManager/Operational' -MaxEvents 6 -ErrorAction SilentlyContinue | ForEach-Object { Write-Result 'session' "event $($_.Id): $(($_.Message -split "`r?`n")[0])" }
-    Get-WinEvent -FilterHashtable @{ LogName = 'Security'; Id = 4625 } -MaxEvents 2 -ErrorAction SilentlyContinue | ForEach-Object { Write-Result 'session' "sign-in refused: $((($_.Message -split "`r?`n") | Select-String 'Status|Reason') -join ' ')" }
+    Get-WinEvent -FilterHashtable @{ LogName = 'Security'; Id = 4625 } -MaxEvents 2 -ErrorAction SilentlyContinue | ForEach-Object { Write-Result 'session' "sign-in refused at $($_.TimeCreated.ToString('HH:mm:ss')): $((($_.Message -split "`r?`n") | Select-String 'Status|Reason|Account Name') -join ' ')" }
   }
   if (-not $viewer.HasExited) { Stop-Process -Id $viewer.Id -Force }
   & cmdkey /delete:TERMSRV/127.0.0.2 | Out-Null
@@ -483,6 +485,7 @@ namespace FontChoice
         [DllImport("gdi32.dll")] static extern IntPtr SelectObject(IntPtr dc, IntPtr o);
         [DllImport("gdi32.dll")] static extern bool DeleteObject(IntPtr o);
         [DllImport("gdi32.dll")] static extern bool GdiFlush();
+        [DllImport("gdi32.dll")] static extern uint GetFontData(IntPtr dc, uint table, uint offset, [Out] byte[] data, uint size);
         [DllImport("gdi32.dll")] internal static extern bool BitBlt(IntPtr to, int x, int y, int width, int height, IntPtr from, int fromX, int fromY, uint operation);
         [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern IntPtr CreateWindowExW(uint ex, string cls, string name, uint style, int x, int y, int w, int h, IntPtr parent, IntPtr menu, IntPtr instance, IntPtr param);
         [DllImport("user32.dll")] static extern bool DestroyWindow(IntPtr window);
@@ -542,16 +545,25 @@ namespace FontChoice
         public static DirectWrite DirectWriteForDrawing;
         static string CurrentFace;
 
+        internal static void WhitePaper(IntPtr dc)
+        {
+            BitBlt(dc, 0, 0, Width, Height, IntPtr.Zero, 0, 0, 0xFF0062); // WHITENESS
+            SetTextColor(dc, 0); SetBkMode(dc, 2);
+        }
+
         // USER32's own edit control, asked to paint into the bitmap.
         static int DrawEdit(IntPtr dc, string text)
         {
-            IntPtr window = CreateWindowExW(0, "EDIT", "", 0x80000080, 0, 0, Width, Height, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero); // WS_POPUP, ES_AUTOHSCROLL
+            // It paints only when it is shown, so it stands in a parent that is placed beyond the edge of the screen.
+            IntPtr parent = CreateWindowExW(0x08000080, "STATIC", "", 0x90000000, -3000, -3000, Width, Height, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero); // WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_POPUP, WS_VISIBLE
+            IntPtr window = CreateWindowExW(0, "EDIT", "", 0x50000080, 0, 0, Width, Height, parent, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero); // WS_CHILD, WS_VISIBLE, ES_AUTOHSCROLL
             if (window == IntPtr.Zero) throw new Exception("CreateWindowEx EDIT error " + Marshal.GetLastWin32Error());
             IntPtr font = MakeFont(CurrentFace);
             SendMessageW(window, 0x30, font, IntPtr.Zero);          // WM_SETFONT
             SendText(window, 0x0C, IntPtr.Zero, text);              // WM_SETTEXT
+            WhitePaper(dc);
             SendMessageW(window, 0x318, dc, new IntPtr(4));         // WM_PRINTCLIENT, PRF_CLIENT
-            DestroyWindow(window); DeleteObject(font);
+            DestroyWindow(parent); DeleteObject(font);
             return 0;
         }
 
@@ -571,7 +583,7 @@ namespace FontChoice
                 {
                     string[] ink = Ink(face, dc => Draw(dc, a, text, 10, 10));
                     string verdict = "";
-                    if (wanted != null)
+                    if (!string.IsNullOrEmpty(wanted))
                     {
                         string[] right = Ink(wanted, dc => Draw(dc, a, text, 10, 10));
                         int boxes = EqualShapes(ink);
@@ -719,6 +731,23 @@ namespace FontChoice
             return s.ToString();
         }
 
+        // The script tags of the font's own substitution table (GSUB).
+        public static void ScriptsOf(string face, string[] asked)
+        {
+            IntPtr dc = CreateCompatibleDC(IntPtr.Zero), font = MakeFont(face), old = SelectObject(dc, font);
+            uint table = BitConverter.ToUInt32(Encoding.ASCII.GetBytes("GSUB"), 0), size = GetFontData(dc, table, 0, null, 0);
+            var tags = new List<string>();
+            if (size != uint.MaxValue)
+            {
+                var b = new byte[size]; GetFontData(dc, table, 0, b, size);
+                int list = b[4] << 8 | b[5], count = b[list] << 8 | b[list + 1];
+                for (int i = 0; i < count; i++) tags.Add(Encoding.ASCII.GetString(b, list + 2 + 6 * i, 4));
+            }
+            var answers = new List<string>(); foreach (string t in asked) answers.Add(t + "=" + tags.Contains(t));
+            Report.Line("font-scripts", "font=" + face + " | scripts in GSUB=" + tags.Count + " | " + string.Join(" | ", answers.ToArray()));
+            SelectObject(dc, old); DeleteObject(font); DeleteDC(dc);
+        }
+
         public static void Shape(string text, string face)
         {
             var items = new ScriptItem[16]; var tags = new uint[16]; int found;
@@ -785,6 +814,7 @@ namespace FontChoice
             SendText(window, 0x0C, IntPtr.Zero, text);
             var page = new Gdi.Rect { Right = width * 15, Bottom = height * 15 };
             var range = new FormatRange { Dc = dc, Target = dc, Area = page, Page = page, Min = 0, Max = -1 };
+            Gdi.WhitePaper(dc);
             SendRange(window, 0x439, new IntPtr(1), ref range);
             SendMessageW(window, 0x439, IntPtr.Zero, IntPtr.Zero);
             DestroyWindow(window); return 0;
@@ -895,6 +925,7 @@ foreach ($base in $bases + 'RLI Sans') {
 }
 
 foreach ($font in @(@('RLI Sans', 'Segoe UI') + $covering | Select-Object -Unique)) {
+  Measure-System 'font-scripts' { [FontChoice.Gdi]::ScriptsOf($font, [string[]]('rohg', 'DFLT', 'sogo', 'arab')) }
   Measure-System 'Uniscribe-shaping' { [FontChoice.Gdi]::Shape($text, $font) }
   if ($dw) { Measure-System 'DirectWrite-shaping' { $dw.Shape($text, $codes, $font, 'rhg') } }
 }
