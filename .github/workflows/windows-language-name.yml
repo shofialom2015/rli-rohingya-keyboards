@@ -127,13 +127,12 @@ jobs:
           powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step show
           "definition file still there: $(Test-Path "$env:windir\Globalization\rhg-Zzzz.nlp")"
   candidate:
-    if: false
     name: ${{ matrix.case }} on ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-2025, windows-2022, windows-11-arm]
-        case: [fresh, upgrade from 2.0.20, upgrade from RC5]
+        os: [windows-2025, windows-11-arm]
+        case: [fresh, upgrade from RC5]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -215,6 +214,21 @@ jobs:
           }
           powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step screens -Name later
           powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step show
+      - name: 'The keyboard page of Settings opened, and the list read for two minutes'
+        shell: powershell
+        run: |
+          function Items { Get-ChildItem 'HKCU:\Software\Microsoft\CTF\SortOrder\AssemblyItem' -ErrorAction SilentlyContinue | ForEach-Object { $lang = $_.PSChildName; $n = @(Get-ChildItem $_.PSPath -Recurse | Where-Object { $_.Property -contains 'CLSID' } | ForEach-Object { (Get-ItemProperty $_.PSPath).CLSID }); "$lang=$($n -join '+')" } }
+          "culture of number 0x2000: $(powershell -NoProfile -Command '[Globalization.CultureInfo]::GetCultureInfo(0x2000).Name')"
+          "keyboard page, before: assembly items [$((Items) -join '; ')]"
+          Get-Process SystemSettings -ErrorAction SilentlyContinue | Stop-Process -Force
+          Start-Sleep -Seconds 3
+          Start-Process 'ms-settings:keyboard'
+          foreach ($wait in 10, 15, 25, 30, 40) {
+            Start-Sleep -Seconds $wait
+            "keyboard page, after $wait more seconds: list [$((powershell -NoProfile -Command '(Get-WinUserLanguageList | ForEach-Object { $_.LanguageTag + \"=\" + ($_.InputMethodTips -join \"+\") }) -join \"; \"'))] assembly items [$((Items) -join '; ')]"
+          }
+          powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step screens -Name keyboardpage
+          powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step show
       - name: Remove
         shell: powershell
         run: |
@@ -295,4 +309,19 @@ jobs:
             "after $wait more seconds: list [$((powershell -NoProfile -Command '(Get-WinUserLanguageList | ForEach-Object { $_.LanguageTag + \"=\" + ($_.InputMethodTips -join \"+\") }) -join \"; \"'))] assembly items [$((Items) -join '; ')]"
           }
           powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step screens -Name later
+          powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step show
+      - name: 'The keyboard page of Settings opened, and the list read for two minutes'
+        shell: powershell
+        run: |
+          function Items { Get-ChildItem 'HKCU:\Software\Microsoft\CTF\SortOrder\AssemblyItem' -ErrorAction SilentlyContinue | ForEach-Object { $lang = $_.PSChildName; $n = @(Get-ChildItem $_.PSPath -Recurse | Where-Object { $_.Property -contains 'CLSID' } | ForEach-Object { (Get-ItemProperty $_.PSPath).CLSID }); "$lang=$($n -join '+')" } }
+          "culture of number 0x2000: $(powershell -NoProfile -Command '[Globalization.CultureInfo]::GetCultureInfo(0x2000).Name')"
+          "keyboard page, before: assembly items [$((Items) -join '; ')]"
+          Get-Process SystemSettings -ErrorAction SilentlyContinue | Stop-Process -Force
+          Start-Sleep -Seconds 3
+          Start-Process 'ms-settings:keyboard'
+          foreach ($wait in 10, 15, 25, 30, 40) {
+            Start-Sleep -Seconds $wait
+            "keyboard page, after $wait more seconds: list [$((powershell -NoProfile -Command '(Get-WinUserLanguageList | ForEach-Object { $_.LanguageTag + \"=\" + ($_.InputMethodTips -join \"+\") }) -join \"; \"'))] assembly items [$((Items) -join '; ')]"
+          }
+          powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step screens -Name keyboardpage
           powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step show
