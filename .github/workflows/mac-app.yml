@@ -1,0 +1,95 @@
+# Builds the Mac edition of the App Store app (mac-app/) on GitHub's own Mac machines, which start clean for every
+# run, checks its signature and sandbox, presses every key of the locked layout in the real writing area and on the
+# real key chart, and prints pictures of its windows into the log. Nothing is signed for the App Store and nothing
+# is published by this file.
+name: Mac app
+
+on:
+  push:
+    branches: [mac-app-store]
+    paths:
+      - mac-app/**
+      - desktop/**
+      - engine-rust/**
+      - .github/workflows/mac-app.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build and check on ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, macos-15, macos-14, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    env:
+      APP: mac-app/build/Rohingya Phonetic Keyboard.app
+      PROGRAM: mac-app/build/Rohingya Phonetic Keyboard.app/Contents/MacOS/RohingyaPhoneticKeyboard
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: This Mac
+        run: |
+          sw_vers
+          uname -m
+          swiftc --version
+      - name: Engine tests
+        working-directory: desktop
+        run: cargo test -p rsk-desktop
+      - name: Build the app for Apple silicon and Intel
+        run: |
+          plutil -lint mac-app/Info.plist mac-app/RohingyaPhoneticKeyboard.entitlements
+          bash mac-app/build.sh
+      - name: Bundle, signature and sandbox
+        run: |
+          find "$APP" -type f | sort
+          lipo -info "$PROGRAM"
+          plutil -p "$APP/Contents/Info.plist"
+          codesign --verify --deep --strict --verbose=2 "$APP"
+          codesign -d --entitlements - --xml "$APP" 2>/dev/null | plutil -p - | tee /tmp/entitlements.txt
+          grep -q '"com.apple.security.app-sandbox" => true' /tmp/entitlements.txt
+          test "$(grep -c '=>' /tmp/entitlements.txt)" = 1
+          shasum -a 256 "$APP/Contents/Resources/RLISans-Regular.ttf" desktop/fonts/RLISans-Regular.ttf
+          echo "network calls in the program:"
+          nm -u "$PROGRAM" | grep -i -E "socket|connect$|getaddrinfo|NSURLSession|CFNetwork|nw_" || echo "none"
+      - name: Every key in the writing area and on the key chart
+        run: |
+          shasum -a 256 desktop/layout/layoutD.json
+          python3 desktop/mac/test/make-expect.py /tmp/expect.json
+          python3 mac-app/test/make_test_file.py /tmp/expect.json desktop/layout/layoutD.json /tmp/test.json
+          "$PROGRAM" --selftest < /tmp/test.json | tee /tmp/report.txt
+          grep -q "RESULT: PASS" /tmp/report.txt
+          grep -q "sandbox: com.shofialom.rohingyakeyboard" /tmp/report.txt
+      - name: Pictures of the windows
+        run: |
+          folder=$("$PROGRAM" --pictures pictures | tail -1)
+          ls -l "$folder"
+          for picture in "$folder"/*.png; do
+            echo "PICTURE-BEGIN $(basename "$picture")"
+            base64 -i "$picture"
+            echo "PICTURE-END"
+          done
+      - name: Started as a person starts it
+        run: |
+          open "$APP"
+          sleep 8
+          pgrep -fl RohingyaPhoneticKeyboard
+          screencapture -x /tmp/screen.png
+          sips -Z 1400 /tmp/screen.png --out /tmp/screen-small.png >/dev/null
+          echo "PICTURE-BEGIN screen.png"
+          base64 -i /tmp/screen-small.png
+          echo "PICTURE-END"
+          osascript -e 'tell application "Rohingya Phonetic Keyboard" to quit'
+          sleep 2
+          pgrep -fl RohingyaPhoneticKeyboard || echo "the app has quit"
+          ls ~/Library/Containers | grep -i rohingya || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mac-app-${{ matrix.os }}
+          path: mac-app/build/*.app
+          if-no-files-found: error

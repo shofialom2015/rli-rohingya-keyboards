@@ -1,0 +1,283 @@
+// Rohingya Phonetic Keyboard for Mac (App Store edition): the main window.
+// Designed, developed, and built by Shofi Alom, Founder of the Rohingya Language Institute.
+import Cocoa
+
+/// Header, word suggestions, writing area and key chart.
+final class MainWindowController: NSWindowController, NSWindowDelegate, WritingViewDelegate, KeyChartViewDelegate {
+    let writingView: WritingView
+    let chart = KeyChartView()
+    private let scrollView = NSScrollView()
+    private let languageControl = NSSegmentedControl(labels: ["Rohingya", "English"], trackingMode: .selectOne,
+                                                     target: nil, action: nil)
+    private let suggestionBar = NSStackView()
+    private let hint = NSTextField(labelWithString: "")
+    private var chartSection = NSStackView()
+
+    private static let chartVisibleKey = "KeyChartVisible"
+    private static let fontSizeKey = "WritingFontSize"
+
+    init() {
+        // The text system is built by hand, so that the view is our own class.
+        let storage = NSTextStorage()
+        let layout = NSLayoutManager()
+        storage.addLayoutManager(layout)
+        let container = NSTextContainer(size: NSSize(width: 0, height: CGFloat.greatestFiniteMagnitude))
+        container.widthTracksTextView = true
+        layout.addTextContainer(container)
+        writingView = WritingView(frame: NSRect(x: 0, y: 0, width: 600, height: 300), textContainer: container)
+
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 960, height: 720),
+                              styleMask: [.titled, .closable, .miniaturizable, .resizable],
+                              backing: .buffered, defer: false)
+        window.title = AppText.name
+        window.minSize = NSSize(width: 720, height: 560)
+        window.isReleasedWhenClosed = false
+        window.setFrameAutosaveName("MainWindow")
+        super.init(window: window)
+        window.delegate = self
+        build()
+        window.center()
+        window.setFrameUsingName("MainWindow")
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    // MARK: Layout
+
+    private func build() {
+        guard let content = window?.contentView else { return }
+
+        let header = HeaderView()
+        let title = NSTextField(labelWithString: AppText.name)
+        title.font = NSFont.systemFont(ofSize: 18, weight: .medium)
+        title.textColor = .white
+        languageControl.target = self
+        languageControl.action = #selector(languageChosen(_:))
+        languageControl.selectedSegment = TypingLanguage.rohingya.rawValue
+        languageControl.toolTip = "The language the keys type: Command-1 for Rohingya, Command-2 for English."
+        let copyButton = PillButton(label: "Copy All", target: self, action: #selector(copyAll(_:)))
+        copyButton.toolTip = "Copies the whole text, ready to paste into another program."
+        let shareButton = NSButton(title: "Share", target: self, action: #selector(share(_:)))
+        shareButton.bezelStyle = .rounded
+        let headerRow = NSStackView(views: [title, NSView(), languageControl, shareButton, copyButton])
+        headerRow.orientation = .horizontal
+        headerRow.alignment = .centerY
+        headerRow.spacing = 12
+        headerRow.edgeInsets = NSEdgeInsets(top: 0, left: 20, bottom: 0, right: 20)
+        headerRow.setHuggingPriority(.defaultLow, for: .horizontal)
+
+        suggestionBar.orientation = .horizontal
+        suggestionBar.spacing = 10
+        suggestionBar.userInterfaceLayoutDirection = .rightToLeft
+        suggestionBar.edgeInsets = NSEdgeInsets(top: 0, left: 18, bottom: 0, right: 18)
+
+        writingView.configure()
+        writingView.writingDelegate = self
+        writingView.minSize = NSSize(width: 0, height: 0)
+        writingView.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
+        writingView.isVerticallyResizable = true
+        writingView.isHorizontallyResizable = false
+        writingView.autoresizingMask = [.width]
+        let savedSize = UserDefaults.standard.double(forKey: MainWindowController.fontSizeKey)
+        if savedSize > 0 { writingView.fontSize = CGFloat(savedSize) }
+        scrollView.documentView = writingView
+        scrollView.hasVerticalScroller = true
+        scrollView.borderType = .noBorder
+        scrollView.drawsBackground = true
+        scrollView.backgroundColor = .textBackgroundColor
+
+        chart.delegate = self
+        hint.textColor = .secondaryLabelColor
+        hint.font = NSFont.systemFont(ofSize: 11)
+        hint.alignment = .center
+        chartSection = NSStackView(views: [chart, hint])
+        chartSection.orientation = .vertical
+        chartSection.spacing = 2
+        chartSection.edgeInsets = NSEdgeInsets(top: 4, left: 0, bottom: 10, right: 0)
+
+        // A stack view gives the room of a hidden part (suggestions, key chart) to the writing area.
+        let body = NSStackView(views: [suggestionBar, scrollView, chartSection])
+        body.orientation = .vertical
+        body.alignment = .centerX
+        body.spacing = 0
+        suggestionBar.isHidden = true
+        for view in [header, headerRow, body, suggestionBar, scrollView, chartSection, chart] as [NSView] {
+            view.translatesAutoresizingMaskIntoConstraints = false
+        }
+        content.addSubview(header)
+        header.addSubview(headerRow)
+        content.addSubview(body)
+
+        let chartWidth = chart.widthAnchor.constraint(equalTo: content.widthAnchor, constant: -16)
+        chartWidth.priority = .defaultHigh
+        NSLayoutConstraint.activate([
+            header.topAnchor.constraint(equalTo: content.topAnchor),
+            header.leadingAnchor.constraint(equalTo: content.leadingAnchor),
+            header.trailingAnchor.constraint(equalTo: content.trailingAnchor),
+            header.heightAnchor.constraint(equalToConstant: 56),
+            headerRow.topAnchor.constraint(equalTo: header.topAnchor),
+            headerRow.bottomAnchor.constraint(equalTo: header.bottomAnchor),
+            headerRow.leadingAnchor.constraint(equalTo: header.leadingAnchor),
+            headerRow.trailingAnchor.constraint(equalTo: header.trailingAnchor),
+
+            body.topAnchor.constraint(equalTo: header.bottomAnchor),
+            body.leadingAnchor.constraint(equalTo: content.leadingAnchor),
+            body.trailingAnchor.constraint(equalTo: content.trailingAnchor),
+            body.bottomAnchor.constraint(equalTo: content.bottomAnchor),
+
+            suggestionBar.widthAnchor.constraint(equalTo: body.widthAnchor),
+            suggestionBar.heightAnchor.constraint(equalToConstant: 40),
+            scrollView.widthAnchor.constraint(equalTo: body.widthAnchor),
+            scrollView.heightAnchor.constraint(greaterThanOrEqualToConstant: 140),
+            chart.widthAnchor.constraint(lessThanOrEqualToConstant: 940),
+            chartWidth,
+            // Keys keep their usual shape at every window width (see KeyChartView.height(forWidth:)).
+            chart.heightAnchor.constraint(equalTo: chart.widthAnchor, multiplier: 0.3193, constant: 16.3),
+        ])
+
+        let visible = UserDefaults.standard.object(forKey: MainWindowController.chartVisibleKey) as? Bool ?? true
+        setChartVisible(visible)
+        refreshLanguage()
+        window?.initialFirstResponder = writingView
+        window?.makeFirstResponder(writingView)
+    }
+
+    // MARK: Language
+
+    var language: TypingLanguage {
+        get { writingView.language }
+        set {
+            writingView.language = newValue
+            chart.language = newValue
+            languageControl.selectedSegment = newValue.rawValue
+            refreshLanguage()
+        }
+    }
+
+    private func refreshLanguage() {
+        hint.stringValue = language == .rohingya
+            ? "Hold Shift for the second characters and Option for English. A blank key types nothing."
+            : "English: the keyboard of this Mac types as usual."
+        writingView.emptyHint = language == .rohingya
+            ? "Type here. The keys of this Mac type Rohingya Script."
+            : "Type here. The keys of this Mac type English."
+    }
+
+    @objc private func languageChosen(_ sender: NSSegmentedControl) {
+        language = TypingLanguage(rawValue: sender.selectedSegment) ?? .rohingya
+        window?.makeFirstResponder(writingView)
+    }
+
+    @objc func chooseRohingya(_ sender: Any?) { language = .rohingya }
+    @objc func chooseEnglish(_ sender: Any?) { language = .english }
+
+    // MARK: Actions
+
+    @objc func copyAll(_ sender: Any?) {
+        writingView.copyAll()
+    }
+
+    @objc func clearAll(_ sender: Any?) {
+        writingView.clearAll()
+    }
+
+    @objc func share(_ sender: Any?) {
+        guard !writingView.isEmpty, let button = sender as? NSView else { return }
+        NSSharingServicePicker(items: [writingView.string]).show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+    }
+
+    @objc func toggleChart(_ sender: Any?) {
+        setChartVisible(chartSection.isHidden)
+    }
+
+    var isChartVisible: Bool { !chartSection.isHidden }
+
+    func setChartVisible(_ visible: Bool) {
+        chartSection.isHidden = !visible
+        UserDefaults.standard.set(visible, forKey: MainWindowController.chartVisibleKey)
+    }
+
+    @objc func makeTextBigger(_ sender: Any?) { setFontSize(writingView.fontSize + 2) }
+    @objc func makeTextSmaller(_ sender: Any?) { setFontSize(writingView.fontSize - 2) }
+    @objc func makeTextActualSize(_ sender: Any?) { setFontSize(WritingView.defaultFontSize) }
+
+    private func setFontSize(_ size: CGFloat) {
+        let range = WritingView.fontSizeRange
+        writingView.fontSize = min(max(size, range.lowerBound), range.upperBound)
+        UserDefaults.standard.set(Double(writingView.fontSize), forKey: MainWindowController.fontSizeKey)
+    }
+
+    // MARK: Word suggestions
+
+    func writingView(_ view: WritingView, didUpdateSuggestions words: [String]) {
+        suggestionBar.arrangedSubviews.forEach { $0.removeFromSuperview() }
+        for word in words {
+            let button = NSButton(title: word, target: self, action: #selector(suggestionChosen(_:)))
+            button.bezelStyle = .rounded
+            button.font = NSFont(name: WritingView.fontName, size: 18) ?? NSFont.systemFont(ofSize: 16)
+            suggestionBar.addArrangedSubview(button)
+        }
+        suggestionBar.isHidden = words.isEmpty
+    }
+
+    @objc private func suggestionChosen(_ sender: NSButton) {
+        writingView.pick(sender.title)
+        window?.makeFirstResponder(writingView)
+    }
+
+    // MARK: Keys
+
+    func writingView(_ view: WritingView, didChangeModifiers flags: NSEvent.ModifierFlags) {
+        chart.heldShift = flags.contains(.shift)
+        chart.heldOption = flags.contains(.option)
+    }
+
+    func writingView(_ view: WritingView, key keyCode: UInt16, isDown: Bool) {
+        if isDown {
+            chart.pressedKeyCodes.insert(keyCode)
+        } else {
+            chart.pressedKeyCodes.remove(keyCode)
+        }
+    }
+
+    func keyChart(_ chart: KeyChartView, didClick key: ChartKey, shift: Bool, option: Bool) {
+        window?.makeFirstResponder(writingView)
+        switch key.role {
+        case .character, .space:
+            if language == .rohingya {
+                writingView.typeKey(keyCode: key.keyCode, shift: shift, option: option)
+            } else if let text = Engine.character(keyCode: key.keyCode, shift: shift, option: true) {
+                writingView.insertText(text, replacementRange: writingView.selectedRange())
+            }
+        case .delete:
+            writingView.deleteBackward(nil)
+            writingView.updateSuggestions()
+        case .returnKey:
+            writingView.finishWord()
+            writingView.insertNewline(nil)
+            writingView.updateSuggestions()
+        case .tab:
+            writingView.finishWord()
+            writingView.insertTab(nil)
+            writingView.updateSuggestions()
+        case let .arrow(symbol):
+            switch symbol {
+            case "\u{25C0}": writingView.moveLeft(nil)
+            case "\u{25B6}": writingView.moveRight(nil)
+            case "\u{25B2}": writingView.moveUp(nil)
+            default: writingView.moveDown(nil)
+            }
+            writingView.updateSuggestions()
+        case .shift, .option, .capsLock, .function, .control, .command:
+            break
+        }
+    }
+
+    func windowDidResignKey(_ notification: Notification) {
+        // A modifier released while another window is in front is never reported: start clean.
+        chart.heldShift = false
+        chart.heldOption = false
+        chart.pressedKeyCodes = []
+    }
+}
