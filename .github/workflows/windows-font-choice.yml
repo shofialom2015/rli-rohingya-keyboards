@@ -1,0 +1,47 @@
+name: Windows font choice for Rohingya letters
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [windows/2.0.21-clean-install-test]
+    paths:
+      - desktop/windows/tests/font-choice.ps1
+      - .github/workflows/windows-font-choice.yml
+
+jobs:
+  measure:
+    name: ${{ matrix.os }}, trial ${{ matrix.trial }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, windows-2022, windows-11-arm]
+        trial: [control, systemlink, surrogate]
+    runs-on: ${{ matrix.os }}
+    env:
+      MATRIX_OS: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Before Setup
+        shell: powershell
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\font-choice.ps1 -Step measure -Phase before-setup
+      - name: Install the signed candidate
+        shell: powershell
+        run: |
+          $rc = 'desktop\windows\release-candidate'
+          $setup = Get-ChildItem $rc -Filter '*-Windows-Setup.exe' | Select-Object -First 1
+          $want = (Get-Content "$rc\SHA256.txt" | Select-Object -First 1).Split(' ')[0]
+          $got = (Get-FileHash $setup.FullName -Algorithm SHA256).Hash.ToLower()
+          "$($setup.Name) $got"
+          if ($got -ne $want) { throw "SHA-256 differs from $want" }
+          $p = Start-Process $setup.FullName -ArgumentList '/S' -Wait -PassThru
+          "Setup exit code $($p.ExitCode)"
+          Start-Sleep -Seconds 20
+      - name: Phase A, the state that Setup leaves, read only
+        shell: powershell
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\font-choice.ps1 -Step measure -Phase A
+      - name: Phase B, a trial on a throwaway machine, without restart
+        shell: powershell
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\font-choice.ps1 -Step apply -Phase B -Trial ${{ matrix.trial }}
+          if ($LASTEXITCODE) { throw 'the trial was not applied' }
+          powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\font-choice.ps1 -Step measure -Phase B -Trial ${{ matrix.trial }}
