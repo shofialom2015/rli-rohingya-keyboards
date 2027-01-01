@@ -10,7 +10,12 @@
 #   SIGN_APP="Apple Distribution: <name> (<team>)"
 #   SIGN_PKG="3rd Party Mac Developer Installer: <name> (<team>)"
 #   PROFILE=<path of the Mac App Store provisioning profile of com.shofialom.rohingyakeyboard>
-# and receives "build/Rohingya-Phonetic-Keyboard-<version>-<build>-mac-app-store.pkg" for upload with Transporter.
+#   WORDS=<path of the suggestion word list, which is not part of this repository>
+# all four signing settings together, and receives
+# "build/Rohingya-Phonetic-Keyboard-<version>-<build>-mac-app-store.pkg" for upload with Transporter.
+# BUILD_NUMBER=<n> sets the build number of the upload (each upload of one version needs a higher one).
+#
+# TEST_BUILD=1 adds the automatic checks (Tests/) to the program. Such a build is never sent to the App Store.
 set -euo pipefail
 umask 022
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -20,6 +25,33 @@ EXECUTABLE=RohingyaPhoneticKeyboard
 BUNDLE_ID=com.shofialom.rohingyakeyboard
 APP="build/$NAME.app"
 MINIMUM=12.0
+WORD_LIST=../engine-rust/rsk-core/data/words.txt
+
+# The App Store build needs every signing setting and the word list; a half-set build is refused before it starts.
+STORE=0
+if [ -n "${TEAM_ID:-}${SIGN_APP:-}${SIGN_PKG:-}${PROFILE:-}" ]; then
+  STORE=1
+  for SETTING in TEAM_ID SIGN_APP SIGN_PKG PROFILE WORDS; do
+    if [ -z "${!SETTING:-}" ]; then
+      echo "The App Store build needs $SETTING (see the top of this file)." >&2
+      exit 1
+    fi
+  done
+  if [ -n "${TEST_BUILD:-}" ]; then
+    echo "A build with the automatic checks (TEST_BUILD) is not signed for the App Store." >&2
+    exit 1
+  fi
+fi
+if [ -n "${WORDS:-}" ]; then
+  if [ ! -s "$WORDS" ]; then
+    echo "The word list $WORDS is missing or empty." >&2
+    exit 1
+  fi
+  # The word list is built into the engine and leaves no copy behind in the source folder.
+  cp "$WORD_LIST" build-words-before
+  trap 'cp build-words-before "$WORD_LIST"; rm -f build-words-before' EXIT
+  cp "$WORDS" "$WORD_LIST"
+fi
 
 rm -rf build
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" build/lib
@@ -28,19 +60,29 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" build/lib
 (
   cd ../desktop
   rustup target add aarch64-apple-darwin x86_64-apple-darwin >/dev/null
-  cargo build --release -q -p rsk-desktop --target aarch64-apple-darwin
-  cargo build --release -q -p rsk-desktop --target x86_64-apple-darwin
+  cargo build --release --locked -q -p rsk-desktop --target aarch64-apple-darwin
+  cargo build --release --locked -q -p rsk-desktop --target x86_64-apple-darwin
 )
 cp ../desktop/target/aarch64-apple-darwin/release/librsk_desktop.a build/lib/librsk_desktop-arm64.a
 cp ../desktop/target/x86_64-apple-darwin/release/librsk_desktop.a build/lib/librsk_desktop-x86_64.a
 
+SOURCES=(Sources/*.swift)
+FLAGS=()
+if [ -n "${TEST_BUILD:-}" ]; then
+  SOURCES+=(Tests/*.swift)
+  FLAGS+=(-D TESTING)
+fi
 for ARCH in arm64 x86_64; do
-  swiftc -O -target "$ARCH-apple-macos$MINIMUM" -import-objc-header ../desktop/mac/rsk.h Sources/*.swift \
-    "build/lib/librsk_desktop-$ARCH.a" -framework Cocoa -Xlinker -dead_strip -o "build/$EXECUTABLE-$ARCH"
+  swiftc -O -target "$ARCH-apple-macos$MINIMUM" -import-objc-header ../desktop/mac/rsk.h \
+    ${FLAGS[@]+"${FLAGS[@]}"} "${SOURCES[@]}" "build/lib/librsk_desktop-$ARCH.a" \
+    -framework Cocoa -Xlinker -dead_strip -o "build/$EXECUTABLE-$ARCH"
 done
 lipo -create "build/$EXECUTABLE-arm64" "build/$EXECUTABLE-x86_64" -output "$APP/Contents/MacOS/$EXECUTABLE"
 
 cp Info.plist "$APP/Contents/Info.plist"
+if [ -n "${BUILD_NUMBER:-}" ]; then
+  /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $BUILD_NUMBER" "$APP/Contents/Info.plist"
+fi
 printf 'APPL????' > "$APP/Contents/PkgInfo"
 iconutil --convert icns --output "$APP/Contents/Resources/AppIcon.icns" AppIcon.iconset
 cp ../desktop/fonts/RLISans-Regular.ttf "$APP/Contents/Resources/"
@@ -55,6 +97,7 @@ if [ -n "${TEAM_ID:-}" ]; then
 fi
 if [ -n "${PROFILE:-}" ]; then
   cp "$PROFILE" "$APP/Contents/embedded.provisionprofile"
+  chmod 644 "$APP/Contents/embedded.provisionprofile"
 fi
 
 # Files under ~/Documents or ~/Desktop carry Finder attributes that codesign refuses: strip them first.
@@ -63,9 +106,9 @@ codesign --force --options runtime --timestamp=none --entitlements "$ENTITLEMENT
 codesign --verify --strict --verbose=2 "$APP"
 echo "Built: $APP"
 
-if [ -n "${SIGN_PKG:-}" ]; then
-  VERSION=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" Info.plist)
-  BUILD=$(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" Info.plist)
+if [ "$STORE" = 1 ]; then
+  VERSION=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$APP/Contents/Info.plist")
+  BUILD=$(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$APP/Contents/Info.plist")
   PKG="build/Rohingya-Phonetic-Keyboard-$VERSION-$BUILD-mac-app-store.pkg"
   productbuild --component "$APP" /Applications --sign "$SIGN_PKG" "$PKG"
   echo "Built: $PKG"

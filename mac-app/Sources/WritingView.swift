@@ -11,20 +11,31 @@ enum TypingLanguage: Int {
 protocol WritingViewDelegate: AnyObject {
     /// The word suggestions for the text before the cursor changed.
     func writingView(_ view: WritingView, didUpdateSuggestions words: [String])
-    /// Shift, Option or Caps Lock went down or up.
+    /// Shift, Option, Command or Caps Lock went down or up.
     func writingView(_ view: WritingView, didChangeModifiers flags: NSEvent.ModifierFlags)
     /// A key of the Mac's keyboard went down or up.
     func writingView(_ view: WritingView, key keyCode: UInt16, isDown: Bool)
+    /// Shift and Option as clicked on the key chart. They count for the next key of the Mac's keyboard as well.
+    func clickedModifiers(for view: WritingView) -> (shift: Bool, option: Bool)
+    /// A character was typed: the clicked Shift and Option are used up.
+    func writingViewDidUseClickedModifiers(_ view: WritingView)
 }
 
-/// A text view in which the keys of the Mac type Rohingya Script through the engine, with the same layout and the
-/// same writing rules as the keyboard for the whole Mac. The text lives in memory only: it is never written to disk
-/// and never sent anywhere.
+/// A text view in which the keys of the Mac type through the engine, with the same layout and the same writing rules
+/// as the keyboard for the whole Mac: Rohingya Script, or the English level of the layout. The text lives in memory
+/// only: it is never written to disk and never sent anywhere.
 final class WritingView: NSTextView {
     weak var writingDelegate: WritingViewDelegate?
 
     var language: TypingLanguage = .rohingya {
-        didSet { updateSuggestions() }
+        didSet {
+            // A half-finished entry of an input method of macOS must not stay behind in the text.
+            if hasMarkedText() {
+                inputContext?.discardMarkedText()
+                unmarkText()
+            }
+            updateSuggestions()
+        }
     }
 
     static let fontName = "RLISans-Regular"
@@ -40,6 +51,39 @@ final class WritingView: NSTextView {
         didSet { needsDisplay = true }
     }
 
+    /// Rohingya Script runs from right to left; the view is plain text in the RLI Sans font.
+    func configure() {
+        isRichText = false
+        importsGraphics = false
+        allowsUndo = true
+        usesFontPanel = false
+        isAutomaticQuoteSubstitutionEnabled = false
+        isAutomaticDashSubstitutionEnabled = false
+        isAutomaticTextReplacementEnabled = false
+        isAutomaticSpellingCorrectionEnabled = false
+        isContinuousSpellCheckingEnabled = false
+        isGrammarCheckingEnabled = false
+        isAutomaticLinkDetectionEnabled = false
+        isAutomaticDataDetectionEnabled = false
+        isAutomaticTextCompletionEnabled = false
+        // The text stays in this application: no writing assistance of macOS reads it.
+        if #available(macOS 14.0, *) { inlinePredictionType = .no }
+        if #available(macOS 15.0, *) { writingToolsBehavior = .none }
+        textContainerInset = NSSize(width: 18, height: 16)
+        baseWritingDirection = .rightToLeft
+        alignment = .right
+        textColor = .textColor
+        backgroundColor = .textBackgroundColor
+        insertionPointColor = .controlAccentColor
+        setAccessibilityLabel("Writing area")
+        applyFont()
+    }
+
+    private func applyFont() {
+        let size = min(max(fontSize, WritingView.fontSizeRange.lowerBound), WritingView.fontSizeRange.upperBound)
+        font = NSFont(name: WritingView.fontName, size: size) ?? NSFont.systemFont(ofSize: size)
+    }
+
     override func draw(_ dirtyRect: NSRect) {
         super.draw(dirtyRect)
         guard isEmpty, !emptyHint.isEmpty else { return }
@@ -50,41 +94,6 @@ final class WritingView: NSTextView {
         ])
         let inset = textContainerInset
         text.draw(in: NSRect(x: inset.width + 8, y: inset.height + 6, width: bounds.width - 2 * inset.width - 16, height: 24))
-    }
-
-    override func didChangeText() {
-        super.didChangeText()
-        needsDisplay = true
-    }
-
-    /// Rohingya Script runs from right to left; the view is plain text in the RLI Sans font.
-    func configure() {
-        isRichText = false
-        importsGraphics = false
-        allowsUndo = true
-        usesFontPanel = false
-        usesFindBar = true
-        isAutomaticQuoteSubstitutionEnabled = false
-        isAutomaticDashSubstitutionEnabled = false
-        isAutomaticTextReplacementEnabled = false
-        isAutomaticSpellingCorrectionEnabled = false
-        isContinuousSpellCheckingEnabled = false
-        isGrammarCheckingEnabled = false
-        isAutomaticLinkDetectionEnabled = false
-        isAutomaticDataDetectionEnabled = false
-        isAutomaticTextCompletionEnabled = false
-        textContainerInset = NSSize(width: 18, height: 16)
-        baseWritingDirection = .rightToLeft
-        alignment = .right
-        textColor = .textColor
-        backgroundColor = .textBackgroundColor
-        insertionPointColor = .controlAccentColor
-        applyFont()
-    }
-
-    private func applyFont() {
-        let size = min(max(fontSize, WritingView.fontSizeRange.lowerBound), WritingView.fontSizeRange.upperBound)
-        font = NSFont(name: WritingView.fontName, size: size) ?? NSFont.systemFont(ofSize: size)
     }
 
     // MARK: Text before the cursor
@@ -105,7 +114,8 @@ final class WritingView: NSTextView {
                 range = NSRange(location: next, length: max(0, cursor - next))
             }
         }
-        return storage.substring(with: range)
+        // The engine reads C strings: a NUL character in pasted text would cut its view of the text short.
+        return storage.substring(with: range).replacingOccurrences(of: "\0", with: " ")
     }
 
     // MARK: Typing
@@ -119,13 +129,15 @@ final class WritingView: NSTextView {
         insertText(text, replacementRange: range)
     }
 
-    /// A key of the layout in the Rohingya language. Returns false when the key is not the engine's to handle.
+    /// A key of the layout. In English the key gives its English character, which is the Option level of the layout.
+    /// Returns false when the key is not the engine's to handle.
     @discardableResult
     func typeKey(keyCode: UInt16, shift: Bool, option: Bool) -> Bool {
-        let outcome = Engine.press(before: textBeforeCursor, keyCode: keyCode, shift: shift, option: option)
+        let english = language == .english
+        let outcome = Engine.press(before: textBeforeCursor, keyCode: keyCode, shift: shift, option: option || english,
+                                   plain: english)
         if outcome == .passThrough { return false }
         apply(outcome)
-        updateSuggestions()
         return true
     }
 
@@ -138,37 +150,67 @@ final class WritingView: NSTextView {
     /// Puts a suggested word in place of the word being typed.
     func pick(_ word: String) {
         apply(Engine.pick(before: textBeforeCursor, word: word))
-        updateSuggestions()
     }
 
+    /// The suggestions always belong to the text before the cursor as it is now: they follow every change of the
+    /// text and every move of the cursor, whatever made it (typing, Undo, Cut, a click, the arrow keys).
     func updateSuggestions() {
         let words = language == .rohingya ? Engine.suggestions(before: textBeforeCursor, count: 3) : []
         writingDelegate?.writingView(self, didUpdateSuggestions: words)
     }
 
+    override func didChangeText() {
+        super.didChangeText()
+        needsDisplay = true
+        updateSuggestions()
+    }
+
+    override func setSelectedRanges(_ ranges: [NSValue], affinity: NSSelectionAffinity, stillSelecting: Bool) {
+        super.setSelectedRanges(ranges, affinity: affinity, stillSelecting: stillSelecting)
+        if !stillSelecting { updateSuggestions() }
+    }
+
     override func keyDown(with event: NSEvent) {
-        writingDelegate?.writingView(self, key: event.keyCode, isDown: true)
         let flags = event.modifierFlags
-        // Shortcuts belong to macOS and the menus. In English the Mac's own keyboard types.
-        guard language == .rohingya, !flags.contains(.command), !flags.contains(.control) else {
+        // Shortcuts belong to macOS and the menus. macOS reports no release of a key pressed with Command.
+        if flags.contains(.command) || flags.contains(.control) {
             super.keyDown(with: event)
             return
         }
         let keyCode = event.keyCode
+        writingDelegate?.writingView(self, key: keyCode, isDown: true)
+        if hasMarkedText() {
+            // An input method of macOS is in the middle of an entry: it finishes first.
+            super.keyDown(with: event)
+            return
+        }
         if KeyTable.returnKeyCodes.contains(keyCode) || keyCode == KeyTable.tabKeyCode {
             finishWord()
             super.keyDown(with: event)
-            updateSuggestions()
+            return
+        }
+        if keyCode == KeyTable.escapeKeyCode {
+            // Escape closes the suggestions. It does not open the completion list of macOS.
+            writingDelegate?.writingView(self, didUpdateSuggestions: [])
             return
         }
         if keyCode == KeyTable.deleteKeyCode || KeyTable.navigationKeyCodes.contains(keyCode) {
             super.keyDown(with: event)
-            updateSuggestions()
             return
         }
-        if !typeKey(keyCode: keyCode, shift: flags.contains(.shift), option: flags.contains(.option)) {
+        if language == .english, flags.contains(.option) {
+            // Option in English gives the accented and special characters of the Mac's own keyboard.
             super.keyDown(with: event)
-            updateSuggestions()
+            return
+        }
+        let clicked = writingDelegate?.clickedModifiers(for: self) ?? (shift: false, option: false)
+        var shift = flags.contains(.shift) || clicked.shift
+        // Caps Lock gives English capitals. Rohingya Script has no capitals, so there it does nothing.
+        if language == .english, flags.contains(.capsLock), KeyTable.letterKeyCodes.contains(keyCode) { shift.toggle() }
+        if typeKey(keyCode: keyCode, shift: shift, option: flags.contains(.option) || clicked.option) {
+            writingDelegate?.writingViewDidUseClickedModifiers(self)
+        } else {
+            super.keyDown(with: event)
         }
     }
 
@@ -182,14 +224,11 @@ final class WritingView: NSTextView {
         writingDelegate?.writingView(self, didChangeModifiers: event.modifierFlags)
     }
 
-    override func mouseDown(with event: NSEvent) {
-        super.mouseDown(with: event)
-        updateSuggestions()
-    }
+    /// The completion list of macOS (Escape, Option-Escape) is not used: the suggestions are the keyboard's own.
+    override func complete(_ sender: Any?) {}
 
     override func paste(_ sender: Any?) {
         pasteAsPlainText(sender)
-        updateSuggestions()
     }
 
     // MARK: Whole text
@@ -197,6 +236,7 @@ final class WritingView: NSTextView {
     var isEmpty: Bool { (string as NSString).length == 0 }
 
     func copyAll() {
+        guard !isEmpty else { return }
         let pasteboard = NSPasteboard.general
         pasteboard.clearContents()
         pasteboard.setString(string, forType: .string)
@@ -206,6 +246,5 @@ final class WritingView: NSTextView {
         let whole = NSRange(location: 0, length: (string as NSString).length)
         guard whole.length > 0 else { return }
         insertText("", replacementRange: whole)
-        updateSuggestions()
     }
 }

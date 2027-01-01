@@ -11,6 +11,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         main = MainWindowController()
         main.showWindow(nil)
         NSApp.activate(ignoringOtherApps: true)
+        #if TESTING
+        // Only the build made for the automatic checks carries them; the App Store build does not.
         let arguments = CommandLine.arguments
         if arguments.contains("--selftest") {
             exit(SelfTest.run(main) ? 0 : 1)
@@ -19,11 +21,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             Pictures.make(main: main, help: help, folderName: arguments[index + 1])
             exit(0)
         }
+        #endif
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
 
-    func applicationSupportsSecureRestorableState(_ app: NSApplication) -> Bool { true }
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        main.mayDiscardText() ? .terminateNow : .terminateCancel
+    }
 
     // MARK: Menus
 
@@ -86,8 +91,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         let window = menu("Window", [
             item("Minimize", #selector(NSWindow.performMiniaturize(_:)), "m"),
             item("Zoom", #selector(NSWindow.performZoom(_:))),
-            .separator(),
-            item(AppText.name, #selector(showMain(_:)), target: self),
         ])
         bar.addItem(window)
         NSApp.windowsMenu = window.submenu
@@ -121,7 +124,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 
     // MARK: Actions
 
-    @objc private func showMain(_ sender: Any?) { main.showWindow(sender) }
     @objc private func copyAll(_ sender: Any?) { main.copyAll(sender) }
     @objc private func clearAll(_ sender: Any?) { main.clearAll(sender) }
     @objc private func chooseRohingya(_ sender: Any?) { main.chooseRohingya(sender) }

@@ -20,7 +20,7 @@ final class HelpWindowController: NSWindowController {
         ]),
         ("Privacy", [
             "Text typed in this application is kept in the memory of the application only. It is never stored and never transmitted. The Mac edition has no network access, collects no data, and contains no advertising and no tracking.",
-            "The application remembers two settings on this Mac: the size of the text and whether the key chart is shown.",
+            "The application remembers three settings on this Mac: the size of the text, whether the key chart is shown, and the position of its window. Because the text is not stored, the application asks before it closes while text is still in the writing area.",
         ]),
     ]
 

@@ -25,17 +25,6 @@ enum AppText {
     static let wordList = "The suggestion word list was compiled by Shofi Alom in collaboration with the Rohingya "
         + "National Education Board (RNEB), of which he has been a senior member for seven years."
     static let websites = "www.shofialom.com  ·  www.rohingyalanguageinstitute.org"
-
-    static var version: String {
-        let info = Bundle.main.infoDictionary
-        let short = info?["CFBundleShortVersionString"] as? String ?? ""
-        let build = info?["CFBundleVersion"] as? String ?? ""
-        return build.isEmpty ? short : "\(short) (build \(build))"
-    }
-
-    static var copyright: String {
-        Bundle.main.infoDictionary?["NSHumanReadableCopyright"] as? String ?? ""
-    }
 }
 
 /// The gold button with rounded ends.

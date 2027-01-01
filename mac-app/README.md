@@ -25,22 +25,23 @@ keyboard to macOS. The keyboard for every program on the Mac is the signed and n
 | `Sources/KeyTable.swift`, `Sources/KeyChartView.swift` | The key chart. Every key face is asked from the engine. |
 | `Sources/MainWindowController.swift`, `Sources/AppDelegate.swift` | Window, menus and actions. |
 | `Sources/HelpWindowController.swift`, `Sources/Style.swift` | Help window, colours, links and fixed texts. |
-| `Sources/SelfTest.swift` | Built-in check of every key (`--selftest`) and pictures of the windows (`--pictures`). |
+| `Tests/SelfTest.swift` | Check of every key (`--selftest`) and pictures of the windows (`--pictures`). Compiled into test builds only (`TEST_BUILD=1`), never into the App Store build. |
 | `AppIcon.iconset`, `tools/make_icon.py` | The Mac icon, made from the artwork of the iPhone and iPad app. |
 | `build.sh` | Builds the app for Apple silicon and Intel; signs it for the App Store when the publisher sets his identities. |
 
 ## Privacy
 
 The app runs in Apple's App Sandbox with no further permission: no network access, no access to files, no camera, no microphone. Typed
-text is kept in memory only. It is never stored and never sent. Two settings are remembered on the Mac: the size of
-the text and whether the key chart is shown.
+text is kept in memory only. It is never stored and never sent, and the writing assistance of macOS is switched off
+for it. Three settings are remembered on the Mac: the size of the text, whether the key chart is shown, and the
+position of the window. Because the text is not stored, the app asks before it closes while text is still there.
 
 ## Building and checking
 
 On a Mac with the Xcode command line tools and Rust:
 
 ```sh
-bash mac-app/build.sh
+TEST_BUILD=1 bash mac-app/build.sh
 python3 desktop/mac/test/make-expect.py /tmp/expect.json
 python3 mac-app/test/make_test_file.py /tmp/expect.json desktop/layout/layoutD.json /tmp/test.json
 "mac-app/build/Rohingya Phonetic Keyboard.app/Contents/MacOS/RohingyaPhoneticKeyboard" --selftest < /tmp/test.json
@@ -53,5 +54,5 @@ No team identifier, certificate or provisioning profile is stored in this reposi
 
 ## Word suggestions
 
-The word list is not part of this repository (see the main README). Builds from this source type exactly the same
-but offer no word suggestions.
+The App Store build takes the suggestion word list from the file named in `WORDS` (see `build.sh`) and refuses to
+build without it.

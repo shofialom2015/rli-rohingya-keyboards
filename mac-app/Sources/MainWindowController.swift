@@ -3,22 +3,29 @@
 import Cocoa
 
 /// Header, word suggestions, writing area and key chart.
-final class MainWindowController: NSWindowController, NSWindowDelegate, WritingViewDelegate, KeyChartViewDelegate {
+final class MainWindowController: NSWindowController, NSWindowDelegate, NSTextViewDelegate, WritingViewDelegate,
+    KeyChartViewDelegate {
     let writingView: WritingView
     let chart = KeyChartView()
+    /// The text itself. The text view does not keep it alive, so the window does.
+    private let storage = NSTextStorage()
     private let scrollView = NSScrollView()
+    private var copyButton: NSButton!
+    private var shareButton: NSButton!
+    /// Once suggestions have been shown, their row keeps its place, so that the text does not jump while typing.
+    private var suggestionRowInUse = false
     private let languageControl = NSSegmentedControl(labels: ["Rohingya", "English"], trackingMode: .selectOne,
                                                      target: nil, action: nil)
     private let suggestionBar = NSStackView()
     private let hint = NSTextField(labelWithString: "")
     private var chartSection = NSStackView()
 
+    private static let frameName = "MainWindow"
     private static let chartVisibleKey = "KeyChartVisible"
     private static let fontSizeKey = "WritingFontSize"
 
     init() {
         // The text system is built by hand, so that the view is our own class.
-        let storage = NSTextStorage()
         let layout = NSLayoutManager()
         storage.addLayoutManager(layout)
         let container = NSTextContainer(size: NSSize(width: 0, height: CGFloat.greatestFiniteMagnitude))
@@ -32,12 +39,13 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, WritingV
         window.title = AppText.name
         window.minSize = NSSize(width: 720, height: 560)
         window.isReleasedWhenClosed = false
-        window.setFrameAutosaveName("MainWindow")
+        // Nothing of the window's content is kept by macOS for the next start: the text stays in memory only.
+        window.isRestorable = false
         super.init(window: window)
         window.delegate = self
         build()
-        window.center()
-        window.setFrameUsingName("MainWindow")
+        if !window.setFrameUsingName(MainWindowController.frameName) { window.center() }
+        window.setFrameAutosaveName(MainWindowController.frameName)
     }
 
     @available(*, unavailable)
@@ -58,9 +66,9 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, WritingV
         languageControl.action = #selector(languageChosen(_:))
         languageControl.selectedSegment = TypingLanguage.rohingya.rawValue
         languageControl.toolTip = "The language the keys type: Command-1 for Rohingya, Command-2 for English."
-        let copyButton = PillButton(label: "Copy All", target: self, action: #selector(copyAll(_:)))
+        copyButton = PillButton(label: "Copy All", target: self, action: #selector(copyAll(_:)))
         copyButton.toolTip = "Copies the whole text, ready to paste into another program."
-        let shareButton = NSButton(title: "Share", target: self, action: #selector(share(_:)))
+        shareButton = NSButton(title: "Share", target: self, action: #selector(share(_:)))
         shareButton.bezelStyle = .rounded
         let headerRow = NSStackView(views: [title, NSView(), languageControl, shareButton, copyButton])
         headerRow.orientation = .horizontal
@@ -76,6 +84,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, WritingV
 
         writingView.configure()
         writingView.writingDelegate = self
+        writingView.delegate = self
         writingView.minSize = NSSize(width: 0, height: 0)
         writingView.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
         writingView.isVerticallyResizable = true
@@ -111,8 +120,10 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, WritingV
         header.addSubview(headerRow)
         content.addSubview(body)
 
+        // The chart is as wide as the window allows, but never makes the window grow: the window keeps its size.
         let chartWidth = chart.widthAnchor.constraint(equalTo: content.widthAnchor, constant: -16)
-        chartWidth.priority = .defaultHigh
+        chartWidth.priority = NSLayoutConstraint.Priority(490)
+        scrollView.setContentCompressionResistancePriority(.defaultLow, for: .vertical)
         NSLayoutConstraint.activate([
             header.topAnchor.constraint(equalTo: content.topAnchor),
             header.leadingAnchor.constraint(equalTo: content.leadingAnchor),
@@ -134,13 +145,14 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, WritingV
             scrollView.heightAnchor.constraint(greaterThanOrEqualToConstant: 140),
             chart.widthAnchor.constraint(lessThanOrEqualToConstant: 940),
             chartWidth,
-            // Keys keep their usual shape at every window width (see KeyChartView.height(forWidth:)).
+            // Keys keep their usual shape at every window width.
             chart.heightAnchor.constraint(equalTo: chart.widthAnchor, multiplier: 0.3193, constant: 16.3),
         ])
 
         let visible = UserDefaults.standard.object(forKey: MainWindowController.chartVisibleKey) as? Bool ?? true
         setChartVisible(visible)
         refreshLanguage()
+        refreshButtons()
         window?.initialFirstResponder = writingView
         window?.makeFirstResponder(writingView)
     }
@@ -178,6 +190,46 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, WritingV
 
     @objc func copyAll(_ sender: Any?) {
         writingView.copyAll()
+    }
+
+    /// Copy All and Share need text to work on.
+    private func refreshButtons() {
+        copyButton.isEnabled = !writingView.isEmpty
+        shareButton.isEnabled = !writingView.isEmpty
+    }
+
+    func textDidChange(_ notification: Notification) {
+        refreshButtons()
+    }
+
+    // MARK: Closing
+
+    /// The text is kept in memory only, so closing the window or quitting would lose it: the person is asked first.
+    /// Returns true when there is nothing to lose or the person agrees.
+    func mayDiscardText() -> Bool {
+        if writingView.isEmpty { return true }
+        let alert = NSAlert()
+        alert.messageText = "Close and lose the text?"
+        alert.informativeText = "The text is not saved anywhere. Copy it first if it is still needed."
+        alert.addButton(withTitle: "Copy All and Close")
+        alert.addButton(withTitle: "Cancel")
+        alert.addButton(withTitle: "Close Without Copying")
+        switch alert.runModal() {
+        case .alertFirstButtonReturn:
+            writingView.copyAll()
+            return true
+        case .alertThirdButtonReturn:
+            return true
+        default:
+            return false
+        }
+    }
+
+    func windowShouldClose(_ sender: NSWindow) -> Bool {
+        guard mayDiscardText() else { return false }
+        // The application quits with its window: what was agreed to is not asked a second time.
+        writingView.clearAll()
+        return true
     }
 
     @objc func clearAll(_ sender: Any?) {
@@ -220,7 +272,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, WritingV
             button.font = NSFont(name: WritingView.fontName, size: 18) ?? NSFont.systemFont(ofSize: 16)
             suggestionBar.addArrangedSubview(button)
         }
-        suggestionBar.isHidden = words.isEmpty
+        if !words.isEmpty { suggestionRowInUse = true }
+        suggestionBar.isHidden = !(suggestionRowInUse && language == .rohingya)
     }
 
     @objc private func suggestionChosen(_ sender: NSButton) {
@@ -233,6 +286,17 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, WritingV
     func writingView(_ view: WritingView, didChangeModifiers flags: NSEvent.ModifierFlags) {
         chart.heldShift = flags.contains(.shift)
         chart.heldOption = flags.contains(.option)
+        chart.capsLock = flags.contains(.capsLock)
+        // macOS reports no release of a key that is let go while Command is down.
+        if flags.contains(.command) { chart.pressedKeyCodes = [] }
+    }
+
+    func clickedModifiers(for view: WritingView) -> (shift: Bool, option: Bool) {
+        (chart.latchedShift, chart.latchedOption)
+    }
+
+    func writingViewDidUseClickedModifiers(_ view: WritingView) {
+        chart.releaseClickedModifiers()
     }
 
     func writingView(_ view: WritingView, key keyCode: UInt16, isDown: Bool) {
@@ -249,20 +313,20 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, WritingV
         case .character, .space:
             if language == .rohingya {
                 writingView.typeKey(keyCode: key.keyCode, shift: shift, option: option)
-            } else if let text = Engine.character(keyCode: key.keyCode, shift: shift, option: true) {
+            } else if key.role == .space {
+                writingView.insertText(" ", replacementRange: writingView.selectedRange())
+            } else if let text = chart.character(for: key) {
+                // English: exactly the character the chart shows, capitals of Caps Lock included.
                 writingView.insertText(text, replacementRange: writingView.selectedRange())
             }
         case .delete:
             writingView.deleteBackward(nil)
-            writingView.updateSuggestions()
         case .returnKey:
             writingView.finishWord()
             writingView.insertNewline(nil)
-            writingView.updateSuggestions()
         case .tab:
             writingView.finishWord()
             writingView.insertTab(nil)
-            writingView.updateSuggestions()
         case let .arrow(symbol):
             switch symbol {
             case "\u{25C0}": writingView.moveLeft(nil)
@@ -270,7 +334,6 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, WritingV
             case "\u{25B2}": writingView.moveUp(nil)
             default: writingView.moveDown(nil)
             }
-            writingView.updateSuggestions()
         case .shift, .option, .capsLock, .function, .control, .command:
             break
         }

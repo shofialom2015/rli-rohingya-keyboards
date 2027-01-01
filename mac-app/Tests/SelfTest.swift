@@ -2,6 +2,9 @@
 // Designed, developed, and built by Shofi Alom, Founder of the Rohingya Language Institute.
 import Cocoa
 
+/// This file is compiled into the build made for the automatic checks only (build.sh with TEST_BUILD=1); the build
+/// for the App Store does not contain it.
+///
 /// Started with `--selftest`, the application reads a test file from standard input, presses the keys in the real
 /// writing area and on the real key chart, writes a report to standard output and ends with status 0 or 1.
 ///
@@ -134,7 +137,68 @@ enum SelfTest {
             chart.click(keyQ)
             if view.string != "q" { fail("English click Q typed \(scalars(view.string))") }
         }
+        // English from the Mac's keys: letters, Shift, Caps Lock (letters only), and Option left to macOS.
+        let english: [(UInt16, NSEvent.ModifierFlags, String)] = [
+            (0, [], "a"), (0, .shift, "A"), (0, .capsLock, "A"), (0, [.capsLock, .shift], "a"),
+            (18, [], "1"), (18, .capsLock, "1"), (18, .shift, "!"), (33, [], "["), (30, .shift, "}"),
+        ]
+        for (keyCode, flags, expected) in english {
+            clear()
+            if let event = keyEvent(keyCode, flags, in: window) { view.keyDown(with: event) }
+            if view.string != expected {
+                fail("English key \(keyCode) flags \(flags.rawValue) typed \(scalars(view.string)), expected \(expected)")
+            }
+        }
+        chart.capsLock = true
+        if let keyQ = keys.first(where: { $0.keyCode == 12 }), let key1 = keys.first(where: { $0.keyCode == 18 }) {
+            if chart.character(for: keyQ) != "Q" { fail("English chart with Caps Lock shows \(chart.character(for: keyQ) ?? "nothing") on Q") }
+            if chart.character(for: key1) != "1" { fail("English chart with Caps Lock shows \(chart.character(for: key1) ?? "nothing") on 1") }
+        }
+        chart.capsLock = false
         main.language = .rohingya
+        print("English: \(english.count) key presses")
+
+        // Shift clicked on the chart counts for the next key of the Mac's keyboard, once.
+        clear()
+        if let shiftKey = KeyTable.rows.flatMap({ $0 }).first(where: { $0.role == .shift }), let levels = layout["KeyS"] {
+            chart.click(shiftKey)
+            for _ in 0..<2 {
+                if let event = keyEvent(1, [], in: window) { view.keyDown(with: event) }
+            }
+            let expected = ((levels[1] as? String) ?? "") + ((levels[0] as? String) ?? "")
+            if view.string != expected { fail("clicked Shift, real key: typed \(scalars(view.string)), expected \(scalars(expected))") }
+            if chart.latchedShift { fail("clicked Shift stayed down") }
+        }
+
+        // Caps Lock changes nothing in Rohingya, and Escape types nothing.
+        clear()
+        for (keyCode, flags) in [(UInt16(11), NSEvent.ModifierFlags.capsLock), (UInt16(53), [])] {
+            if let event = keyEvent(keyCode, flags, in: window) { view.keyDown(with: event) }
+        }
+        if view.string != ba { fail("Caps Lock and Escape: typed \(scalars(view.string))") }
+
+        // Copy All leaves the clipboard alone while there is no text, and copies the whole text when there is.
+        clear()
+        let pasteboard = NSPasteboard.general
+        pasteboard.clearContents()
+        pasteboard.setString("kept", forType: .string)
+        main.copyAll(nil)
+        if pasteboard.string(forType: .string) != "kept" { fail("Copy All with no text changed the clipboard") }
+        view.insertText(ba + vowelA, replacementRange: NSRange(location: 0, length: 0))
+        main.copyAll(nil)
+        if pasteboard.string(forType: .string) != ba + vowelA { fail("Copy All did not copy the text") }
+        pasteboard.clearContents()
+
+        // Nothing is asked at closing while the writing area is empty.
+        clear()
+        if !main.mayDiscardText() { fail("closing with no text was refused") }
+
+        // VoiceOver finds every key of the chart as a button with a name.
+        let elements = chart.accessibilityChildren() ?? []
+        let allKeys = KeyTable.rows.flatMap { $0 }
+        if elements.count != allKeys.count { fail("VoiceOver: \(elements.count) keys, the chart has \(allKeys.count)") }
+        if allKeys.contains(where: { chart.spokenName(of: $0).isEmpty }) { fail("VoiceOver: a key has no name") }
+        print("VoiceOver: \(elements.count) keys with names")
 
         // 7. The font of Rohingya Script is the one carried in the application.
         clear()

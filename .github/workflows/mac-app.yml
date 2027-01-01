@@ -29,6 +29,8 @@ jobs:
     env:
       APP: mac-app/build/Rohingya Phonetic Keyboard.app
       PROGRAM: mac-app/build/Rohingya Phonetic Keyboard.app/Contents/MacOS/RohingyaPhoneticKeyboard
+      # The same sources with the automatic checks added (mac-app/Tests); it is kept outside the build folder.
+      TEST_PROGRAM: /tmp/test-build/Rohingya Phonetic Keyboard.app/Contents/MacOS/RohingyaPhoneticKeyboard
     steps:
       - uses: actions/checkout@v4
         with:
@@ -44,7 +46,13 @@ jobs:
       - name: Build the app for Apple silicon and Intel
         run: |
           plutil -lint mac-app/Info.plist mac-app/RohingyaPhoneticKeyboard.entitlements
+          TEST_BUILD=1 bash mac-app/build.sh
+          mkdir /tmp/test-build
+          cp -R "$APP" /tmp/test-build/
           bash mac-app/build.sh
+          echo "test modes in the App Store build (expected: none):"
+          strings "$PROGRAM" | grep -c -e "--selftest" -e "--pictures" || true
+          test "$(strings "$PROGRAM" | grep -c -e '--selftest' -e '--pictures')" = 0
       - name: Bundle, signature and sandbox
         run: |
           find "$APP" -type f | sort
@@ -58,18 +66,19 @@ jobs:
           shasum -a 256 "$APP/Contents/Resources/RLISans-Regular.ttf" desktop/fonts/RLISans-Regular.ttf
           echo "network functions the program refers to (the sandbox grants no network access in any case):"
           nm -u "$PROGRAM" | grep -i -E "socket|connect$|getaddrinfo|NSURLSession|CFNetwork|nw_" || echo "none"
+          echo "word list in this build: $(wc -c < engine-rust/rsk-core/data/words.txt) bytes"
       - name: Every key in the writing area and on the key chart
         run: |
           shasum -a 256 desktop/layout/layoutD.json
           python3 desktop/mac/test/make-expect.py /tmp/expect.json
           python3 mac-app/test/make_test_file.py /tmp/expect.json desktop/layout/layoutD.json /tmp/test.json
-          "$PROGRAM" --selftest < /tmp/test.json > /tmp/report.txt || true
+          "$TEST_PROGRAM" --selftest < /tmp/test.json > /tmp/report.txt || true
           cat /tmp/report.txt
           grep -q "RESULT: PASS" /tmp/report.txt
           grep -q "sandbox: com.shofialom.rohingyakeyboard" /tmp/report.txt
       - name: Pictures of the windows
         run: |
-          folder=$("$PROGRAM" --pictures pictures | tail -1)
+          folder=$("$TEST_PROGRAM" --pictures pictures | tail -1)
           ls -l "$folder"
           for picture in "$folder"/*.png; do
             echo "PICTURE-BEGIN $(basename "$picture")"

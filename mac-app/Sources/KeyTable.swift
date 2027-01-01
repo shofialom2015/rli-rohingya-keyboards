@@ -76,6 +76,13 @@ enum KeyTable {
     static let returnKeyCodes: Set<UInt16> = [36, 76]
     static let tabKeyCode: UInt16 = 48
     static let deleteKeyCode: UInt16 = 51
-    /// Arrow keys, Home, End, Page Up, Page Down and Escape: the suggestions close, the key keeps its own job.
-    static let navigationKeyCodes: Set<UInt16> = [123, 124, 125, 126, 115, 119, 116, 121, 53]
+    static let escapeKeyCode: UInt16 = 53
+    /// Arrow keys, Home, End, Page Up and Page Down: the key keeps its own job.
+    static let navigationKeyCodes: Set<UInt16> = [123, 124, 125, 126, 115, 119, 116, 121]
+
+    /// The keys A to Z, which Caps Lock turns into capitals in English.
+    static let letterKeyCodes: Set<UInt16> = Set(characterKeys.compactMap { key -> UInt16? in
+        if case let .character(name, _) = key.role, name.hasPrefix("Key") { return key.keyCode }
+        return nil
+    })
 }

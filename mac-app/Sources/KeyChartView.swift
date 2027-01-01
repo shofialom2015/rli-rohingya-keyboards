@@ -21,6 +21,8 @@ final class KeyChartView: NSView {
     /// Shift and Option as clicked on the chart: they stay down for the next character.
     private(set) var latchedShift = false { didSet { needsDisplay = true } }
     private(set) var latchedOption = false { didSet { needsDisplay = true } }
+    /// Caps Lock as set on the Mac's keyboard: capitals in English, nothing in Rohingya.
+    var capsLock = false { didSet { if capsLock != oldValue { needsDisplay = true } } }
     /// Keys held down on the Mac's keyboard, shown darker.
     var pressedKeyCodes: Set<UInt16> = [] { didSet { if pressedKeyCodes != oldValue { needsDisplay = true } } }
 
@@ -29,18 +31,16 @@ final class KeyChartView: NSView {
 
     private static let gap: CGFloat = 5
     private static let inset: CGFloat = 12
-    /// Width of one key unit divided by the height of a key.
-    private static let keyAspect: CGFloat = 1.08
     private var clickedKeyCode: UInt16?
 
     override var isFlipped: Bool { true }
     override var acceptsFirstResponder: Bool { false }
     override var mouseDownCanMoveWindow: Bool { false }
 
-    /// The height that gives keys of the usual shape at a width.
-    static func height(forWidth width: CGFloat) -> CGFloat {
-        let unit = (width - 2 * inset) / CGFloat(KeyTable.unitsPerRow)
-        return CGFloat(KeyTable.rows.count) * (unit / keyAspect) + 2 * inset
+    /// Shift and Option clicked on the chart are used up by the next character.
+    func releaseClickedModifiers() {
+        if latchedShift { latchedShift = false }
+        if latchedOption { latchedOption = false }
     }
 
     // MARK: What a key shows
@@ -49,8 +49,11 @@ final class KeyChartView: NSView {
     func character(for key: ChartKey) -> String? {
         guard case .character = key.role else { return nil }
         // The English level of the layout is its Option level.
-        let english = language == .english || option
-        return Engine.character(keyCode: key.keyCode, shift: shift, option: english)
+        if language == .english {
+            let capitals = capsLock && KeyTable.letterKeyCodes.contains(key.keyCode)
+            return Engine.character(keyCode: key.keyCode, shift: shift != capitals, option: true)
+        }
+        return Engine.character(keyCode: key.keyCode, shift: shift, option: option)
     }
 
     private static func isCombiningMark(_ text: String) -> Bool {
@@ -187,10 +190,64 @@ final class KeyChartView: NSView {
             latchedOption.toggle()
         default:
             delegate?.keyChart(self, didClick: key, shift: shift, option: option)
-            if case .character = key.role {
-                latchedShift = false
-                latchedOption = false
-            }
+            if case .character = key.role { releaseClickedModifiers() }
         }
+    }
+
+    // MARK: VoiceOver
+
+    override func isAccessibilityElement() -> Bool { false }
+    override func accessibilityRole() -> NSAccessibility.Role? { .group }
+    override func accessibilityLabel() -> String? { "Key chart" }
+
+    override func accessibilityChildren() -> [Any]? {
+        frames().map { KeyElement(chart: self, key: $0.key, frame: $0.frame) }
+    }
+
+    /// What VoiceOver says for a key: the name printed on it and the character it types now.
+    func spokenName(of key: ChartKey) -> String {
+        switch key.role {
+        case let .character(_, english):
+            guard let typed = character(for: key) else { return "\(english) key, types nothing" }
+            return typed.caseInsensitiveCompare(english) == .orderedSame ? "\(english) key" : "\(english) key, types \(typed)"
+        case .space:
+            return "space bar"
+        case .shift:
+            return shift ? "shift, down" : "shift"
+        case .option:
+            return option ? "option, down" : "option"
+        case .arrow:
+            switch key.keyCode {
+            case 123: return "left arrow"
+            case 124: return "right arrow"
+            case 126: return "up arrow"
+            default: return "down arrow"
+            }
+        default:
+            return KeyChartView.name(of: key.role) ?? "key"
+        }
+    }
+}
+
+/// One key of the chart for VoiceOver: a button that can be pressed.
+private final class KeyElement: NSAccessibilityElement {
+    private weak var chart: KeyChartView?
+    private let key: ChartKey
+
+    init(chart: KeyChartView, key: ChartKey, frame: NSRect) {
+        self.chart = chart
+        self.key = key
+        super.init()
+        setAccessibilityParent(chart)
+        setAccessibilityRole(.button)
+        setAccessibilityFrameInParentSpace(frame)
+    }
+
+    override func accessibilityLabel() -> String? { chart?.spokenName(of: key) }
+
+    override func accessibilityPerformPress() -> Bool {
+        guard let chart = chart else { return false }
+        chart.click(key)
+        return true
     }
 }
