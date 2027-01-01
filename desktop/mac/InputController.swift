@@ -126,7 +126,7 @@ class RLIInputController: IMKInputController {
     override func activateServer(_ sender: Any!) {
         buffer = ""
         // The Keyboard Viewer draws the keys of a key layout. The keys themselves are still read by their position.
-        if let layout = InputController.viewerLayout { (sender as? IMKTextInput)?.overrideKeyboard(withKeyboardNamed: layout) }
+        if let layout = RLIInputController.viewerLayout { (sender as? IMKTextInput)?.overrideKeyboard(withKeyboardNamed: layout) }
     }
 
     /// The installed plain layout of the same design, by the name macOS knows it under.
