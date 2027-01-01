@@ -26,14 +26,18 @@ variant() {   # name, then PlistBuddy commands; @ID@ stands for the variant's bu
   if defaults read com.apple.HIToolbox AppleEnabledInputSources | grep -q "$id"; then echo "RESULT $name: SAVED in the list of input sources"
   else echo "RESULT $name: not saved"; fi
 }
+saved() {   # the two places macOS keeps the person's list of input sources
+  { defaults read com.apple.HIToolbox AppleEnabledInputSources; defaults read com.apple.inputsources AppleEnabledThirdPartyInputSources; } 2>/dev/null | grep -c "com.shofialom.inputmethod.Trial$1"
+}
 variant A
-variant B "Set $MODES:@ID@.Rohingya:tsInputModeScriptKey smUnicodeScript"
-variant C "Set $MODES:@ID@.Rohingya:tsInputModeScriptKey smUnicodeScript" "Delete :LSBackgroundOnly"
 variant D "Delete :ComponentInputModeDict"
-variant E "Delete :ComponentInputModeDict" "Delete :LSBackgroundOnly"
-variant F "Set $MODES:@ID@.Rohingya:tsInputModeScriptKey smUnicodeScript" "Set $MODES:@ID@.Rohingya:TISIntendedLanguage en" "Set :TISIntendedLanguage en"
-variant G "Delete :ComponentInputModeDict" "Set :TISIntendedLanguage en"
-variant H "Set $MODES:@ID@.Rohingya:tsInputModeScriptKey smUnicodeScript" "Delete :tsInputMethodCharacterRepertoireKey" "Delete $MODES:@ID@.Rohingya:tsInputModeCharacterRepertoireKey"
-echo "=== saved list at the end"
+for wait in 30 60 120 180 240; do
+  sleep $(( wait == 30 ? 30 : (wait == 60 ? 30 : 60) ))
+  echo "after about $wait s: A saved $(saved A) times, D saved $(saved D) times"
+done
+/tmp/enable-tool "/Library/Input Methods/Trial A.app" com.shofialom.inputmethod.TrialA look
+/tmp/enable-tool "/Library/Input Methods/Trial D.app" com.shofialom.inputmethod.TrialD look
+echo "=== saved lists at the end"
 defaults read com.apple.HIToolbox AppleEnabledInputSources
 defaults read com.apple.inputsources 2>&1 | head -30
+sw_vers
