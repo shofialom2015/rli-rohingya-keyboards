@@ -82,30 +82,30 @@ jobs:
           ls -l /Library/LaunchAgents/com.shofialom.RLIRohingyaPhonetic.enable.plist
           grep -q "RLIRohingyaPhonetic.Rohingya | Rohingya Phonetic Keyboard | on: true" /tmp/sources.txt
           defaults read com.apple.HIToolbox AppleEnabledInputSources | grep -q "com.shofialom.inputmethod.RLIRohingyaPhonetic"
-      - name: 'Trial: what a sign-out and sign-in does'
+      - name: 'Trial: the plain layout switched on by a program'
         if: always()
         working-directory: desktop/mac
         run: |
-          saved() { { defaults read com.apple.HIToolbox AppleEnabledInputSources; defaults read com.apple.inputsources AppleEnabledThirdPartyInputSources; } 2>/dev/null | grep -c "com.shofialom.inputmethod.RLIRohingyaPhonetic"; }
-          echo "before the sign-out: saved $(saved) times"
-          ps -axo pid,ppid,user,command | grep -i -E "Runner.Listener|Runner.Worker|loginwindow" | grep -v grep | cut -c1-160
-          defaults delete com.shofialom.inputmethod.RLIRohingyaPhonetic TurnedOnForCopy 2>/dev/null || true
-          echo "signing the person out (the test machine signs in again by itself)"
-          sudo pkill -9 -x loginwindow || true
-          for n in $(seq 1 60); do sleep 3; [ "$(stat -f %Su /dev/console 2>/dev/null)" = "$(id -un)" ] && pgrep -x Dock >/dev/null && break; done
-          echo "signed in again after about $(( n * 3 )) s: $(stat -f %Su /dev/console)"
-          for wait in 15 45 90; do
-            sleep $(( wait == 15 ? 15 : (wait == 45 ? 30 : 45) ))
-            echo "about $wait s after the sign-in: saved $(saved) times"
-            /tmp/list-sources
+          swiftc -O test/enable-tool.swift -o /tmp/enable-tool
+          saved() { { defaults read com.apple.HIToolbox AppleEnabledInputSources; defaults read com.apple.inputsources AppleEnabledThirdPartyInputSources; } 2>/dev/null | grep -c -i "rohingya"; }
+          id=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "keylayout/Rohingya Phonetic Keyboard.bundle/Contents/Info.plist")
+          for place in "$HOME/Library/Keyboard Layouts" "/Library/Keyboard Layouts"; do
+            echo "=== layout in $place"
+            sudo mkdir -p "$place"; sudo cp -R "keylayout/Rohingya Phonetic Keyboard.bundle" "$place/"
+            /tmp/enable-tool "$place/Rohingya Phonetic Keyboard.bundle" "$id"
+            sleep 3
+            /tmp/enable-tool "$place/Rohingya Phonetic Keyboard.bundle" "$id" look
+            echo "saved $(saved) times"
+            /usr/bin/log show --last 20s --predicate 'process == "KeyboardSettings" OR process == "System Settings"' 2>/dev/null | grep -i -E "inputSource|Invalid" | tail -5 || true
+            [ "$(saved)" != 0 ] && break
           done
-          launchctl print "gui/$(id -u)/com.shofialom.RLIRohingyaPhonetic.enable" 2>&1 | grep -E "state|last exit|runs" || echo "job not loaded"
-          defaults read com.shofialom.inputmethod.RLIRohingyaPhonetic 2>&1 | head -4
-          echo "by hand now:"
-          "/Library/Input Methods/Rohingya Phonetic Keyboard.app/Contents/MacOS/RLIRohingyaPhonetic" --enable-try; echo "exit $?"
-          sleep 20
-          echo "after the hand run: saved $(saved) times"
           defaults read com.apple.HIToolbox AppleEnabledInputSources
+          defaults read com.apple.inputsources 2>&1 | head -20
+          echo "=== the input method, with what Keyboard settings says"
+          "/Library/Input Methods/Rohingya Phonetic Keyboard.app/Contents/MacOS/RLIRohingyaPhonetic" --enable-try; echo "exit $?"
+          sleep 5
+          /usr/bin/log show --last 30s --predicate 'process == "KeyboardSettings" OR process == "System Settings"' 2>/dev/null | grep -i -E "inputSource|Invalid" | tail -8 || true
+          pgrep -fl "System Settings" || echo "System Settings not running"
       - uses: actions/upload-artifact@v4
         with:
           name: mac-installer-${{ matrix.os }}
