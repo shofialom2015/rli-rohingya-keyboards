@@ -101,7 +101,7 @@ for ARCH in arm64 x86_64; do
     ${FLAGS[@]+"${FLAGS[@]}"} "${SOURCES[@]}" "build/lib/librsk_desktop-$ARCH.a" \
     -framework Cocoa -Xlinker -dead_strip -o "build/$EXECUTABLE-$ARCH"
 done
-lipo -create "build/$EXECUTABLE-arm64" "build/$EXECUTABLE-x86_64" -output "$APP/Contents/MacOS/$EXECUTABLE"
+/usr/bin/lipo -create "build/$EXECUTABLE-arm64" "build/$EXECUTABLE-x86_64" -output "$APP/Contents/MacOS/$EXECUTABLE"
 
 cp Info.plist "$APP/Contents/Info.plist"
 if [ -n "${BUILD_NUMBER:-}" ]; then
