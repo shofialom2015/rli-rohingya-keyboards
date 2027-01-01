@@ -26,7 +26,13 @@ report("after register (\(registered))")
 let filter = [kTISPropertyBundleID as String: bundle] as CFDictionary
 let list = (TISCreateInputSourceList(filter, true)?.takeRetainedValue() as? [TISInputSource]) ?? []
 report("after listing (\(list.count) found)")
+func isOn(_ source: TISInputSource) -> Bool {
+    guard let value = TISGetInputSourceProperty(source, kTISPropertyInputSourceIsEnabled) else { return false }
+    return CFBooleanGetValue(Unmanaged<CFBoolean>.fromOpaque(value).takeUnretainedValue())
+}
+print("on before: \(list.map(isOn))")
 for source in list {
     let result = TISEnableInputSource(source)
-    report("after enable (\(result))")
+    report("after enable (\(result)), on now: \(list.map(isOn))")
+    if isOn(source) { break }
 }

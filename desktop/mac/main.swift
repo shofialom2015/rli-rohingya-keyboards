@@ -29,12 +29,14 @@ enum TurnOn {
         _ = TISRegisterInputSource(URL(fileURLWithPath: layoutPath) as CFURL)
         let filter = [kTISPropertyBundleID as String: layoutBundle] as CFDictionary
         guard let list = TISCreateInputSourceList(filter, true)?.takeRetainedValue() as? [TISInputSource] else { return false }
-        var on = 0
+        // macOS can list the layout twice. One request is enough, and a second one for a layout that is already
+        // on opens System Settings, so this stops at the first copy that is on.
+        if list.contains(where: { flag($0, kTISPropertyInputSourceIsEnabled) }) { return true }
         for source in list where flag(source, kTISPropertyInputSourceIsEnableCapable) {
             _ = TISEnableInputSource(source)
-            if flag(source, kTISPropertyInputSourceIsEnabled) { on += 1 }
+            if flag(source, kTISPropertyInputSourceIsEnabled) { return true }
         }
-        return on > 0
+        return false
     }
 
     /// Attempts in fresh program runs, two seconds apart, for about a minute.
