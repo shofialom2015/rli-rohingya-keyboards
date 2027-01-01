@@ -48,6 +48,7 @@ jobs:
       - name: Typing
         shell: powershell
         run: |
+          foreach ($k in 'HKLM:\Software\Rohingya Language Institute\RLI Rohingya Phonetic', 'HKLM:\Software\WOW6432Node\Rohingya Language Institute\RLI Rohingya Phonetic') { New-ItemProperty -Path $k -Name LangId -PropertyType DWord -Value 0x2400 -Force | Out-Null }
           & desktop\windows\release-candidate\tsftest.exe | ForEach-Object { "typing: $_" }
           exit 0
       - name: Pictures
