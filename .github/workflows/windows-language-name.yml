@@ -243,11 +243,12 @@ jobs:
           Get-Content "$env:ProgramData\RLI Rohingya Phonetic\setup.log" -ErrorAction SilentlyContinue | Select-String 'language name|removed' | Select-Object -Last 4 | ForEach-Object { "setup log: $_" }
 
   keyman:
-    name: Keyman installed first, on ${{ matrix.os }}
+    name: Keyman installed first (${{ matrix.records }}), on ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
         os: [windows-2025, windows-11-arm]
+        records: [as installed, earlier profiles, earlier profiles switched on]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -271,6 +272,33 @@ jobs:
             Get-ChildItem $_.PSPath | ForEach-Object { $q = Get-ItemProperty $_.PSPath; "Keyman profile: $lang $($_.PSChildName) [$($q.Description)] Enable=$($q.Enable)" }
           }
           powershell -NoProfile -ExecutionPolicy Bypass -File desktop\windows\tests\language-name-trial.ps1 -Step show
+      - name: Profiles of an earlier Keyman keyboard under the lent language numbers
+        if: matrix.records != 'as installed'
+        shell: powershell
+        run: |
+          # Rebuilt from readings of a computer that lost its Rohingya entry: Keyman's text service held one
+          # profile under each lent language number, switched off for the computer.
+          $profiles = @{ '0x00002000' = '{FCAD6E0A-641F-4C7D-9C6D-148AB56C94DF}'; '0x00002400' = '{72471673-CA49-480F-85B2-7DB555B63223}'
+                         '0x00002800' = '{7C621225-B004-4144-AFE1-34DC43AB43B8}'; '0x00002c00' = '{C1B43312-613F-497A-8AC1-9832D6ECF20A}' }
+          $tip = 'Microsoft\CTF\TIP\{FE0420F1-38D1-4B4C-96BF-E7E20A74CFB7}\LanguageProfile'
+          foreach ($root in 'HKLM:\SOFTWARE', 'HKLM:\SOFTWARE\WOW6432Node') {
+            foreach ($lang in $profiles.Keys) {
+              $key = "$root\$tip\$lang\$($profiles[$lang])"
+              New-Item $key -Force | Out-Null
+              Set-ItemProperty $key -Name Description -Value 'Hanifi Rohingya'
+              Set-ItemProperty $key -Name Enable -Value 0 -Type DWord
+            }
+          }
+          if ('${{ matrix.records }}' -eq 'earlier profiles switched on') {
+            $key = "HKCU:\Software\$tip\0x00002000\$($profiles['0x00002000'])"
+            New-Item $key -Force | Out-Null
+            Set-ItemProperty $key -Name Enable -Value 1 -Type DWord
+          }
+          Get-ChildItem "HKLM:\SOFTWARE\$tip" | ForEach-Object {
+            $lang = $_.PSChildName
+            Get-ChildItem $_.PSPath | ForEach-Object { $q = Get-ItemProperty $_.PSPath; "Keyman profile now: $lang $($_.PSChildName) [$($q.Description)] Enable=$($q.Enable)" }
+          }
+          "for this person: $((Get-ChildItem "HKCU:\Software\$tip" -Recurse -ErrorAction SilentlyContinue | ForEach-Object { $_.Name }) -join '; ')"
       - name: Release candidate 5, used and shown in the list
         shell: powershell
         run: |
