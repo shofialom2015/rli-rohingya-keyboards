@@ -1,7 +1,7 @@
 #!/bin/bash
 # Rohingya Phonetic Keyboard for Mac: builds the installer, signs it with the Developer ID certificates of this
 # Mac's keychain, has Apple check it (notarisation), attaches Apple's ticket and verifies the result.
-# Run on a Mac with Xcode:  bash sign-mac.sh
+# Run on a Mac with Xcode, from this folder or from the top of the signing kit:  bash sign-mac.sh
 # Needs, once, on this Mac (nothing secret is stored in this kit):
 #   1. the certificates "Developer ID Application" and "Developer ID Installer"
 #      (Xcode > Settings > Accounts > Manage Certificates > +)
@@ -9,7 +9,7 @@
 #      (it asks for an app-specific password made at account.apple.com; typed there, kept in the keychain)
 # Designed, developed, and built by Shofi Alom, Founder of the Rohingya Language Institute.
 set -e
-cd "$(dirname "$0")/desktop/mac"
+cd "$(dirname "$0")"; [ -d desktop/mac ] && cd desktop/mac
 PROFILE=${NOTARY_PROFILE:-RohingyaKeyboard}
 APP_ID=$(security find-identity -v -p codesigning | sed -n 's/.*"\(Developer ID Application: [^"]*\)".*/\1/p' | head -1)
 PKG_ID=$(security find-identity -v | sed -n 's/.*"\(Developer ID Installer: [^"]*\)".*/\1/p' | head -1)
@@ -27,6 +27,10 @@ echo "Signing as: $APP_ID / $PKG_ID"
 SIGN_APP="$APP_ID" SIGN_PKG="$PKG_ID" NOTARY_PROFILE="$PROFILE" bash build-mac.sh --no-install
 PKG=$(ls build/Rohingya-Phonetic-Keyboard-*-macOS.pkg)
 codesign --verify --deep --strict --verbose=2 "build/Rohingya Phonetic Keyboard.app"
+# The copy people receive travels inside the package as an archive: that copy is checked as well.
+CHECK=$(mktemp -d)
+ditto -x -k "build/pkgroot/Library/Application Support/Rohingya Phonetic Keyboard/keyboard.zip" "$CHECK"
+codesign --verify --deep --strict --verbose=2 "$CHECK/Rohingya Phonetic Keyboard.app"
 pkgutil --check-signature "$PKG"
 xcrun stapler validate "$PKG"
 spctl --assess --type install -vv "$PKG"       # must say: accepted, source=Notarized Developer ID

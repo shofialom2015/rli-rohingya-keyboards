@@ -10,20 +10,30 @@ APP="$HOME/Library/Input Methods/$NAME.app"
 LAYOUT="$HOME/Library/Keyboard Layouts/$NAME.bundle"
 MARK="$HOME/Library/Application Support/$NAME/installed"
 PROGRAM="Contents/MacOS/RLIRohingyaPhonetic"
+[ -n "$HOME" ] && [ "$(id -u)" != 0 ] || exit 0
 want=$(cat "$SRC/version" 2>/dev/null)
 [ -n "$want" ] || exit 0
 if [ "$(cat "$MARK" 2>/dev/null)" != "$want" ]; then
+  STAGE="$(dirname "$MARK")/incoming"
   mkdir -p "$HOME/Library/Input Methods" "$HOME/Library/Keyboard Layouts" "$(dirname "$MARK")" || exit 0
-  # An earlier copy of this keyboard in the person's folder, under either of its names, goes first.
+  # The new copy is unpacked beside the mark first; the keyboard in use is only replaced once that went well.
+  rm -rf "$STAGE"
+  mkdir "$STAGE" && : >> "$MARK" || exit 0
+  if ! ditto -x -k "$SRC/keyboard.zip" "$STAGE" || ! ditto -x -k "$SRC/layout.zip" "$STAGE" ||
+     [ ! -x "$STAGE/$NAME.app/$PROGRAM" ] || [ ! -d "$STAGE/$NAME.bundle" ]; then
+    rm -rf "$STAGE"
+    exit 0
+  fi
+  # An earlier copy of this keyboard in the person's folder, under either of its names, makes room.
   for old in "$APP" "$HOME/Library/Input Methods/RLI Rohingya Phonetic.app"; do
     pkill -f "$old/$PROGRAM" 2>/dev/null
     rm -rf "$old"
   done
   rm -rf "$LAYOUT"
-  ditto -x -k "$SRC/keyboard.zip" "$HOME/Library/Input Methods" || exit 0
-  ditto -x -k "$SRC/layout.zip" "$HOME/Library/Keyboard Layouts" || exit 0
+  mv "$STAGE/$NAME.app" "$APP" && mv "$STAGE/$NAME.bundle" "$LAYOUT" || exit 0
+  rm -rf "$STAGE"
+  printf '%s\n' "$want" > "$MARK" || exit 0
   defaults delete com.shofialom.inputmethod.RLIRohingyaPhonetic TurnedOnForCopy >/dev/null 2>&1
-  printf '%s\n' "$want" > "$MARK"
 fi
 [ -x "$APP/$PROGRAM" ] && exec "$APP/$PROGRAM" --enable-once
 exit 0

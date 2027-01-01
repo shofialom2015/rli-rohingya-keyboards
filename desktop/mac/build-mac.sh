@@ -9,6 +9,7 @@
 #   NOTARY_PROFILE=<keychain profile made once with: xcrun notarytool store-credentials>
 #   --no-install  only build, do not install for this user
 set -e
+umask 022
 H=$(cd "$(dirname "$0")" && pwd); cd "$H"
 V=2.0.21; NAME="Rohingya Phonetic Keyboard"; APP="build/$NAME.app"
 OLD_NAME="RLI Rohingya Phonetic"     # the name up to 2.0.19: its copy is removed, so the keyboard is never listed twice
