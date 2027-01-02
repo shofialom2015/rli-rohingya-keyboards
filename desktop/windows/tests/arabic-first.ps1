@@ -12,6 +12,8 @@ public static class K8 {
   [StructLayout(LayoutKind.Explicit, Size = 40)] struct INPUT { [FieldOffset(0)] public uint type; [FieldOffset(8)] public KI ki; }
   [DllImport("user32.dll")] static extern uint SendInput(uint n, INPUT[] a, int size);
   [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowTextW(IntPtr h, System.Text.StringBuilder s, int n);
+  public static string Front() { var h = GetForegroundWindow(); var t = new System.Text.StringBuilder(300); GetWindowTextW(h, t, 300); uint pid; GetWindowThreadProcessId(h, out pid); return "[" + t + "] process " + pid; }
   [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
   [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int how);
   [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
@@ -82,11 +84,18 @@ $note = $null
 # Windows 11's Notepad is a packaged program: the started process hands over to another one, so the window is looked for
 # by the program's name.
 function NoteStart {
+  # A fresh Windows 11 test machine shows a "Microsoft account" window of its own that stays in front of every program
+  # (see ab-probe.ps1). It belongs to the test machine, not to the keyboard, and is ended; a search window is closed.
+  foreach ($try in 1..3) {
+    if ([K8]::Front() -notmatch '^\[Microsoft account\] process (\d+)') { break }
+    Say "test machine | in front: $([K8]::Front()); it is ended"; Stop-Process -Id ([int]$Matches[1]) -Force -ErrorAction SilentlyContinue; Start-Sleep -Seconds 4
+  }
+  if ([K8]::Front() -match '^\[Search\]') { [K8]::Chord(@(), 0x1B); Start-Sleep -Seconds 1 }
   Get-Process notepad -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep -Seconds 1; Start-Process notepad
   foreach ($i in 1..40) { Start-Sleep -Milliseconds 500; $script:note = Get-Process notepad -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1; if ($script:note) { Start-Sleep -Seconds 3; return } }
   throw 'Notepad showed no window'
 }
-function NoteFront { $h = (Get-Process -Id $script:note.Id).MainWindowHandle; foreach ($i in 1..5) { if ([K8]::ToFront([IntPtr]$h)) { return }; Start-Sleep -Seconds 1 }; throw "Notepad is not in front: $(Get-Process | Where-Object { $_.MainWindowHandle -eq [K8]::GetForegroundWindow() } | ForEach-Object { $_.ProcessName + ' ' + $_.MainWindowTitle })" }
+function NoteFront { $h = (Get-Process -Id $script:note.Id).MainWindowHandle; foreach ($i in 1..5) { if ([K8]::ToFront([IntPtr]$h)) { return }; Start-Sleep -Seconds 1 }; throw "Notepad is not in front, but $([K8]::Front())" }
 function NoteRead { [System.Windows.Forms.Clipboard]::Clear(); Held 0x11 0x41; Held 0x11 0x43 400; $t = [string][System.Windows.Forms.Clipboard]::GetText(); Key 0x23 100; CodePoints $t }
 function NoteClear { NoteFront; Held 0x11 0x41 150; Key 0x08 200 }
 function Which { NoteClear; Key 0x4B; $g = NoteRead; NoteClear; $h = [K8]::Hkl(); if ($g -eq '10D11') { "rohingya" } elseif ($g -match '^00[46]B$') { "english" } elseif ($g -eq '') { "nothing ($h)" } else { "other $g ($h)" } }
