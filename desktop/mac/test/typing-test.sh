@@ -58,7 +58,7 @@ if [ "${GITHUB_ACTIONS:-}" = "true" ]; then
 fi
 for round in 1 2 3; do
   echo "-- round $round: the keyboard program is not running, U.S. is selected first"
-  /tmp/type-keys com.apple.keylayout.US >/dev/null 2>&1
+  /tmp/type-keys com.apple.keylayout.US --select-only
   pkill -x RLIRohingyaPhonetic 2>/dev/null; sleep 2
   run "$MODE" /tmp/typing-rohingya-$round.txt
   python3 - /tmp/typing-rohingya-$round.txt <<'P' || fail=1
@@ -83,5 +83,5 @@ if log show --start "$START" --style compact --predicate 'process == "imklauncha
 else
   echo "connection name: not refused"
 fi
-/tmp/type-keys com.apple.keylayout.US >/dev/null 2>&1 || true
+/tmp/type-keys com.apple.keylayout.US --select-only >/dev/null 2>&1 || true
 exit $fail

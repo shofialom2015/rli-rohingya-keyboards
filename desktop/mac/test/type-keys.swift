@@ -30,6 +30,7 @@ let filter = (wanted.hasPrefix("layout:")
 guard let source = (TISCreateInputSourceList(filter, true)?.takeRetainedValue() as? [TISInputSource])?.first else {
     print("not listed by macOS: \(wanted)"); exit(3)
 }
+if CommandLine.arguments.contains("--select-only") { print("select: \(TISSelectInputSource(source))"); sleep(1); exit(0) }
 if let app = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.TextEdit").first {
     app.activate(options: [.activateAllWindows])
 } else { print("TextEdit is not running"); exit(4) }
