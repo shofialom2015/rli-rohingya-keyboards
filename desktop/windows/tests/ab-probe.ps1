@@ -137,8 +137,9 @@ $p1 = New-Object Windows.Forms.TextBox; $p1.Left = 20; $p1.Top = 245; $p1.Width 
 $p2 = New-Object Windows.Forms.TextBox; $p2.Left = 20; $p2.Top = 305; $p2.Width = 400; $p2.Font = New-Object Drawing.Font('Segoe UI', 18); $p2.PasswordChar = [char]'*'
 # the newer kind of formatted box (RICHEDIT50W), which a .NET program of this age makes only when asked
 Add-Type -ReferencedAssemblies System.Windows.Forms -TypeDefinition 'using System; using System.Runtime.InteropServices; using System.Windows.Forms; public class Rich50 : RichTextBox { [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern IntPtr LoadLibraryW(string n); protected override CreateParams CreateParams { get { var c = base.CreateParams; if (LoadLibraryW("msftedit.dll") != IntPtr.Zero) c.ClassName = "RICHEDIT50W"; return c; } } }'
-$n = New-Object Rich50; $n.Left = 20; $n.Top = 365; $n.Width = 840; $n.Height = 80; $n.Font = New-Object Drawing.Font('Segoe UI', 20)
-$f.Controls.Add($n); $f.Controls.Add($e); $f.Controls.Add($r); $f.Controls.Add($p1); $f.Controls.Add($p2)
+function NewRich { $b = New-Object Rich50; $b.Left = 20; $b.Top = 365; $b.Width = 840; $b.Height = 80; $b.Font = New-Object Drawing.Font('Segoe UI', 20); $f.Controls.Add($b); $b }
+$n = NewRich
+ $f.Controls.Add($e); $f.Controls.Add($r); $f.Controls.Add($p1); $f.Controls.Add($p2)
 function Hex([string]$t) { $o = @(); for ($i = 0; $i -lt $t.Length; $i++) { if ([char]::IsHighSurrogate($t[$i]) -and $i + 1 -lt $t.Length) { $o += '{0:X}' -f [char]::ConvertToUtf32($t, $i); $i++ } else { $o += '{0:X4}' -f [int]$t[$i] } }; $o -join ' ' }
 $t = New-Object Windows.Forms.Timer; $t.Interval = 150
 $t.add_Tick({
@@ -155,7 +156,7 @@ $t.add_Tick({
     '^font rich' { $r.SelectAll(); $r.SelectionFont = New-Object Drawing.Font('RLI Sans', 24); $r.Select($r.TextLength, 0); $out = 'ok' }
     '^clear' { $e.Clear(); $r.Clear(); $p1.Clear(); $p2.Clear(); $out = 'ok' }
     '^focus new' { $f.Activate(); $n.Focus(); $out = 'ok' }
-    '^clear new' { $n.Clear(); $n.SelectAll(); $n.SelectionAlignment = 'Left'; $n.ClearUndo(); $n.Modified = $false; $out = 'ok' }
+    '^clear new' { $f.Controls.Remove($script:n); $script:n.Dispose(); $script:n = NewRich; $out = 'ok' }   # a box that has met nothing yet
     '^arabic new' { $n.Text = (-join [char[]](0x0643, 0x062A, 0x0627, 0x0628)) + " ab`n"; $n.Select($n.TextLength, 0); $n.ClearUndo(); $n.Modified = $false; $out = 'ok' }
     '^read new' {
       $xs = @(); $txt = $n.Text; for ($i = 0; $i -lt $txt.Length; $i++) { if (-not [char]::IsLowSurrogate($txt[$i])) { $xs += $n.GetPositionFromCharIndex($i).X } }
@@ -239,7 +240,8 @@ function NewBox($what, [string]$expect, [int]$skip, [scriptblock]$do, $rounds = 
       $made++
       $falls = $x[$skip + 1] -gt $x[$skip + 2] -and $x[$skip + 2] -gt $x[$skip + 3] -and $x[$skip + 3] -gt $x[$skip + 4]
       $same = -not $before -or (($x[0..6] -join ' ') -eq $before)
-      $ok = $stored -eq $expect -and $falls -and $same; if ($ok) { $right++ }
+      $line = $skip -ne 3 -or $x[0] -lt $x[-1]                                 # an English line keeps its English at the left
+      $ok = $stored -eq $expect -and $falls -and $same -and $line; if ($ok) { $right++ }
       Say "NEWBOX $what | run $run | $(if ($ok) { 'RIGHT' } else { 'WRONG' }) | stored [$stored] | places $($x -join ' ') | $(if ($before) { "line above before: $before | " })$($part[2].Trim()) | $($part[3].Trim()) | back with Ctrl+Z: $(($back | ForEach-Object { "[$_]" }) -join ' ')"
     } catch { Say "NEWBOX $what | run $run | NOT MADE: $($_.Exception.Message) | in front: $([AB]::Front())" }
   }
