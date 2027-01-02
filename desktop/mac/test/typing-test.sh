@@ -12,7 +12,9 @@ fail=0
 run() {   # run <input source id> <file>
   : > "$2"
   open -a TextEdit "$2"; sleep 6
+  date "+%H:%M:%S keys start"
   /tmp/type-keys "$1"; echo "type-keys exit: $?"
+  date "+%H:%M:%S keys done"
   osascript -e 'quit app "TextEdit"' >/dev/null 2>&1 || pkill -x TextEdit; sleep 2
   printf 'typed text, code points: '; python3 -c 'import sys; print(" ".join("U+%04X" % ord(c) for c in open(sys.argv[1], encoding="utf-8").read()))' "$2"
 }
@@ -47,7 +49,7 @@ P
 echo "== keyboard program"
 pgrep -fl RLIRohingyaPhonetic || echo "keyboard program is not running"
 echo "== what macOS logged about the keyboard's connection"
-log show --start "$START" --style compact --predicate 'process == "imklaunchagent" OR eventMessage CONTAINS "InputMethodConnectionName" OR eventMessage CONTAINS "RLIRohingyaPhonetic"' 2>/dev/null | grep -v "^Filtering" | grep -i -E "Refusing|Endpoint|LaunchInputMethod|Overriding|IMK" | tail -25
+log show --start "$START" --style compact --predicate 'process == "imklaunchagent" OR eventMessage CONTAINS "InputMethodConnectionName" OR eventMessage CONTAINS "RLIRohingyaPhonetic"' 2>/dev/null | grep -v "^Filtering" | grep -v "xpc:connection\|log run noninteractively\|networkextension\|appinstallation" | grep -i -E "Refusing|Endpoint|LaunchInputMethod|Overriding|RLIRohingyaPhonetic" | cut -c1-300 | tail -40
 if log show --start "$START" --style compact --predicate 'process == "imklaunchagent"' 2>/dev/null | grep -v "^Filtering" | grep -q "Refusing connection name"; then
   echo "connection name: FAIL (macOS refused it)"; fail=1
 else

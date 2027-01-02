@@ -43,7 +43,16 @@ for member in (TISCreateInputSourceList(family, true)?.takeRetainedValue() as? [
     print("\(text(member, kTISPropertyInputSourceID)) on: \(isOn(member)) (request: \(asked))")
 }
 print("select: \(TISSelectInputSource(source))")
-sleep(4)
+// macOS starts the keyboard program when it is first selected. How long that takes is measured here: the keys are
+// pressed once the program runs, or after 150 seconds without it.
+let selected = Date()
+var started = false
+while Date().timeIntervalSince(selected) < 150 {
+    if !NSRunningApplication.runningApplications(withBundleIdentifier: bundle).isEmpty { started = true; break }
+    usleep(500_000)
+}
+print(String(format: "keyboard program %@ %.1f s after it was selected", started ? "running" : "NOT running", Date().timeIntervalSince(selected)))
+sleep(3)
 print("current before the keys: \(current())")
 for code: CGKeyCode in [0, 1, 2, 3] { press(code) }   // A S D F by position
 sleep(1)
