@@ -103,8 +103,11 @@ if CommandLine.arguments.contains("--enable") {
     exit(TurnOn.run().on ? 0 : 1)
 }
 
-let connectionName = Bundle.main.infoDictionary?["InputMethodConnectionName"] as? String ?? "RohingyaKeyboardRLI_Connection"
-let server = IMKServer(name: connectionName, bundleIdentifier: Bundle.main.bundleIdentifier)
+// macOS 26 accepts one connection name only: the bundle identifier followed by "_Connection". Under any other
+// name it refuses the keyboard ("unrecognized 'InputMethodConnectionName' value") and no app can reach it.
+let bundleID = Bundle.main.bundleIdentifier ?? "com.shofialom.inputmethod.RLIRohingyaPhonetic"
+let connectionName = Bundle.main.infoDictionary?["InputMethodConnectionName"] as? String ?? bundleID + "_Connection"
+let server = IMKServer(name: connectionName, bundleIdentifier: bundleID)
 _ = server
 /// Word suggestions (same list and rules as the phone keyboard) in Apple's own one-row candidate window.
 let candidatesWindow = IMKCandidates(server: server, panelType: kIMKSingleRowSteppingCandidatePanel)

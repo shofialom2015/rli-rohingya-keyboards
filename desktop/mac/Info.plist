@@ -9,13 +9,13 @@
   <key>CFBundleDevelopmentRegion</key><string>en</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>2.0.21</string>
-  <key>CFBundleVersion</key><string>6</string>
+  <key>CFBundleVersion</key><string>7</string>
   <key>CFBundleIconFile</key><string>rli</string>
   <key>LSMinimumSystemVersion</key><string>11.0</string>
   <key>LSBackgroundOnly</key><true/>
   <key>LSUIElement</key><true/>
   <key>NSHumanReadableCopyright</key><string>© 2026 Shofi Alom, Founder of the Rohingya Language Institute</string>
-  <key>InputMethodConnectionName</key><string>RLIRohingyaPhonetic_Connection</string>
+  <key>InputMethodConnectionName</key><string>com.shofialom.inputmethod.RLIRohingyaPhonetic_Connection</string>
   <key>InputMethodServerControllerClass</key><string>RLIInputController</string>
   <key>TISInputSourceID</key><string>com.shofialom.inputmethod.RLIRohingyaPhonetic</string>
   <key>TISIntendedLanguage</key><string>rhg</string>
