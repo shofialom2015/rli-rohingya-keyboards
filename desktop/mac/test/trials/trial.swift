@@ -1,6 +1,9 @@
 // One typing trial in a fresh TextEdit document: selects an input source, presses keys, reads the text after each key.
 // Usage: trial <id:<input source id> | layout:<bundle id>#<n>> [--leave] [--wait <s>] <key codes...>
 //        trial --list        trial --select <input source id>
+//        trial --picked <key codes...>      picks the next keyboard with Control+Space, as a person does, then types
+//        trial --windows [--press <button>] reads every open window; presses the named button as a person would
+//        trial --password-mode <seconds>    keeps macOS in password mode (secure input)
 // --leave: after selecting, Finder is brought forward and then TextEdit again, as when a person switches apps.
 import Carbon
 import Cocoa
@@ -50,6 +53,55 @@ if args.first == "--list" {
 if args.first == "--select" {
     for s in sources(kTISPropertyInputSourceID, args[1]) { _ = TISSelectInputSource(s) }
     pause(1); exit(0)
+}
+func attribute(_ e: AXUIElement, _ name: String) -> CFTypeRef? {
+    var v: CFTypeRef?
+    return AXUIElementCopyAttributeValue(e, name as CFString, &v) == .success ? v : nil
+}
+if args.first == "--windows" {
+    let wanted = args.firstIndex(of: "--press").map { args[$0 + 1] }
+    var button: AXUIElement?
+    var lines = 0
+    func walk(_ e: AXUIElement, _ depth: Int) {
+        if depth > 25 || lines > 120 { return }
+        let role = attribute(e, kAXRoleAttribute) as? String ?? ""
+        let words = [kAXTitleAttribute, kAXDescriptionAttribute, kAXValueAttribute].compactMap { attribute(e, $0) as? String }.filter { !$0.isEmpty }.joined(separator: " / ")
+        if !words.isEmpty && ["AXButton", "AXStaticText", "AXWindow", "AXSheet"].contains(role) {
+            print("    \(role): \(words.prefix(160))"); lines += 1
+            if role == "AXButton", let w = wanted, words.split(separator: "/").contains(where: { $0.trimmingCharacters(in: .whitespaces) == w }) { button = e }
+        }
+        for c in attribute(e, kAXChildrenAttribute) as? [AXUIElement] ?? [] { walk(c, depth + 1) }
+    }
+    for a in NSWorkspace.shared.runningApplications {
+        let e = AXUIElementCreateApplication(a.processIdentifier)
+        AXUIElementSetMessagingTimeout(e, 2)
+        guard let windows = attribute(e, kAXWindowsAttribute) as? [AXUIElement], !windows.isEmpty, a.bundleIdentifier != "com.apple.finder" else { continue }
+        print("  WINDOWS of \(a.bundleIdentifier ?? a.localizedName ?? "?")"); lines = 0
+        windows.forEach { walk($0, 0) }
+    }
+    if let w = wanted {
+        if let b = button { print("  PRESSED \(w): \(AXUIElementPerformAction(b, kAXPressAction as CFString).rawValue)"); pause(3) } else { print("  no button \(w)") }
+    }
+    exit(0)
+}
+if args.first == "--password-mode" {
+    print("  password mode: \(EnableSecureEventInput()) on \(IsSecureEventInputEnabled())"); fflush(stdout)
+    pause(Double(args[1]) ?? 30); exit(0)
+}
+if args.first == "--picked" {
+    for _ in 0..<20 where window().role != "AXTextArea" { pause(1) }
+    app("com.apple.TextEdit")?.activate(options: [.activateAllWindows]); pause(1)
+    let before = current()
+    for down in [true, false] {
+        let e = CGEvent(keyboardEventSource: nil, virtualKey: 49, keyDown: down); e?.flags = .maskControl
+        e?.post(tap: .cghidEventTap); pause(0.1)
+    }
+    pause(1.5)
+    print("  before \(before)  picked \(current())  password mode \(IsSecureEventInputEnabled())  front \(NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "-")")
+    var steps: [String] = []
+    for c in args.dropFirst().compactMap({ CGKeyCode($0) }) { press(c); pause(0.4); steps.append(codePoints(window().text)) }
+    print("  after each key: \(steps.joined(separator: " | "))")
+    print("  RESULT \(steps.last ?? "-")"); exit(0)
 }
 let spec = args.removeFirst()
 let leave = args.contains("--leave"); args.removeAll { $0 == "--leave" }

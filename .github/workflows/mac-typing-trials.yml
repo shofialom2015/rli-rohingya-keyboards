@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, macos-15]
+        os: [macos-latest, macos-15, macos-15-intel]   # Apple chip, Apple chip, Intel
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
@@ -27,12 +27,6 @@ jobs:
           bash build-mac.sh --no-install
           sudo installer -pkg build/Rohingya-Phonetic-Keyboard-*-macOS.pkg -target /
           sleep 70
-          B=com.shofialom.inputmethod.RLIRohingyaPhonetic
-          for list in "com.apple.HIToolbox AppleEnabledInputSources" "com.apple.inputsources AppleEnabledThirdPartyInputSources"; do
-            defaults write $list -array-add "<dict><key>Bundle ID</key><string>$B</string><key>InputSourceKind</key><string>Keyboard Input Method</string></dict>"
-            defaults write $list -array-add "<dict><key>Bundle ID</key><string>$B</string><key>Input Mode</key><string>$B.Rohingya</string><key>InputSourceKind</key><string>Input Mode</string></dict>"
-          done
-          killall cfprefsd TextInputMenuAgent TextInputSwitcher || true
       - name: Trials
         timeout-minutes: 15
         working-directory: desktop/mac
