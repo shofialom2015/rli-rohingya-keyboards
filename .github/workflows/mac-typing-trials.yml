@@ -25,8 +25,6 @@ jobs:
         working-directory: desktop/mac
         run: |
           bash build-mac.sh --no-install
-          python3 test/trials/stateless.py "keylayout/Rohingya Phonetic Keyboard.bundle" "$HOME/Library/Keyboard Layouts/Rohingya Trial.bundle" ||
-            { mkdir -p "$HOME/Library/Keyboard Layouts"; python3 test/trials/stateless.py "keylayout/Rohingya Phonetic Keyboard.bundle" "$HOME/Library/Keyboard Layouts/Rohingya Trial.bundle"; }
           sudo installer -pkg build/Rohingya-Phonetic-Keyboard-*-macOS.pkg -target /
           sleep 70
           B=com.shofialom.inputmethod.RLIRohingyaPhonetic

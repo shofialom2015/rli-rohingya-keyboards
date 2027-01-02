@@ -20,12 +20,14 @@ for i in 0 1 2; do
   trial "our plain layout, list entry $i" "layout:$PLAIN#$i" 1 0 2 49
   trial "our plain layout, list entry $i, app left and entered again" "layout:$PLAIN#$i" --leave 1 0 2 49
 done
-trial "plain layout without states, entry 0" "layout:org.rohingyalanguageinstitute.keyboardlayout.trial#0" 1 0 2 49
-trial "plain layout without states, entry 1" "layout:org.rohingyalanguageinstitute.keyboardlayout.trial#1" 1 0 2 49
 for r in 1 2 3; do
   trial "Apple Pinyin $r" id:com.apple.inputmethod.SCIM.ITABC 45 34 49
   trial "Apple Pinyin $r, left and entered again" id:com.apple.inputmethod.SCIM.ITABC --leave 45 34 49
   trial "our full keyboard $r" id:$MODE 1 0 2 49
   trial "our full keyboard $r, left and entered again" id:$MODE --leave 1 0 2 49
 done
-/tmp/trial --list
+# Last, because a layout file macOS cannot read stops every program that lists keyboards.
+python3 "$H/stateless.py" "$H/../../keylayout/Rohingya Phonetic Keyboard.bundle" "$HOME/Library/Keyboard Layouts/Rohingya Trial.bundle"
+sleep 3; /tmp/trial --list
+trial "plain layout without states, entry 0" "layout:org.rohingyalanguageinstitute.keyboardlayout.trial#0" 1 0 2 49
+trial "plain layout without states, entry 1" "layout:org.rohingyalanguageinstitute.keyboardlayout.trial#1" 1 0 2 49
