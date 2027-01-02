@@ -269,14 +269,14 @@ static void word_hide_sign_ask(HWND h);
 static void word_finish_typed(HWND h);
 static void trace_undo(HWND h, long point);
 static void trace_excel_cell(long point);
-// ---- The search boxes of Windows: the first letter of an empty box ----
+// ---- The search boxes of Windows: the first Rohingya letter ----
 // The search box of the Start menu and the search field of Settings lay Rohingya letters out from left to right
 // until the box has once held a right-to-left character it knows; from then on they lay Rohingya out from the right
 // and joined, typed or pasted (measured 1 Jan 2027, Windows Server 2025 and Windows 11: Arabic, Hebrew, N'Ko and
 // Adlam switch the box, a Rohingya letter does not; a composition, a stated language and Ctrl+right Shift change
-// nothing). So before the first letter of an empty box there, a right-to-left mark is put in and taken out again in
-// the same step. Nothing of it stays: the stored text holds the letters alone. Allowed by Shofi Alom on 1 Jan 2027
-// for these two boxes only; everywhere else the keyboard writes no direction character.
+// nothing). So before the first Rohingya letter there, in an empty box or after English, a right-to-left mark is put in
+// and taken out again in the same step. Nothing of it stays: the stored text holds the letters alone. Allowed by
+// Shofi Alom on 1 Jan 2027 for these two boxes only; everywhere else the keyboard writes no direction character.
 static bool in_windows_search() {
   static int known = -1;
   if (known < 0) {
@@ -291,20 +291,21 @@ static bool in_windows_search() {
 static bool starts_rohingya(const std::wstring &t) {
   return t.size() >= 2 && t[0] == 0xD803 && t[1] >= 0xDD00 && t[1] <= 0xDD3F;
 }
-// No character stands before or after the place the text goes to. A box with paragraphs may keep one closing
-// paragraph mark after an empty line; that mark alone still counts as empty.
-static bool box_is_empty(TfEditCookie ec, ITfRange *at) {
+// No Rohingya letter stands before the place the text goes to (the box is empty, or holds English): the box may not
+// have met a right-to-left character yet. Once one of our letters is in, the step has been made and is not repeated.
+static bool no_rohingya_before(TfEditCookie ec, ITfRange *at) {
   ITfRange *look = nullptr;
   if (FAILED(at->Clone(&look)) || !look) return false;
-  LONG before = 0, after = 0;
-  const bool read = SUCCEEDED(look->ShiftStart(ec, -1, &before, nullptr)) && SUCCEEDED(look->ShiftEnd(ec, 1, &after, nullptr));
-  WCHAR held[4] = {};
+  LONG moved = 0;
+  WCHAR held[260] = {};
   ULONG n = 0;
-  if (read && before == 0 && after == 1) look->GetText(ec, 0, held, 3, &n);
+  const bool read = SUCCEEDED(look->Collapse(ec, TF_ANCHOR_START)) && SUCCEEDED(look->ShiftStart(ec, -256, &moved, nullptr)) &&
+                    SUCCEEDED(look->GetText(ec, 0, held, 259, &n));
   look->Release();
-  const bool closing = after == 1 && n == 1 && (held[0] == L'\r' || held[0] == L'\n');
-  trace("first-look", before, after, n == 1 ? held[0] : -(LONG)n);
-  return read && before == 0 && (after == 0 || closing);
+  bool none = read;
+  for (ULONG i = 0; none && i + 1 < n; i++) none = !(held[i] == 0xD803 && held[i + 1] >= 0xDD00 && held[i + 1] <= 0xDD3F);
+  trace("first-look", moved, (long)n, none);               // recording: counts only, no text
+  return none;
 }
 static HRESULT put_first_letter(TfEditCookie ec, ITfRange *target, const std::wstring &ins) {
   const HRESULT in = target->SetText(ec, 0, L"\x200F", 1);
@@ -571,7 +572,7 @@ public:
           if (went != (int)handed) { went = handed; trace("route", handed, (long)gone, mode); }
         }
         if (!handed) {
-          const bool wake = gone == 0 && b8.empty() && in_windows_search() && starts_rohingya(ins) && box_is_empty(ec, target);
+          const bool wake = gone == 0 && in_windows_search() && starts_rohingya(ins) && no_rohingya_before(ec, target);
 #ifdef RLI_RECORDER
           const int route = is_word_document(where) || is_excel_window(where) ? 0 : route_trial();
           const HRESULT put = route ? route_put(ctx, ec, target, ins, route, b8.empty())

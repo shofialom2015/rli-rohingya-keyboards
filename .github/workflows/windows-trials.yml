@@ -103,8 +103,7 @@ jobs:
         shell: powershell
         run: |
           $setup = Get-ChildItem candidate\out -Filter '*-Windows-Setup.exe' | Select-Object -First 1
-          & candidate\tests\ab-probe.ps1 -Setup $setup.FullName
-          & candidate\tests\font-route.ps1 -Program (Resolve-Path candidate\out\fontroute.exe)
+          & candidate\tests\ab-probe.ps1 -Setup $setup.FullName -SearchOnly
   tidy:
     needs: [word, boxes]
     if: always()

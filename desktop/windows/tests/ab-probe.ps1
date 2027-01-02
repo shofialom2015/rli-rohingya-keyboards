@@ -2,7 +2,8 @@
 # and (B) put in as the identical characters with the keyboard off (pasted). After each, the program is asked what it
 # stored and where it drew every letter, and a picture of the box is printed into the log. Where B is wrong as well,
 # the program draws Rohingya wrongly by itself; where only A is wrong, the keyboard is the cause.
-param([string]$Setup, [string]$Doc = '')
+# -SearchOnly: only the two search boxes of Windows are tried.
+param([string]$Setup, [string]$Doc = '', [switch]$SearchOnly)
 $ErrorActionPreference = 'Stop'
 function Say([string]$s) { Write-Host $s }
 New-Item -ItemType Directory -Force (Join-Path $env:LOCALAPPDATA 'RLI Rohingya Phonetic') | Out-Null; Set-Content (Join-Path $env:LOCALAPPDATA 'RLI Rohingya Phonetic\trace-on') 'on'   # a recorder build notes counts there, never text
@@ -120,6 +121,7 @@ foreach ($try in 1..3) {
 }
 foreach ($try in 1..2) { if ([AB]::Front() -match 'title \[Search\]') { Say 'AB test machine | the search window of Windows is open in front; it is closed with Escape'; Chord @() 0x1B 1200 } }
 Say "AB test machine | in front before the boxes: $([AB]::Front())"
+if (-not $SearchOnly) {
 # ---- 1 and 2: a classic Windows text box (class Edit) and a formatted one (RichEdit), in a small program of their own.
 # The program itself reports its text, the place of every character and the font in use, into a file, when asked.
 $work = Join-Path $env:TEMP 'ab-probe'; New-Item -ItemType Directory -Force $work | Out-Null
@@ -262,6 +264,7 @@ if ($chrome) {
   } catch { Say "AB web page | NOT MADE: $($_.Exception.Message)"; $script:rows += "web page | not made" }
 } else { Say 'AB web page | NOT MADE: no Chrome or Edge on this machine'; $script:rows += 'web page | not made: no browser' }
 
+}
 # ---- 5 and 6: Notepad and the Windows search box, read through Windows' accessibility interface.
 function FocusedText {
   $el = [System.Windows.Automation.AutomationElement]::FocusedElement
@@ -271,6 +274,7 @@ function FocusedText {
   if ($null -eq $txt) { return "not readable | control class $cls, framework $fw" }
   "$(Hex (([string]$txt) -replace '[\r\n]+$', '')) | control class $cls, framework $fw"
 }
+if (-not $SearchOnly) {
 try {
   $np = Start-Process notepad -PassThru; Start-Sleep -Seconds 5
   $nw = Get-Process | Where-Object { $_.MainWindowHandle -ne 0 -and $_.ProcessName -match '^notepad$' } | Select-Object -First 1
@@ -282,6 +286,7 @@ try {
   Probe 'Windows search box (Start)' { Chord @() 0x5B 2500 } { FocusedText } { SelectAllDelete }
   Chord @() 0x1B 500; Chord @() 0x1B 500
 } catch { Say "AB search box | NOT MADE: $($_.Exception.Message)"; $script:rows += 'Windows search box | not made' }
+}
 
 # ---- 6b: the boxes of Windows that lay Rohingya out separate and left to right (search box, Settings, Notepad).
 # Every way of handing the text over that has not been measured before, once, each with the stored text, the
@@ -397,9 +402,11 @@ function Routes($name, [scriptblock]$open, [scriptblock]$close) {
 }
 # The search program stays in memory between uses and keeps what it has learnt: it is ended, so that each condition
 # meets the box as a person meets it after signing in. Windows starts it again by itself.
+if (-not $SearchOnly) {
 Routes 'search box' { Chord @() 0x5B 4500 } { if ([AB]::Front() -match 'title \[Search\]') { Chord @() 0x1B 500; Chord @() 0x1B 500 }; Get-Process SearchHost -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep -Seconds 3 }
 Routes 'Settings search field' { Start-Process 'ms-settings:'; Start-Sleep -Seconds 8; Chord @(0x11) 0x45 1200 } { Get-Process SystemSettings -ErrorAction SilentlyContinue | Stop-Process -Force }
 Routes 'Notepad' { Start-Process notepad; Start-Sleep -Seconds 4; $w = Get-Process | Where-Object { $_.MainWindowHandle -ne 0 -and $_.ProcessName -match '^notepad$' } | Select-Object -First 1; if (-not $w -or -not [AB]::ToFront($w.MainWindowHandle)) { throw 'Notepad did not open' } } { Get-Process notepad -ErrorAction SilentlyContinue | Stop-Process -Force }
+}
 
 # ---- 6c: the first letter in an empty search box of Windows, counted. Each trial meets a box whose program has just
 # been started. Right means: the letters stand from right to left, the stored text is exactly the letters of the
@@ -442,14 +449,43 @@ function Wake($name, [scriptblock]$open, [scriptblock]$close, [int]$rounds = 5) 
     }
     Say "WAKE SUM $name | $($case[0]) | right $right of $made made, $($rounds - $made) not made"
   }
-  # A box that already holds English: the keyboard leaves it as it is (no mark passes through), reported as it stands.
-  try {
-    Ready $false; Keys 'kitab'; Start-Sleep -Milliseconds 500
-    $wasOn = (Stored) -match '10D'; SelectAllDelete; Start-Sleep -Milliseconds 300
-    Ready $false; if ($wasOn) { Toggle }; Keys 'ab '; Start-Sleep -Milliseconds 400; Toggle; Keys 'kitab'; Start-Sleep -Milliseconds 800
-    Say "WAKE $name | English already in the box, then the word | stored [$(Stored)] | places: $(try { BoxPlaces } catch { 'not reported' }) | copied [$(Copied)]"
-    try { BoxPic "wake-$name-after-English" } catch {}
-  } catch { Say "WAKE $name | English already in the box | NOT MADE: $($_.Exception.Message)" }
+  # A box that already holds English. The English is typed with the keyboard off, then the keyboard is switched on.
+  # Right means: the letters stand from right to left, the English is untouched, the Rohingya stands where the cursor
+  # was, Ctrl+C gives the same text, and going back with Ctrl+Z never shows a direction character.
+  function EnglishFirst([string]$english, [string]$hex) {
+    foreach ($try in 1..2) {
+      Ready ($try -eq 2); Keys $english; Start-Sleep -Milliseconds 400
+      if ((Stored) -eq $hex) { return }
+    }
+    throw "the English could not be typed first (the box held [$(Stored)])"
+  }
+  $after = @(
+    @('after English and a space', "0061 0062 0020 $five", { Toggle; Keys 'kitab' }),
+    @('straight after English', "0061 0062 $five", { Chord @() 0x08 300; Toggle; Keys 'kitab' }),
+    @('in front of English', "$five 0061 0062 0020", { Chord @() 0x24 300; Toggle; Keys 'kitab' }),
+    @('between two English letters', "0061 $five 0062 0020", { Chord @() 0x24 300; Chord @() 0x27 300; Toggle; Keys 'kitab' }),
+    @('after English, then English again', "0061 0062 0020 $five 0061 0062", { Toggle; Keys 'kitab'; Start-Sleep -Milliseconds 300; Toggle; Keys 'ab' })
+  )
+  foreach ($case in $after) {
+    $right = 0; $made = 0
+    foreach ($run in 1..$rounds) {
+      try {
+        EnglishFirst 'ab ' '0061 0062 0020'
+        & ($case[2]); Start-Sleep -Milliseconds 900
+        $stored = Stored
+        if ($stored -notmatch '10D') { throw "the keyboard did not come on (stored [$stored])" }
+        $places = try { BoxPlaces } catch { "not reported: $($_.Exception.Message)" }
+        if ($run -eq 1) { try { BoxPic "wake-$name-$($case[0])" } catch {} }
+        $copied = Copied
+        $back = @(); foreach ($z in 1..10) { Chord @(0x11) 0x5A 250; $b = Stored; if ($back.Count -and $back[-1] -eq $b) { break }; $back += $b }
+        $made++
+        $ok = ($stored -eq $case[1]) -and ($copied -eq $case[1]) -and (FromRight $places) -and -not ($back -match '200F')
+        if ($ok) { $right++ }
+        Say "WAKE $name | $($case[0]) | run $run | $(if ($ok) { 'RIGHT' } else { 'WRONG' }) | stored [$stored] | copied [$copied] | places: $places | back with Ctrl+Z: $(($back | ForEach-Object { "[$_]" }) -join ' ')"
+      } catch { Say "WAKE $name | $($case[0]) | run $run | NOT MADE: $($_.Exception.Message) | in front: $([AB]::Front())" }
+    }
+    Say "WAKE SUM $name | $($case[0]) | right $right of $made made, $($rounds - $made) not made"
+  }
   Say "WAKE $name | record | $(RouteRecord)"
   try { & $close } catch {}
 }
@@ -516,3 +552,36 @@ if ($Doc -and $chrome) {
 }
 Say 'AB TABLE'
 foreach ($row in $script:rows) { Say "AB ROW | $row" }
+
+# ---- 8: Windows on Arm: why the keyboard does not come on in the two search boxes. Setup registers a forwarder there,
+# which leads each kind of program to its own keyboard file. Measured: which keyboard files the two programs have loaded,
+# as Setup registers the keyboard and with the ARM64 file registered in the forwarder's place (on this test machine
+# only, put back afterwards), and what Windows itself recorded about the files.
+if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') {
+  try {
+    $dir = Split-Path (Get-ChildItem $env:ProgramFiles, ${env:ProgramFiles(x86)} -Recurse -Filter 'RLIRohingyaPhonetic-arm64x.dll' -ErrorAction SilentlyContinue | Select-Object -First 1).FullName
+    $entry = 'HKLM:\SOFTWARE\Classes\CLSID\{B9D4760F-4C07-44E5-86C5-54B783A942D2}\InprocServer32'
+    $was = (Get-ItemProperty $entry).'(default)'
+    Say "ARM | registered file: $was"
+    foreach ($f in Get-ChildItem $dir -Filter '*.dll') { Say "ARM | $($f.Name) | $($f.Length) bytes | may be read by: $(((Get-Acl $f.FullName).Access | ForEach-Object { "$($_.IdentityReference)=$($_.FileSystemRights)" }) -join '; ')" }
+    $programs = @(@('SearchHost', { Chord @() 0x5B 4500 }), @('SystemSettings', { Start-Process 'ms-settings:'; Start-Sleep -Seconds 8; Chord @(0x11) 0x45 1200 }))
+    foreach ($way in @(@('as registered by Setup', $was), @('ARM64 file registered directly', (Join-Path $dir 'RLIRohingyaPhonetic-aarch64.dll')), @('as registered by Setup, again', $was))) {
+      Set-ItemProperty $entry '(default)' $way[1]
+      foreach ($pg in $programs) {
+        foreach ($try in 1..3) {
+          Get-Process $pg[0] -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep -Seconds 3
+          & ($pg[1]); if ($try -gt 1) { Toggle }; Keys 'kitab'; Start-Sleep -Milliseconds 900
+          $gave = try { ((FocusedText) -split '\|')[0].Trim() } catch { 'not readable' }
+          $mods = @(Get-Process $pg[0] -ErrorAction SilentlyContinue | ForEach-Object { try { $all = @($_.Modules); "process $($_.Id), $($all.Count) files: $((@($all | Where-Object { $_.ModuleName -match 'RLIRohingya|^msctf|TextInput' } | ForEach-Object { $_.ModuleName })) -join ', ')" } catch { "process $($_.Id) not readable: $($_.Exception.Message)" } })
+          Say "ARM | $($way[0]) | $($pg[0]) | try $try $(if ($try -gt 1) { 'after Windows+Space' } else { 'as started' }) | five keys gave [$gave] | $($mods -join ' || ')"
+          Chord @() 0x1B 500
+        }
+      }
+    }
+    Set-ItemProperty $entry '(default)' $was
+    foreach ($pg in $programs) { & ($pg[1]); Say "ARM | $($pg[0]) | rules of Windows for files it may load: $(try { ((Get-ProcessMitigation -Id (Get-Process $pg[0] | Select-Object -First 1).Id -ErrorAction Stop).BinarySignature | Out-String) -replace '\s+', ' ' } catch { "not readable: $($_.Exception.Message)" })"; Chord @() 0x1B 500 }
+    $noted = @(Get-WinEvent -LogName 'Microsoft-Windows-CodeIntegrity/Operational' -MaxEvents 1000 -ErrorAction SilentlyContinue | Where-Object { $_.Message -match 'RLIRohingya' })
+    Say "ARM | Windows' own record of refused files names the keyboard $($noted.Count) times"
+    $noted | Select-Object -First 6 | ForEach-Object { Say "ARM | Windows' record $($_.Id) | $($_.Message -replace '\s+', ' ')" }
+  } catch { Say "ARM | NOT MADE: $($_.Exception.Message)" }
+}

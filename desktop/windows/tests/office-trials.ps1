@@ -96,7 +96,10 @@ try {
   Say "Excel $($xl.Version) build $($xl.Build)"
   function XFront { if (-not [Keys6]::ToFront([IntPtr]$xl.Hwnd)) { throw "Excel's window is not in front" } }
   # what a cell holds; while a cell is still open Excel answers no question: then the cell is left with Escape and that is said
-  function XRead($addr) { try { CodePoints ([string]$ws.Range($addr).Formula) } catch { Key 0x1B; Key 0x1B; Start-Sleep -Milliseconds 400; "a cell was still open; after Escape: $(CodePoints ([string]$ws.Range($addr).Formula))" } }
+  function XRead($addr) {
+    # Right after Enter Excel may still be busy and answer no question: asked again for two seconds before a cell counts as open.
+    foreach ($wait in 1..8) { try { return (CodePoints ([string]$ws.Range($addr).Formula)) } catch { Start-Sleep -Milliseconds 250 } }
+    try { CodePoints ([string]$ws.Range($addr).Formula) } catch { Key 0x1B; Key 0x1B; Start-Sleep -Milliseconds 400; "a cell was still open; after Escape: $(CodePoints ([string]$ws.Range($addr).Formula))" } }
   function XGo($addr) { XFront; $ws.Range($addr).Select() | Out-Null; $ws.Range($addr).ClearContents() | Out-Null; Start-Sleep -Milliseconds 400 }
   function XDone { Key 0x1B 150; Key 0x1B 150 }
   # the keyboard on or off, told by what one key writes into a cell
