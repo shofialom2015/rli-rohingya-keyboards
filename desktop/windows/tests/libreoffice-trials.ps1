@@ -176,7 +176,9 @@ function RunCases($letter) {
   $kind = ($place -split '-')[0]
   foreach ($name in @($cases.Keys | Where-Object { $_ -like "$letter*" })) {
     if ($name -like 'R7*' -and $kind -ne 'writer') { continue }
-    if ($place -eq 'calc-F2' -and $name -notmatch '^(R1|R5|A1)') { continue }
+    if ($place -eq 'calc-F2' -and $name -notmatch '^(R1|R5|R9|A1)') { continue }
+    # On a cell that was not opened with F2, Home ends the entry and moves to column A: the case has no meaning there.
+    if ($place -eq 'calc' -and $name -like 'R9*') { continue }
     $id = ($name -split ' ')[0]
     if (-not $reference.ContainsKey($name)) { Say "RESULT $place $name | NOT MADE | no reference"; continue }
     $good = 0

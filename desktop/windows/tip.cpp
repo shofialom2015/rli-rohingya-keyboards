@@ -580,6 +580,9 @@ public:
           const HRESULT put = wake ? put_first_letter(ec, target, ins) : target->SetText(ec, 0, ins.c_str(), (LONG)ins.size());
 #endif
           if (FAILED(put)) trace("refused", 2, put, (long)ins.size());   // recording: the program did not take the text
+          // LibreOffice acts on Enter before it takes text written here, so the Sakin landed on the next line
+          // (measured 2 Jan 2027). The key is handed to it again behind the text, as for a Word document.
+          else if (mode == END_OF_LINE && in_time && unread && !ins.empty() && is_libreoffice_window(where)) t_line_end_handed = true;
           target->Collapse(ec, TF_ANCHOR_END);
           TF_SELECTION s2 = {};
           s2.range = target; s2.style.ase = TF_AE_NONE; s2.style.fInterimChar = FALSE;
