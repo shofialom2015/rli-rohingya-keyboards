@@ -1,6 +1,6 @@
 # Where does Word put its cursor when Rohingya is typed after English? One line is typed with real key presses and the
 # line is photographed at every step, once for each way Windows can describe the keyboard's language.
-param([string]$Setup, [string]$Tests = (Split-Path $PSScriptRoot), [ValidateSet('start', 'scripts', 'linked-other', 'linked-own')][string]$Phase = 'start')
+param([string]$Setup, [string]$Tests = (Split-Path $PSScriptRoot), [ValidateSet('start', 'control', 'scripts', 'other-defined', 'own-defined', 'other-added', 'own-added')][string]$Phase = 'start')
 $ErrorActionPreference = 'Stop'
 # the key presser and the Word installer are those of word-trials.ps1
 $whole = [IO.File]::ReadAllText((Join-Path $Tests 'word-trials.ps1')) -replace "`r`n", "`n"
@@ -24,7 +24,9 @@ function Set-List($tag, $keyboard) {
 }
 Add-Type -ReferencedAssemblies System.Drawing -TypeDefinition @'
 using System; using System.Drawing; using System.Drawing.Imaging;
-public static class Line { public static string Shot(int x, int y, int w, int h) { using (var b = new Bitmap(w, h)) { using (var g = Graphics.FromImage(b)) g.CopyFromScreen(x, y, 0, 0, b.Size); using (var m = new System.IO.MemoryStream()) { b.Save(m, ImageFormat.Png); return Convert.ToBase64String(m.ToArray()); } } } }
+// five frames in 0.7 s, the darkest of each point kept, so a cursor that blinks is always in the picture
+public static class Line { public static string Shot(int x, int y, int w, int h) { using (var b = new Bitmap(w, h)) { using (var g = Graphics.FromImage(b)) g.CopyFromScreen(x, y, 0, 0, b.Size);
+  for (int n = 0; n < 4; n++) { System.Threading.Thread.Sleep(170); using (var c = new Bitmap(w, h)) { using (var g = Graphics.FromImage(c)) g.CopyFromScreen(x, y, 0, 0, c.Size); for (int i = 0; i < w; i++) for (int j = 0; j < h; j++) { var q = c.GetPixel(i, j); if (q.GetBrightness() < b.GetPixel(i, j).GetBrightness()) b.SetPixel(i, j, q); } } } using (var m = new System.IO.MemoryStream()) { b.Save(m, ImageFormat.Png); return Convert.ToBase64String(m.ToArray()); } } } }
 '@
 function K([string]$t) { foreach ($c in $t.ToCharArray()) { [Keys6]::Chord(@(), [uint16]$(if ($c -eq ' ') { 0x20 } else { [int][char]([string]$c).ToUpper() })); Start-Sleep -Milliseconds 190 } }
 function Front { [void][Keys6]::ToFront([IntPtr]$x.ActiveWindow.Hwnd) }
@@ -116,21 +118,35 @@ function As-System([string]$more) {
 function Fresh($tag) { Set-List '' ''; Get-Process ctfmon -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep -Seconds 2; Start-Process ctfmon.exe; Start-Sleep -Seconds 2; foreach ($n in 'rhg-Zzzz-001', 'rhg-Zzzz', 'rhg-Adlm-001', 'rhg-Adlm') { if ((Get-Item 'HKLM:\SYSTEM\CurrentControlSet\Control\Nls\CustomLocale' -ErrorAction SilentlyContinue).GetValue($n)) { Run-Define -Out -Name $n } }; $script:askTag = $tag; Set-List $tag $tip }
 # Sixth run. Windows' own definitions carry two things ours lacked: a language-level definition names its region-level locale
 # (specificCultureName), and every locale says which scripts it is written in. Does Word go by those scripts, or by the locale's name?
-# The run of 2 Jan, 18:55, did all of it in one step, hung, and left no record. So each way is a step of its own with its own time limit,
-# begins by ending what the one before may have left, and says the time at each act.
+# Each way has a machine of its own and a time limit, and the script says the time at each act.
+function Defined($n) { [bool](Get-Item 'HKLM:\SYSTEM\CurrentControlSet\Control\Nls\CustomLocale' -ErrorAction SilentlyContinue).GetValue($n) }
+function Link($language) {
+  if (-not (Defined 'rhg-Adlm-001')) { Say "LINK | $Phase | not made: the region level is not defined"; exit 1 }
+  Act 'link'; As-System "-Name $language -Kind Neutral -Specific rhg-Adlm-001"
+}
 function Act($what) { Say "ACT | $Phase | $what | $(Get-Date -Format HH:mm:ss)" }
 $script:began = Get-Date
 Get-Process WINWORD -ErrorAction SilentlyContinue | Stop-Process -Force
 switch ($Phase) {
   'start' { Set-ItemProperty $profileKey SubstituteLayout '0x04092000'; Set-List '' ''; Run-Define -Out -Name 'rhg-Zzzz' }
-  # the language stays rhg-Zzzz, and its region level says it is written in a right-to-left script Office knows
-  'scripts' { Fresh 'rhg-Zzzz'; Act 'define'; Run-Define -Name 'rhg-Zzzz-001' -Scripts 'Adlm'; Act 'switch list'; Flyout $Phase; Act 'type'; Type-In $Phase }
-  # the language stays rhg-Zzzz, and its language level names a region level under another name
-  'linked-other' { Fresh 'rhg-Zzzz'; Act 'define'; As-System "-Name rhg-Zzzz -Kind Neutral -Specific rhg-Adlm-001"; Act 'switch list'; Flyout $Phase; Act 'type'; Type-In $Phase }
-  # the language is rhg-Adlm, and its language level carries the plain name and names its own region level
-  'linked-own' { Fresh 'rhg-Adlm'; Act 'define'; As-System "-Name rhg-Adlm -Kind Neutral -Specific rhg-Adlm-001"; Act 'switch list'; Flyout $Phase; Act 'type'; Type-In $Phase }
+  # today's language, with a region level and no word about scripts: what the others are compared with
+  'control' { Fresh 'rhg-Zzzz'; Run-Define -Name 'rhg-Zzzz-001' }
+  # the same, and the region level says it is written in a right-to-left script Office knows
+  'scripts' { Fresh 'rhg-Zzzz'; Run-Define -Name 'rhg-Zzzz-001' -Scripts 'Adlm' }
+  # the language level (plain name) names a region level, which is defined FIRST: without it Word, Explorer and the search box
+  # crashed (run 53347060077). "other": the language in the person's list stays rhg-Zzzz. "own": it is rhg-Adlm.
+  'other-defined' { Fresh 'rhg-Adlm'; Run-Define -Name 'rhg-Adlm-001'; Set-List 'rhg-Zzzz' $tip; $script:askTag = 'rhg-Zzzz'; Link 'rhg-Zzzz' }
+  'own-defined' { Fresh 'rhg-Adlm'; Run-Define -Name 'rhg-Adlm-001'; Link 'rhg-Adlm' }
+  # the same two, with the region level made by Windows' own system account as an addition, which needs no language in any list
+  'other-added' { Fresh 'rhg-Zzzz'; As-System '-Name rhg-Adlm-001 -Kind None'; Link 'rhg-Zzzz' }
+  'own-added' { Fresh 'rhg-Adlm'; As-System '-Name rhg-Adlm-001 -Kind None'; Link 'rhg-Adlm' }
 }
-if ($Phase -ne 'start') { Crashes $Phase }
+if ($Phase -ne 'start') {
+  Act 'switch list'; Flyout $Phase; Act 'type'; Type-In $Phase; Crashes $Phase
+  Act 'Settings'; Settings-Page $Phase; Crashes "$Phase, after Settings"
+  Set-List '' ''; foreach ($n in 'rhg-Zzzz', 'rhg-Adlm', 'rhg-Zzzz-001', 'rhg-Adlm-001') { if (Defined $n) { Run-Define -Out -Name $n } }
+  Start-Sleep -Seconds 5; Crashes "$Phase, after everything was taken out"
+}
 Act 'clear'
 Say 'WORD CURSOR | done'
 exit 0

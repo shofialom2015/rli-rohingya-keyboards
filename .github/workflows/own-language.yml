@@ -1,0 +1,82 @@
+# Rohingya as its own language: ways to describe the language to Windows, each tried on a fresh machine with real key
+# presses. Measurements only: nothing in the keyboard uses them yet, nothing is signed or released. Every machine is a
+# standard GitHub machine. The build holds a test word list of made-up words and passes to the test machines through the
+# run's own cache, which is removed when the run ends.
+name: Own language
+on:
+  push:
+    branches: ['own-language-test']
+permissions:
+  contents: read
+concurrency:
+  group: own-language
+  cancel-in-progress: true
+jobs:
+  build:
+    name: Build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      RUSTUP_TOOLCHAIN: 1.97.0
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - name: Tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq mingw-w64 nsis
+          rustup toolchain install 1.97.0 --profile minimal -t x86_64-pc-windows-gnu -t i686-pc-windows-gnu -t aarch64-pc-windows-gnullvm
+          sudo python3 -m venv /opt/toolchains/zig-0.17.1
+          sudo /opt/toolchains/zig-0.17.1/bin/pip install -q ziglang==0.17.1
+      - name: Build the keyboard files and Setup
+        working-directory: desktop
+        env:
+          RLI_ARM64: required
+          RLI_RECORDER: ''
+        run: |
+          [ ! -s ../engine-rust/rsk-core/data/words.txt ] || { echo 'a word list is in the source: these builds use the test list only'; exit 1; }
+          cp windows/tests/test-words.txt ../engine-rust/rsk-core/data/words.txt
+          bash windows/build.sh
+          (cd windows/out && sha256sum ./*.dll ./*.exe)
+      - name: Gather what the test machines need
+        env: { KIND: candidate }
+        run: |
+          mkdir -p "$KIND/out" "$KIND/tests"
+          cp desktop/windows/out/*.exe desktop/windows/out/*.dll "$KIND/out/"
+          cp desktop/windows/tests/*.ps1 desktop/windows/tests/libreoffice-helper.py "$KIND/tests/"
+          if [ "$KIND" = candidate ]; then
+            cp -r desktop/windows/tests/own-language candidate/tests/
+          fi
+      - uses: actions/cache/save@v4
+        with: { path: candidate, key: 'own-language-${{ github.run_id }}-${{ github.run_attempt }}', enableCrossOsArchive: true }
+  way:
+    name: ${{ matrix.way }}
+    needs: build
+    runs-on: windows-2025
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix: { way: [control, scripts, other-defined, own-defined, other-added, own-added] }
+    steps:
+      - uses: actions/cache/restore@v4
+        with: { path: candidate, key: 'own-language-${{ github.run_id }}-${{ github.run_attempt }}', enableCrossOsArchive: true, fail-on-cache-miss: true }
+      - name: Word and the keyboard installed
+        timeout-minutes: 8
+        shell: powershell
+        run: |
+          $setup = Get-ChildItem candidate\out -Filter '*-Windows-Setup.exe' | Select-Object -First 1
+          & candidate\tests\own-language\word-cursor.ps1 -Setup $setup.FullName -Phase start
+      - name: The way tried
+        timeout-minutes: 6
+        shell: powershell
+        run: '& candidate\tests\own-language\word-cursor.ps1 -Phase ${{ matrix.way }}'
+  tidy:
+    name: Remove the test build
+    needs: way
+    if: always()
+    runs-on: ubuntu-24.04
+    permissions: { actions: write }
+    steps:
+      - name: Remove the test build from the run's cache
+        env: { GH_TOKEN: '${{ github.token }}', KEY: 'own-language-${{ github.run_id }}-${{ github.run_attempt }}' }
+        run: gh cache delete "$KEY" --repo '${{ github.repository }}' || true
