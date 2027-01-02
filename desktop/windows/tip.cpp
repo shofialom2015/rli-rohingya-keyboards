@@ -224,7 +224,13 @@ static void sug_draw(Suggestions &s, TextService *owner, const RECT *caret) {
   }
   SelectObject(dc, old); ReleaseDC(s.wnd, dc);
   if (caret) {
+    // The row starts at the cursor and runs to the right, unless that would take it past the right edge of the window in
+    // front and there is room to the left: then it ends at the cursor, as after a word at the right margin of a
+    // right-to-left line (measured 2 Jan 2027 in Word: the row ran past the window's edge).
     int W = x + 1, X = caret->left, Y = caret->bottom + 4;
+    RECT front = {};
+    const HWND fg = GetForegroundWindow();
+    if (fg && GetWindowRect(fg, &front) && X + W > front.right && X - W >= front.left) X -= W;
     MONITORINFO mi = {}; mi.cbSize = sizeof mi;
     POINT pt = {caret->left, caret->bottom};
     if (GetMonitorInfoW(MonitorFromPoint(pt, MONITOR_DEFAULTTONEAREST), &mi)) {
