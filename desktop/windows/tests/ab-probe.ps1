@@ -2,8 +2,8 @@
 # and (B) put in as the identical characters with the keyboard off (pasted). After each, the program is asked what it
 # stored and where it drew every letter, and a picture of the box is printed into the log. Where B is wrong as well,
 # the program draws Rohingya wrongly by itself; where only A is wrong, the keyboard is the cause.
-# -SearchOnly: only the two search boxes of Windows are tried.
-param([string]$Setup, [string]$Doc = '', [switch]$SearchOnly)
+# -Only search: the two search boxes of Windows. -Only boxes: the text boxes of programs and the web page.
+param([string]$Setup, [string]$Doc = '', [string]$Only = '')
 $ErrorActionPreference = 'Stop'
 function Say([string]$s) { Write-Host $s }
 New-Item -ItemType Directory -Force (Join-Path $env:LOCALAPPDATA 'RLI Rohingya Phonetic') | Out-Null; Set-Content (Join-Path $env:LOCALAPPDATA 'RLI Rohingya Phonetic\trace-on') 'on'   # a recorder build notes counts there, never text
@@ -121,7 +121,7 @@ foreach ($try in 1..3) {
 }
 foreach ($try in 1..2) { if ([AB]::Front() -match 'title \[Search\]') { Say 'AB test machine | the search window of Windows is open in front; it is closed with Escape'; Chord @() 0x1B 1200 } }
 Say "AB test machine | in front before the boxes: $([AB]::Front())"
-if (-not $SearchOnly) {
+if ($Only -ne 'search') {
 # ---- 1 and 2: a classic Windows text box (class Edit) and a formatted one (RichEdit), in a small program of their own.
 # The program itself reports its text, the place of every character and the font in use, into a file, when asked.
 $work = Join-Path $env:TEMP 'ab-probe'; New-Item -ItemType Directory -Force $work | Out-Null
@@ -130,12 +130,15 @@ Set-Content $hostScript -Encoding UTF8 @'
 param($work)
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public static class W { [DllImport("user32.dll")] public static extern IntPtr SendMessageW(IntPtr h, uint m, IntPtr w, IntPtr l); [DllImport("user32.dll")] public static extern IntPtr GetWindowLongPtrW(IntPtr h, int i); [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetClassNameW(IntPtr h, System.Text.StringBuilder s, int n); public static string Class(IntPtr h) { var s = new System.Text.StringBuilder(128); GetClassNameW(h, s, 128); return s.ToString(); } }'
-$f = New-Object Windows.Forms.Form; $f.Text = 'AB boxes'; $f.Width = 900; $f.Height = 440; $f.StartPosition = 'Manual'; $f.Left = 40; $f.Top = 40; $f.TopMost = $true
+$f = New-Object Windows.Forms.Form; $f.Text = 'AB boxes'; $f.Width = 900; $f.Height = 500; $f.StartPosition = 'Manual'; $f.Left = 40; $f.Top = 40; $f.TopMost = $true
 $e = New-Object Windows.Forms.TextBox; $e.Left = 20; $e.Top = 20; $e.Width = 840; $e.Font = New-Object Drawing.Font('Segoe UI', 24)
 $r = New-Object Windows.Forms.RichTextBox; $r.Left = 20; $r.Top = 110; $r.Width = 840; $r.Height = 120; $r.Font = New-Object Drawing.Font('Segoe UI', 24)
 $p1 = New-Object Windows.Forms.TextBox; $p1.Left = 20; $p1.Top = 245; $p1.Width = 400; $p1.Font = New-Object Drawing.Font('Segoe UI', 18); $p1.UseSystemPasswordChar = $true
 $p2 = New-Object Windows.Forms.TextBox; $p2.Left = 20; $p2.Top = 305; $p2.Width = 400; $p2.Font = New-Object Drawing.Font('Segoe UI', 18); $p2.PasswordChar = [char]'*'
-$f.Controls.Add($e); $f.Controls.Add($r); $f.Controls.Add($p1); $f.Controls.Add($p2)
+# the newer kind of formatted box (RICHEDIT50W), which a .NET program of this age makes only when asked
+Add-Type -ReferencedAssemblies System.Windows.Forms -TypeDefinition 'using System; using System.Runtime.InteropServices; using System.Windows.Forms; public class Rich50 : RichTextBox { [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern IntPtr LoadLibraryW(string n); protected override CreateParams CreateParams { get { var c = base.CreateParams; if (LoadLibraryW("msftedit.dll") != IntPtr.Zero) c.ClassName = "RICHEDIT50W"; return c; } } }'
+$n = New-Object Rich50; $n.Left = 20; $n.Top = 365; $n.Width = 840; $n.Height = 80; $n.Font = New-Object Drawing.Font('Segoe UI', 20)
+$f.Controls.Add($n); $f.Controls.Add($e); $f.Controls.Add($r); $f.Controls.Add($p1); $f.Controls.Add($p2)
 function Hex([string]$t) { $o = @(); for ($i = 0; $i -lt $t.Length; $i++) { if ([char]::IsHighSurrogate($t[$i]) -and $i + 1 -lt $t.Length) { $o += '{0:X}' -f [char]::ConvertToUtf32($t, $i); $i++ } else { $o += '{0:X4}' -f [int]$t[$i] } }; $o -join ' ' }
 $t = New-Object Windows.Forms.Timer; $t.Interval = 150
 $t.add_Tick({
@@ -151,6 +154,13 @@ $t.add_Tick({
     '^ltr rich' { $r.RightToLeft = [Windows.Forms.RightToLeft]::No; $out = 'ok' }
     '^font rich' { $r.SelectAll(); $r.SelectionFont = New-Object Drawing.Font('RLI Sans', 24); $r.Select($r.TextLength, 0); $out = 'ok' }
     '^clear' { $e.Clear(); $r.Clear(); $p1.Clear(); $p2.Clear(); $out = 'ok' }
+    '^focus new' { $f.Activate(); $n.Focus(); $out = 'ok' }
+    '^clear new' { $n.Clear(); $n.SelectAll(); $n.SelectionAlignment = 'Left'; $n.ClearUndo(); $n.Modified = $false; $out = 'ok' }
+    '^arabic new' { $n.Text = (-join [char[]](0x0643, 0x062A, 0x0627, 0x0628)) + " ab`n"; $n.Select($n.TextLength, 0); $n.ClearUndo(); $n.Modified = $false; $out = 'ok' }
+    '^read new' {
+      $xs = @(); $txt = $n.Text; for ($i = 0; $i -lt $txt.Length; $i++) { if (-not [char]::IsLowSurrogate($txt[$i])) { $xs += $n.GetPositionFromCharIndex($i).X } }
+      $out = "$(Hex $txt) | $($xs -join ' ') | changed $($n.Modified), something to undo $($n.CanUndo) | $([W]::Class($n.Handle))"
+    }
     '^focus pw1' { $f.Activate(); $p1.Focus(); $out = 'ok' }
     '^focus pw2' { $f.Activate(); $p2.Focus(); $out = 'ok' }
     '^read pw1' { $out = Hex $p1.Text }
@@ -211,7 +221,35 @@ Probe 'formatted text box (RichEdit)' { BoxFront; [void](Ask 'focus rich') } { A
   [void](Ask 'arabic rich'); Start-Sleep -Milliseconds 700; Say "AB formatted text box (RichEdit) | B4 two Arabic words put in by the program, box left to right | $(Ask 'read rich')"; Pic 'formatted text box (RichEdit)-B4-Arabic'
   [void](Ask 'ltr rich'); Start-Sleep -Milliseconds 400 }
 $tf = Join-Path $env:LOCALAPPDATA 'RLI Rohingya Phonetic\trace.txt'
-Say "AB record of the keyboard for the older formatted box | $(if (Test-Path $tf) { @(Get-Content $tf | Where-Object { $_ -match ' (rich20|read5) ' } | ForEach-Object { ($_ -split ' ', 2)[1] }) -join '; ' } else { 'no record file' })"
+Say "AB record of the keyboard for the older formatted box | $(if (Test-Path $tf) { @(Get-Content $tf | Where-Object { $_ -match ' read5 ' } | ForEach-Object { ($_ -split ' ', 2)[1] }) -join '; ' } else { 'no record file' })"
+# The newer formatted box, typed: the places of the letters as the box reports them (the first character of a line is left
+# out: the box reports the line's edge for it), the stored text, and every state on the way back with Ctrl+Z.
+function NewBox($what, [string]$expect, [int]$skip, [scriptblock]$do, $rounds = 5) {
+  $right = 0; $made = 0
+  foreach ($run in 1..$rounds) {
+    try {
+      BoxFront; [void](Ask 'clear'); [void](Ask 'focus edit'); Keys 'k'; Start-Sleep -Milliseconds 400
+      if ((Ask 'read edit') -match '10D11') { Toggle }                          # every trial starts with the keyboard off
+      [void](Ask 'clear'); [void](Ask 'clear new'); [void](Ask 'focus new'); Start-Sleep -Milliseconds 300
+      $before = & $do; Start-Sleep -Milliseconds 900
+      $part = (Ask 'read new') -split '\|'; $stored = $part[0].Trim(); $x = @($part[1].Trim() -split ' ' | ForEach-Object { [int]$_ })
+      if ($stored -notmatch '10D') { throw "the keyboard did not come on (stored [$stored])" }
+      if ($run -eq 1) { Pic "new-box-$what" 900 500 }
+      $back = @(); foreach ($z in 1..14) { Chord @(0x11) 0x5A 200; $b = ((Ask 'read new') -split '\|')[0].Trim(); if ($back.Count -and $back[-1] -eq $b) { break }; $back += $b }
+      $made++
+      $falls = $x[$skip + 1] -gt $x[$skip + 2] -and $x[$skip + 2] -gt $x[$skip + 3] -and $x[$skip + 3] -gt $x[$skip + 4]
+      $same = -not $before -or (($x[0..6] -join ' ') -eq $before)
+      $ok = $stored -eq $expect -and $falls -and $same; if ($ok) { $right++ }
+      Say "NEWBOX $what | run $run | $(if ($ok) { 'RIGHT' } else { 'WRONG' }) | stored [$stored] | places $($x -join ' ') | $(if ($before) { "line above before: $before | " })$($part[2].Trim()) | $($part[3].Trim()) | back with Ctrl+Z: $(($back | ForEach-Object { "[$_]" }) -join ' ')"
+    } catch { Say "NEWBOX $what | run $run | NOT MADE: $($_.Exception.Message) | in front: $([AB]::Front())" }
+  }
+  Say "NEWBOX SUM $what | right $right of $made made, $($rounds - $made) not made"
+}
+$five = '10D11 10D1E 10D03 10D1D 10D01'
+NewBox 'empty line' $five 0 { Toggle; Keys 'kitab' }
+NewBox 'after English' "0061 0062 0020 $five" 3 { Keys 'ab '; Toggle; Keys 'kitab' }
+NewBox 'under a line of Arabic and English' "0643 062A 0627 0628 0020 0061 0062 000A $five" 8 { [void](Ask 'arabic new'); $y = ((Ask 'read new') -split '\|')[1].Trim() -split ' '; Toggle; Keys 'kitab'; ($y[0..6] -join ' ') }
+Say "NEWBOX record | $(if (Test-Path $tf) { @(Get-Content $tf | Where-Object { $_ -match ' rich-order ' } | Select-Object -Last 4 | ForEach-Object { ($_ -split ' ', 2)[1] }) -join '; ' } else { 'no record file' })"
 PwTrial 'program box, Windows password style' { BoxFront; [void](Ask 'focus pw1') } { Ask 'read pw1' } { BoxFront; [void](Ask 'focus edit') } { Ask 'read edit' } { [void](Ask 'clear') }
 PwTrial 'program box, star character' { BoxFront; [void](Ask 'focus pw2') } { Ask 'read pw2' } { BoxFront; [void](Ask 'focus edit') } { Ask 'read edit' } { [void](Ask 'clear') }
 try { $boxes | Stop-Process -Force } catch {}
@@ -274,7 +312,7 @@ function FocusedText {
   if ($null -eq $txt) { return "not readable | control class $cls, framework $fw" }
   "$(Hex (([string]$txt) -replace '[\r\n]+$', '')) | control class $cls, framework $fw"
 }
-if (-not $SearchOnly) {
+if (-not $Only) {
 try {
   $np = Start-Process notepad -PassThru; Start-Sleep -Seconds 5
   $nw = Get-Process | Where-Object { $_.MainWindowHandle -ne 0 -and $_.ProcessName -match '^notepad$' } | Select-Object -First 1
@@ -402,7 +440,7 @@ function Routes($name, [scriptblock]$open, [scriptblock]$close) {
 }
 # The search program stays in memory between uses and keeps what it has learnt: it is ended, so that each condition
 # meets the box as a person meets it after signing in. Windows starts it again by itself.
-if (-not $SearchOnly) {
+if (-not $Only) {
 Routes 'search box' { Chord @() 0x5B 4500 } { if ([AB]::Front() -match 'title \[Search\]') { Chord @() 0x1B 500; Chord @() 0x1B 500 }; Get-Process SearchHost -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep -Seconds 3 }
 Routes 'Settings search field' { Start-Process 'ms-settings:'; Start-Sleep -Seconds 8; Chord @(0x11) 0x45 1200 } { Get-Process SystemSettings -ErrorAction SilentlyContinue | Stop-Process -Force }
 Routes 'Notepad' { Start-Process notepad; Start-Sleep -Seconds 4; $w = Get-Process | Where-Object { $_.MainWindowHandle -ne 0 -and $_.ProcessName -match '^notepad$' } | Select-Object -First 1; if (-not $w -or -not [AB]::ToFront($w.MainWindowHandle)) { throw 'Notepad did not open' } } { Get-Process notepad -ErrorAction SilentlyContinue | Stop-Process -Force }
@@ -489,8 +527,10 @@ function Wake($name, [scriptblock]$open, [scriptblock]$close, [int]$rounds = 5) 
   Say "WAKE $name | record | $(RouteRecord)"
   try { & $close } catch {}
 }
+if ($Only -ne 'boxes') {
 Wake 'search box' { Chord @() 0x5B 4500 } { if ([AB]::Front() -match 'title \[Search\]') { Chord @() 0x1B 500; Chord @() 0x1B 500 }; Get-Process SearchHost -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep -Seconds 3 }
 Wake 'Settings search field' { Start-Process 'ms-settings:'; Start-Sleep -Seconds 8; Chord @(0x11) 0x45 1200 } { Get-Process SystemSettings -ErrorAction SilentlyContinue | Stop-Process -Force }
+}
 
 # ---- 7: a Google document that anyone with the link may edit (given by its owner for this test). Nothing in it is
 # cleared: lines are added at its end under a heading. The stored text is read back by copying the whole document.
@@ -557,7 +597,7 @@ foreach ($row in $script:rows) { Say "AB ROW | $row" }
 # which leads each kind of program to its own keyboard file. Measured: which keyboard files the two programs have loaded,
 # as Setup registers the keyboard and with the ARM64 file registered in the forwarder's place (on this test machine
 # only, put back afterwards), and what Windows itself recorded about the files.
-if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') {
+if ($Only -ne 'boxes' -and $env:PROCESSOR_ARCHITECTURE -eq 'ARM64') {
   try {
     $dir = Split-Path (Get-ChildItem $env:ProgramFiles, ${env:ProgramFiles(x86)} -Recurse -Filter 'RLIRohingyaPhonetic-arm64x.dll' -ErrorAction SilentlyContinue | Select-Object -First 1).FullName
     $entry = 'HKLM:\SOFTWARE\Classes\CLSID\{B9D4760F-4C07-44E5-86C5-54B783A942D2}\InprocServer32'

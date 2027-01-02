@@ -49,8 +49,9 @@ jobs:
         with: { path: made, key: 'forwarder-${{ github.run_id }}-${{ github.run_attempt }}', enableCrossOsArchive: true, fail-on-cache-miss: true }
       - name: Tools
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq mingw-w64 nsis
+          # The package server stops answering at times: then it is asked again.
+          for try in 1 2 3; do timeout 150 sudo apt-get update -qq && timeout 240 sudo apt-get install -y -qq mingw-w64 nsis && break; done
+          command -v makensis
           rustup toolchain install 1.97.0 --profile minimal -t x86_64-pc-windows-gnu -t i686-pc-windows-gnu -t aarch64-pc-windows-gnullvm
           sudo python3 -m venv /opt/toolchains/zig-0.17.1
           sudo /opt/toolchains/zig-0.17.1/bin/pip install -q ziglang==0.17.1
@@ -94,7 +95,7 @@ jobs:
     needs: build
     strategy:
       fail-fast: false
-      matrix: { os: [windows-2025, windows-11-arm] }
+      matrix: { os: [windows-2025, windows-11-arm], part: [search, boxes] }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 85
     steps:
@@ -104,7 +105,7 @@ jobs:
         shell: powershell
         run: |
           $setup = Get-ChildItem candidate\out -Filter '*-Windows-Setup.exe' | Select-Object -First 1
-          & candidate\tests\ab-probe.ps1 -Setup $setup.FullName -SearchOnly
+          & candidate\tests\ab-probe.ps1 -Setup $setup.FullName -Only ${{ matrix.part }}
   tidy:
     needs: [word, boxes]
     if: always()

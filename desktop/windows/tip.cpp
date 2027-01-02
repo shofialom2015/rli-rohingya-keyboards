@@ -12,6 +12,7 @@
 #include <vector>
 #include <new>
 #include <richedit.h>
+#include <tom.h>
 #include <oleacc.h>
 #include <cwchar>
 #include "rsk.h"
@@ -1925,10 +1926,58 @@ static bool font_shows(HFONT font, const std::wstring &t) {
 // had (measured on Windows Server 2025 and Windows 11 Arm). Nothing in the text is changed. Only this kind of box is
 // asked: the older kind (RichEdit20W) takes the same request as a font for all its text, and plain-text boxes ignore it.
 // The current kind of RichEdit box: class "RICHEDIT50W", or "WindowsForms10.RichEdit50W.app..." in a .NET program.
+// Microsoft's published identifier of ITextDocument (tom.h names it without giving its value to this compiler).
+static const IID TEXT_DOCUMENT_ID = {0x8cc497c0, 0xa1df, 0x11ce, {0x80, 0x98, 0x00, 0xaa, 0x00, 0x47, 0xbe, 0x5d}};
 static bool is_rich50(HWND h) {
   WCHAR c[96] = {};
   if (!h || !GetClassNameW(h, c, 95)) return false;
   return _wcsicmp(c, L"RICHEDIT50W") == 0 || _wcsnicmp(c, L"WindowsForms10.RichEdit50W.", 27) == 0;
+}
+// The same boxes lay Rohingya letters out from left to right, because their own list of right-to-left writings lacks
+// Rohingya. They have a documented option to order text by Unicode's rules instead (EM_SETBIDIOPTIONS with
+// BOE_UNICODEBIDI); it takes effect once a line of the box has been right to left. So the option is switched on and, when
+// the line is left to right, the line is made right to left and put back at once (measured 2 Jan 2027 on Windows
+// Server 2025 and Windows 11 Arm: Rohingya then stands from right to left in both kinds of line, Arabic and English
+// keep their places). No character is added. What a person sees of it, the Undo list and the program's own "changed"
+// mark included, stays as it was: the box's Undo list is paused meanwhile (ITextDocument, documented).
+static void rich_unicode_order(HWND h) {
+  BIDIOPTIONS order = {};
+  order.cbSize = sizeof order;
+  order.wMask = order.wEffects = BOM_UNICODEBIDI;
+  SendMessageW(h, EM_SETBIDIOPTIONS, 0, (LPARAM)&order);
+  PARAFORMAT2 line = {};
+  line.cbSize = sizeof line;
+  SendMessageW(h, EM_GETPARAFORMAT, 0, (LPARAM)&line);
+  const DWORD parts = PFM_RTLPARA | PFM_ALIGNMENT | PFM_STARTINDENT | PFM_RIGHTINDENT | PFM_OFFSET;
+  const bool left = (line.dwMask & parts) == parts && !(line.wEffects & PFE_RTLPARA);
+  if (left && !(GetWindowLongPtrW(h, GWL_STYLE) & ES_READONLY)) {
+    IUnknown *ole = nullptr;
+    ITextDocument *doc = nullptr;
+    SendMessageW(h, EM_GETOLEINTERFACE, 0, (LPARAM)&ole);
+    if (ole) { ole->QueryInterface(TEXT_DOCUMENT_ID, (void **)&doc); ole->Release(); }
+    if (doc) {                                          // without it the Undo list would show the step: left alone
+      long count = 0;
+      const LRESULT changed = SendMessageW(h, EM_GETMODIFY, 0, 0), told = SendMessageW(h, EM_SETEVENTMASK, 0, 0);
+      doc->Undo(tomSuspend, &count);
+      doc->Freeze(&count);
+      PARAFORMAT2 turn = {};
+      turn.cbSize = sizeof turn;
+      turn.dwMask = PFM_RTLPARA;
+      turn.wEffects = PFE_RTLPARA;
+      SendMessageW(h, EM_SETPARAFORMAT, 0, (LPARAM)&turn);
+      line.dwMask = parts;
+      SendMessageW(h, EM_SETPARAFORMAT, 0, (LPARAM)&line);
+      doc->Unfreeze(&count);
+      doc->Undo(tomResume, &count);
+      SendMessageW(h, EM_SETMODIFY, (WPARAM)changed, 0);
+      SendMessageW(h, EM_SETEVENTMASK, 0, told);
+      doc->Release();
+    }
+  }
+  BIDIOPTIONS now = {};
+  now.cbSize = sizeof now;
+  SendMessageW(h, EM_GETBIDIOPTIONS, 0, (LPARAM)&now);
+  trace("rich-order", now.wEffects, left, (long)(line.dwMask & parts));
 }
 static void rich_font_for_rohingya(HWND h) {
   if (!is_rich50(h)) return;
@@ -1945,65 +1994,11 @@ static void rich_font_for_rohingya(HWND h) {
   f.dwMask = CFM_FACE | CFM_CHARSET | CFM_LCID;
   f.bCharSet = DEFAULT_CHARSET;
   wcscpy(f.szFaceName, L"RLI Sans");
-  if (SendMessageW(h, EM_SETCHARFORMAT, SCF_ASSOCIATEFONT, (LPARAM)&f)) asked.push_back(h);
-}
-// The older kind of formatted box (RichEdit20W, also "WindowsForms10.RichEdit20W.app..." in a .NET program) has no
-// font association: it draws Rohingya letters with the font at the cursor and shows empty squares when that font lacks
-// them (measured 1 Jan 2027). There the font at the cursor is set to RLI Sans for the letters about to be typed, the
-// way a person would pick a font before typing; when the keyboard is switched off the cursor gets its font back.
-struct Rich20Font { HWND box; WCHAR face[LF_FACESIZE]; BYTE charset; BYTE pitch; };
-static thread_local std::vector<Rich20Font> t_rich20;
-static bool is_rich20(HWND h) {
-  WCHAR c[96] = {};
-  if (!h || !GetClassNameW(h, c, 95)) return false;
-  return _wcsicmp(c, L"RichEdit20W") == 0 || _wcsnicmp(c, L"WindowsForms10.RichEdit20W.", 27) == 0;
-}
-static void rich20_font_for_rohingya(HWND h) {
-  if (!is_rich20(h) || GetWindowThreadProcessId(h, nullptr) != GetCurrentThreadId()) return;
-  if ((GetWindowLongPtrW(h, GWL_STYLE) & (ES_PASSWORD | ES_READONLY)) || (SendMessageW(h, EM_GETTEXTMODE, 0, 0) & TM_PLAINTEXT)) return;
-  CHARFORMAT2W now = {};
-  now.cbSize = sizeof now;
-  SendMessageW(h, EM_GETCHARFORMAT, SCF_SELECTION, (LPARAM)&now);
-  if ((now.dwMask & CFM_FACE) && (_wcsicmp(now.szFaceName, L"RLI Sans") == 0 || font_has_rohingya(now.szFaceName))) return;
-  if (!font_has_rohingya(L"RLI Sans")) return;          // ours is not installed
-  for (size_t i = t_rich20.size(); i-- > 0;)
-    if (t_rich20[i].box == h || !IsWindow(t_rich20[i].box)) t_rich20.erase(t_rich20.begin() + i);
-  if (now.dwMask & CFM_FACE) {
-    Rich20Font keep = {};
-    keep.box = h; wcsncpy(keep.face, now.szFaceName, LF_FACESIZE - 1); keep.charset = now.bCharSet; keep.pitch = now.bPitchAndFamily;
-    t_rich20.push_back(keep);
-  }
-  CHARFORMAT2W f = {};
-  f.cbSize = sizeof f;
-  f.dwMask = CFM_FACE | CFM_CHARSET;
-  f.bCharSet = DEFAULT_CHARSET;
-  wcscpy(f.szFaceName, L"RLI Sans");
-  const LRESULT done = SendMessageW(h, EM_SETCHARFORMAT, SCF_SELECTION, (LPARAM)&f);
-  trace("rich20", (long)done, 0, 0);
-}
-// Called when the keyboard is switched off: the cursor of such a box gets the font it had, for what is typed next.
-static void rich20_fonts_back() {
-  for (size_t i = t_rich20.size(); i-- > 0;) {
-    const Rich20Font b = t_rich20[i];
-    if (!IsWindow(b.box) || GetWindowThreadProcessId(b.box, nullptr) != GetCurrentThreadId()) continue;
-    CHARRANGE at = {};
-    SendMessageW(b.box, EM_EXGETSEL, 0, (LPARAM)&at);
-    CHARFORMAT2W now = {};
-    now.cbSize = sizeof now;
-    SendMessageW(b.box, EM_GETCHARFORMAT, SCF_SELECTION, (LPARAM)&now);
-    if (at.cpMin != at.cpMax || !(now.dwMask & CFM_FACE) || _wcsicmp(now.szFaceName, L"RLI Sans") != 0) continue;   // text selected, or another font by now
-    CHARFORMAT2W f = {};
-    f.cbSize = sizeof f;
-    f.dwMask = CFM_FACE | CFM_CHARSET;
-    f.bCharSet = b.charset; f.bPitchAndFamily = b.pitch;
-    wcsncpy(f.szFaceName, b.face, LF_FACESIZE - 1);
-    SendMessageW(b.box, EM_SETCHARFORMAT, SCF_SELECTION, (LPARAM)&f);
-  }
-  t_rich20.clear();
+  if (SendMessageW(h, EM_SETCHARFORMAT, SCF_ASSOCIATEFONT, (LPARAM)&f)) { asked.push_back(h); rich_unicode_order(h); }
 }
 // Called before a Rohingya letter goes into the focused window.
 static void box_font_for_rohingya(std::vector<BoxFont> &boxes, HWND h) {
-  if (box_font_on()) { rich_font_for_rohingya(h); rich20_font_for_rohingya(h); }
+  if (box_font_on()) rich_font_for_rohingya(h);
   if (!is_standard_edit(h) || (GetWindowLongPtrW(h, GWL_STYLE) & ES_PASSWORD) || !box_font_on()) return;
   HFONT now = (HFONT)SendMessageW(h, WM_GETFONT, 0, 0);
   for (const BoxFont &b : boxes) if (b.box == h && b.ours == now) return;      // already done
@@ -3877,7 +3872,6 @@ public:
     sug.off = true; sug.typed.clear(); sug_hide(sug);
     typed_watch_end();
     box_fonts_back(box_fonts);
-    rich20_fonts_back();
     if (!lock_keep()) watch_stop();
     dir_switched(false);               // back to English: an empty line starts from the left again
     if (changes) { changes->stop(); changes->Release(); changes = nullptr; }
