@@ -224,7 +224,13 @@ static void sug_draw(Suggestions &s, TextService *owner, const RECT *caret) {
   }
   SelectObject(dc, old); ReleaseDC(s.wnd, dc);
   if (caret) {
+    // The row starts at the cursor and runs to the right, unless that would take it past the right edge of the window in
+    // front and there is room to the left: then it ends at the cursor, as after a word at the right margin of a
+    // right-to-left line (measured 2 Jan 2027 in Word: the row ran past the window's edge).
     int W = x + 1, X = caret->left, Y = caret->bottom + 4;
+    RECT front = {};
+    const HWND fg = GetForegroundWindow();
+    if (fg && GetWindowRect(fg, &front) && X + W > front.right && X - W >= front.left) X -= W;
     MONITORINFO mi = {}; mi.cbSize = sizeof mi;
     POINT pt = {caret->left, caret->bottom};
     if (GetMonitorInfoW(MonitorFromPoint(pt, MONITOR_DEFAULTTONEAREST), &mi)) {
@@ -2952,6 +2958,7 @@ static thread_local struct {
   UINT_PTR again = 0;              // the request for the session is repeated for the window in front
   HWND again_for = nullptr; int again_n = 0;
   DWORD again_pid = 0;             // the program that window belongs to
+  HWINEVENTHOOK late = nullptr; HWND late_for = nullptr;   // a window reported in front that was not there yet
   HWINEVENTHOOK focus = nullptr;
   bool by_focus = false;           // the window in front was learnt from the focus, Windows' report may still follow
   bool busy = false;
@@ -3097,6 +3104,10 @@ static bool carry_is_new(HWND h) {
 static void carry_again_stop() {
   if (g_carry.again) { KillTimer(nullptr, g_carry.again); g_carry.again = 0; InterlockedDecrement(&g_refs); }
 }
+static void carry_late_end() {
+  if (g_carry.late) { UnhookWinEvent(g_carry.late); InterlockedDecrement(&g_refs); }
+  g_carry.late = nullptr; g_carry.late_for = nullptr;
+}
 // The window in front may belong to a program that was not ready for the request: asked again, a few times.
 static void CALLBACK carry_again(HWND, UINT, UINT_PTR id, DWORD) {
   static const UINT waits[] = {30, 50, 170, 350, 900};    // 30, 80, 250, 600 and 1500 ms after the window came to the front
@@ -3111,7 +3122,7 @@ static void CALLBACK carry_again(HWND, UINT, UINT_PTR id, DWORD) {
   const HWND front = GetForegroundWindow();
   DWORD is = 0;
   if (front && front != h && GetWindowThreadProcessId(front, &is) && is == g_carry.again_pid && !carry_is_list(front)) h = g_carry.again_for = front;
-  if (front != h) { GetWindowThreadProcessId(front, &is); trace("carry", 9, HandleToLong(front), (long)is); }
+  if (front == g_carry.late_for) carry_late_end();      // it was only a moment behind its report
   const int stop = front != h ? 1 : mark->lit == HandleToLong(h) ? 2 : !carry_is_new(h) ? 3 : 0;
   if (stop) { trace("carry", 5, -stop, g_carry.again_n); return; }
   // The keyboard has just gone off in the window in front: whether the person did that is being looked at.
@@ -3122,6 +3133,36 @@ static void CALLBACK carry_again(HWND, UINT, UINT_PTR id, DWORD) {
   trace("carry", 5, carry_switch_on(true), g_carry.again_n);
   if (++g_carry.again_n < (int)(sizeof(waits) / sizeof(waits[0])) &&
       (g_carry.again = SetTimer(nullptr, 0, waits[g_carry.again_n], carry_again)) != 0) InterlockedIncrement(&g_refs);
+}
+// Asks Windows to switch the keyboard on in the window that came to the front, and looks a few times whether it did.
+static void carry_ask(HWND h, bool mine) {
+  trace("carry", 2, carry_switch_on(true), mine);
+  carry_again_stop();
+  g_carry.again_for = h; g_carry.again_n = 0; g_carry.again_pid = 0;
+  GetWindowThreadProcessId(h, &g_carry.again_pid);
+  if ((g_carry.again = SetTimer(nullptr, 0, 30, carry_again)) != 0) InterlockedIncrement(&g_refs);
+}
+// Windows also reports a window that a program opens behind the one the person works in, and says nothing when the
+// person goes to it later: the first document of a LibreOffice just started stayed on English (measured 2 Jan 2027,
+// 6 of 6). The focus arriving in that window is waited for, and the keyboard is asked for then.
+static void CALLBACK carry_late(HWINEVENTHOOK, DWORD, HWND, LONG, LONG, DWORD, DWORD time) {
+  const HWND h = g_carry.late_for;
+  if (!h || g_carry.busy || (IsWindow(h) && GetForegroundWindow() != h)) return;
+  carry_late_end();
+  CarryMark *mark = carry_mark();
+  if (!mark || !IsWindow(h) || !carry_hear(mark) || !mark->wanted || mark->lit == HandleToLong(h) || !carry_claim(mark, time | 1)) return;
+  trace("carry", 8, 1, 0);
+  carry_ask(h, false);
+}
+static void carry_late_wait(HWND h) {
+  carry_late_end();
+  DWORD pid = 0;
+  const DWORD thread = GetWindowThreadProcessId(h, &pid);
+  if (!thread || thread == GetCurrentThreadId()) return;             // in this thread the focus is watched already
+  g_carry.late = SetWinEventHook(EVENT_OBJECT_FOCUS, EVENT_OBJECT_FOCUS, nullptr, carry_late, pid, thread, WINEVENT_OUTOFCONTEXT);
+  if (!g_carry.late) return;
+  g_carry.late_for = h; InterlockedIncrement(&g_refs);
+  trace("carry", 8, 0, 0);
 }
 static void CALLBACK carry_front(HWINEVENTHOOK, DWORD, HWND h, LONG, LONG, DWORD, DWORD time) {   // a window came to the front
   if (!h) return;
@@ -3160,11 +3201,8 @@ static void CALLBACK carry_front(HWINEVENTHOOK, DWORD, HWND h, LONG, LONG, DWORD
   const bool hears = mark->wanted || trace_on() ? carry_hear(mark) : true;
   // At once: each 45 ms of waiting cost one Latin letter in the window that came to the front (measured).
   if (hears && mark->wanted && !g_carry.busy && carry_claim(mark, time | 1)) {
-    trace("carry", 2, carry_switch_on(true), mine);
-    trace("carry", 8, HandleToLong(h), (long)(GetForegroundWindow() == h));
-    g_carry.again_for = h; g_carry.again_n = 0; g_carry.again_pid = 0;
-    GetWindowThreadProcessId(h, &g_carry.again_pid);
-    if ((g_carry.again = SetTimer(nullptr, 0, 30, carry_again)) != 0) InterlockedIncrement(&g_refs);
+    carry_ask(h, mine);
+    if (GetForegroundWindow() != h) carry_late_wait(h);
   }
 }
 // The focus arrived in a window of this thread that is in front without Windows having said so.

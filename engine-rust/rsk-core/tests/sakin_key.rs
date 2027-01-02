@@ -66,10 +66,13 @@ fn also_after_the_13_letters_and_anywhere_else() {
 
 #[test]
 fn automatic_sakin_still_works() {
-    let e = put("\u{10D01}", " ", Field::Text);
-    assert!(e.sakin_added);
-    let e = put("\u{10D01}\u{10D27}", " ", Field::Text);
-    assert!(e.sakin_added);
+    // At the end of a word that has a vowel sign; a letter without one ends the word as it stands.
+    for word in ["\u{10D01}\u{10D1D}\u{10D01}", "\u{10D01}\u{10D1D}\u{10D01}\u{10D27}"] {
+        assert!(put(word, " ", Field::Text).sakin_added, "{word:?}");
+    }
+    for word in ["\u{10D01}", "\u{10D01}\u{10D27}"] {
+        assert!(!put(word, " ", Field::Text).sakin_added, "{word:?}");
+    }
 }
 
 #[test]

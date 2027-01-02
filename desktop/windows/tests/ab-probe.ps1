@@ -3,7 +3,10 @@
 # stored and where it drew every letter, and a picture of the box is printed into the log. Where B is wrong as well,
 # the program draws Rohingya wrongly by itself; where only A is wrong, the keyboard is the cause.
 # -Only search: the two search boxes of Windows. -Only boxes: the text boxes of programs and the web page.
+# -Only boxes32: the text boxes of a 32-bit program.
 param([string]$Setup, [string]$Doc = '', [string]$Only = '')
+$shell = 'powershell'; $is32 = $Only -eq 'boxes32'
+if ($is32) { $Only = 'boxes'; $shell = Join-Path $env:WINDIR 'SysWOW64\WindowsPowerShell\v1.0\powershell.exe' }
 $ErrorActionPreference = 'Stop'
 function Say([string]$s) { Write-Host $s }
 New-Item -ItemType Directory -Force (Join-Path $env:LOCALAPPDATA 'RLI Rohingya Phonetic') | Out-Null; Set-Content (Join-Path $env:LOCALAPPDATA 'RLI Rohingya Phonetic\trace-on') 'on'   # a recorder build notes counts there, never text
@@ -129,7 +132,7 @@ $hostScript = Join-Path $work 'boxes.ps1'
 Set-Content $hostScript -Encoding UTF8 @'
 param($work)
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
-Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public static class W { [DllImport("user32.dll")] public static extern IntPtr SendMessageW(IntPtr h, uint m, IntPtr w, IntPtr l); [DllImport("user32.dll")] public static extern IntPtr GetWindowLongPtrW(IntPtr h, int i); [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetClassNameW(IntPtr h, System.Text.StringBuilder s, int n); public static string Class(IntPtr h) { var s = new System.Text.StringBuilder(128); GetClassNameW(h, s, 128); return s.ToString(); } }'
+Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public static class W { [DllImport("user32.dll")] public static extern IntPtr SendMessageW(IntPtr h, uint m, IntPtr w, IntPtr l); [DllImport("user32.dll")] public static extern int GetWindowLongW(IntPtr h, int i); [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetClassNameW(IntPtr h, System.Text.StringBuilder s, int n); public static string Class(IntPtr h) { var s = new System.Text.StringBuilder(128); GetClassNameW(h, s, 128); return s.ToString(); } }'
 $f = New-Object Windows.Forms.Form; $f.Text = 'AB boxes'; $f.Width = 900; $f.Height = 500; $f.StartPosition = 'Manual'; $f.Left = 40; $f.Top = 40; $f.TopMost = $true
 $e = New-Object Windows.Forms.TextBox; $e.Left = 20; $e.Top = 20; $e.Width = 840; $e.Font = New-Object Drawing.Font('Segoe UI', 24)
 $r = New-Object Windows.Forms.RichTextBox; $r.Left = 20; $r.Top = 110; $r.Width = 840; $r.Height = 120; $r.Font = New-Object Drawing.Font('Segoe UI', 24)
@@ -137,8 +140,9 @@ $p1 = New-Object Windows.Forms.TextBox; $p1.Left = 20; $p1.Top = 245; $p1.Width 
 $p2 = New-Object Windows.Forms.TextBox; $p2.Left = 20; $p2.Top = 305; $p2.Width = 400; $p2.Font = New-Object Drawing.Font('Segoe UI', 18); $p2.PasswordChar = [char]'*'
 # the newer kind of formatted box (RICHEDIT50W), which a .NET program of this age makes only when asked
 Add-Type -ReferencedAssemblies System.Windows.Forms -TypeDefinition 'using System; using System.Runtime.InteropServices; using System.Windows.Forms; public class Rich50 : RichTextBox { [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern IntPtr LoadLibraryW(string n); protected override CreateParams CreateParams { get { var c = base.CreateParams; if (LoadLibraryW("msftedit.dll") != IntPtr.Zero) c.ClassName = "RICHEDIT50W"; return c; } } }'
-$n = New-Object Rich50; $n.Left = 20; $n.Top = 365; $n.Width = 840; $n.Height = 80; $n.Font = New-Object Drawing.Font('Segoe UI', 20)
-$f.Controls.Add($n); $f.Controls.Add($e); $f.Controls.Add($r); $f.Controls.Add($p1); $f.Controls.Add($p2)
+function NewRich { $b = New-Object Rich50; $b.Left = 20; $b.Top = 365; $b.Width = 840; $b.Height = 80; $b.Font = New-Object Drawing.Font('Segoe UI', 20); $f.Controls.Add($b); $b }
+$n = NewRich
+ $f.Controls.Add($e); $f.Controls.Add($r); $f.Controls.Add($p1); $f.Controls.Add($p2)
 function Hex([string]$t) { $o = @(); for ($i = 0; $i -lt $t.Length; $i++) { if ([char]::IsHighSurrogate($t[$i]) -and $i + 1 -lt $t.Length) { $o += '{0:X}' -f [char]::ConvertToUtf32($t, $i); $i++ } else { $o += '{0:X4}' -f [int]$t[$i] } }; $o -join ' ' }
 $t = New-Object Windows.Forms.Timer; $t.Interval = 150
 $t.add_Tick({
@@ -154,8 +158,9 @@ $t.add_Tick({
     '^ltr rich' { $r.RightToLeft = [Windows.Forms.RightToLeft]::No; $out = 'ok' }
     '^font rich' { $r.SelectAll(); $r.SelectionFont = New-Object Drawing.Font('RLI Sans', 24); $r.Select($r.TextLength, 0); $out = 'ok' }
     '^clear' { $e.Clear(); $r.Clear(); $p1.Clear(); $p2.Clear(); $out = 'ok' }
+    '^bits' { $out = "$([IntPtr]::Size * 8)-bit, keyboard file in it: $(@([Diagnostics.Process]::GetCurrentProcess().Modules | Where-Object { $_.ModuleName -match '^RLIRohingya' } | ForEach-Object ModuleName) -join ', ')" }
     '^focus new' { $f.Activate(); $n.Focus(); $out = 'ok' }
-    '^clear new' { $n.Clear(); $n.SelectAll(); $n.SelectionAlignment = 'Left'; $n.ClearUndo(); $n.Modified = $false; $out = 'ok' }
+    '^clear new' { $f.Controls.Remove($script:n); $script:n.Dispose(); $script:n = NewRich; $out = 'ok' }   # a box that has met nothing yet
     '^arabic new' { $n.Text = (-join [char[]](0x0643, 0x062A, 0x0627, 0x0628)) + " ab`n"; $n.Select($n.TextLength, 0); $n.ClearUndo(); $n.Modified = $false; $out = 'ok' }
     '^read new' {
       $xs = @(); $txt = $n.Text; for ($i = 0; $i -lt $txt.Length; $i++) { if (-not [char]::IsLowSurrogate($txt[$i])) { $xs += $n.GetPositionFromCharIndex($i).X } }
@@ -168,7 +173,7 @@ $t.add_Tick({
     '^read edit' {
       $xs = @(); for ($i = 0; $i -lt $e.Text.Length; $i++) { if (-not [char]::IsLowSurrogate($e.Text[$i])) { $xs += $e.GetPositionFromCharIndex($i).X } }
       $hf = [W]::SendMessageW($e.Handle, 0x31, [IntPtr]::Zero, [IntPtr]::Zero); $fn = if ($hf -ne [IntPtr]::Zero) { [Drawing.Font]::FromHfont($hf).Name } else { 'system font' }
-      $out = "$(Hex $e.Text) | x of each character: $($xs -join ' ') | font of the box: $fn | right-to-left reading set on the box: $((([long][W]::GetWindowLongPtrW($e.Handle, -20)) -band 0x2000) -ne 0) | window class $([W]::Class($e.Handle))"
+      $out = "$(Hex $e.Text) | x of each character: $($xs -join ' ') | font of the box: $fn | right-to-left reading set on the box: $((([long][W]::GetWindowLongW($e.Handle, -20)) -band 0x2000) -ne 0) | window class $([W]::Class($e.Handle))"
     }
     '^read rich' {
       $xs = @(); $fonts = @(); $txt = $r.Text; $keepS = $r.SelectionStart; $keepL = $r.SelectionLength
@@ -183,7 +188,7 @@ $t.Start()
 [Windows.Forms.Application]::Run($f)
 '@
 Remove-Item (Join-Path $work 'ask.txt'), (Join-Path $work 'answer.txt') -ErrorAction SilentlyContinue
-$boxes = Start-Process powershell -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $hostScript, $work -PassThru
+$boxes = Start-Process $shell -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $hostScript, $work -PassThru
 Start-Sleep -Seconds 5
 function Ask($what) {
   Remove-Item (Join-Path $work 'answer.txt') -ErrorAction SilentlyContinue
@@ -239,7 +244,8 @@ function NewBox($what, [string]$expect, [int]$skip, [scriptblock]$do, $rounds = 
       $made++
       $falls = $x[$skip + 1] -gt $x[$skip + 2] -and $x[$skip + 2] -gt $x[$skip + 3] -and $x[$skip + 3] -gt $x[$skip + 4]
       $same = -not $before -or (($x[0..6] -join ' ') -eq $before)
-      $ok = $stored -eq $expect -and $falls -and $same; if ($ok) { $right++ }
+      $line = $skip -ne 3 -or $x[0] -lt $x[-1]                                 # an English line keeps its English at the left
+      $ok = $stored -eq $expect -and $falls -and $same -and $line; if ($ok) { $right++ }
       Say "NEWBOX $what | run $run | $(if ($ok) { 'RIGHT' } else { 'WRONG' }) | stored [$stored] | places $($x -join ' ') | $(if ($before) { "line above before: $before | " })$($part[2].Trim()) | $($part[3].Trim()) | back with Ctrl+Z: $(($back | ForEach-Object { "[$_]" }) -join ' ')"
     } catch { Say "NEWBOX $what | run $run | NOT MADE: $($_.Exception.Message) | in front: $([AB]::Front())" }
   }
@@ -250,9 +256,43 @@ NewBox 'empty line' $five 0 { Toggle; Keys 'kitab' }
 NewBox 'after English' "0061 0062 0020 $five" 3 { Keys 'ab '; Toggle; Keys 'kitab' }
 NewBox 'under a line of Arabic and English' "0643 062A 0627 0628 0020 0061 0062 000A $five" 8 { [void](Ask 'arabic new'); $y = ((Ask 'read new') -split '\|')[1].Trim() -split ' '; Toggle; Keys 'kitab'; ($y[0..6] -join ' ') }
 Say "NEWBOX record | $(if (Test-Path $tf) { @(Get-Content $tf | Where-Object { $_ -match ' rich-order ' } | Select-Object -Last 4 | ForEach-Object { ($_ -split ' ', 2)[1] }) -join '; ' } else { 'no record file' })"
+Say "BOX PROGRAM | $(Ask 'bits')"
+# The four keys that moved in the locked design: Sakin on Shift+S, Tela on Shift+F, nothing on Shift+Q and Shift+E.
+$marks = 0; $tried = 0
+foreach ($run in 1..5) {
+  try {
+    BoxFront; [void](Ask 'clear'); [void](Ask 'focus edit'); Keys 'k'; Start-Sleep -Milliseconds 400
+    if ((Ask 'read edit') -notmatch '10D11') { Toggle; [void](Ask 'clear'); Keys 'k' }
+    foreach ($v in 0x53, 0x46, 0x51, 0x45) { Chord @(0x10) $v 300 }
+    Start-Sleep -Milliseconds 300; $got = ((Ask 'read edit') -split '\|')[0].Trim(); $tried++; if ($got -eq '10D11 10D22 10D25') { $marks++ }
+    Say "SHIFT KEYS | run $run | $(if ($got -eq '10D11 10D22 10D25') { 'RIGHT' } else { 'WRONG' }) | Ka, Shift+S, Shift+F, Shift+Q, Shift+E gave [$got]"
+  } catch { Say "SHIFT KEYS | run $run | NOT MADE: $($_.Exception.Message) | in front: $([AB]::Front())" }
+}
+Say "SHIFT KEYS SUM | right $marks of $tried made"
+# Switched off by the person, the keyboard stays off: English typed for about four seconds after Windows+Space, in the box
+# beside it, and no letter may come out Rohingya. (Once on Windows on Arm the second letter did, 2 Jan 2027.)
+$stays = 0; $tried = 0
+foreach ($run in 1..20) {
+  try {
+    BoxFront; [void](Ask 'clear'); [void](Ask 'focus edit'); Keys 'k'; Start-Sleep -Milliseconds 400
+    if ((Ask 'read edit') -notmatch '10D11') { Toggle; [void](Ask 'clear'); Keys 'k'; Start-Sleep -Milliseconds 400 }
+    if ((Ask 'read edit') -notmatch '10D11') { throw 'the keyboard did not come on' }
+    $mark = if (Test-Path $tf) { @(Get-Content $tf).Count } else { 0 }
+    Toggle; [void](Ask 'clear'); [void](Ask 'clear new'); [void](Ask 'focus new'); Start-Sleep -Milliseconds 300
+    foreach ($c in 'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h') { Keys $c; Start-Sleep -Milliseconds 450 }
+    $tried++; $got = ((Ask 'read new') -split '\|')[0].Trim()
+    if ($got -eq '0061 0062 0063 0064 0065 0066 0067 0068') { $stays++ } else {
+      $notes = if (Test-Path $tf) { @(Get-Content $tf | Select-Object -Skip $mark | Where-Object { $_ -match ' (carry|keyboard) ' } | ForEach-Object { ($_ -split ' ', 2)[1] }) -join '; ' } else { 'no record file' }
+      Say "STAYS OFF | run $run | WRONG | stored [$got] | $notes"
+    }
+  } catch { Say "STAYS OFF | run $run | NOT MADE: $($_.Exception.Message) | in front: $([AB]::Front())" }
+}
+Say "STAYS OFF SUM | right $stays of $tried made, $(20 - $tried) not made"
 PwTrial 'program box, Windows password style' { BoxFront; [void](Ask 'focus pw1') } { Ask 'read pw1' } { BoxFront; [void](Ask 'focus edit') } { Ask 'read edit' } { [void](Ask 'clear') }
 PwTrial 'program box, star character' { BoxFront; [void](Ask 'focus pw2') } { Ask 'read pw2' } { BoxFront; [void](Ask 'focus edit') } { Ask 'read edit' } { [void](Ask 'clear') }
 try { $boxes | Stop-Process -Force } catch {}
+
+if ($is32) { Say 'end of the 32-bit program'; exit 0 }
 
 # ---- 3 and 4: a web page in Chrome (or Edge): a text area and an editable box. The page writes what it holds into
 # its own title: the characters, the x of every letter, and the width of the text in its own font choice beside the

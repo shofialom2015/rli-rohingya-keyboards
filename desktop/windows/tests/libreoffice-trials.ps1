@@ -247,13 +247,14 @@ function StartOffice { Start-Process (Join-Path $program 'soffice.exe') -Argumen
 # LibreOffice freshly started: from which key on does a keyboard write its own letters? K is pressed eight times, one
 # second apart. Three ways a person comes to it, the same for Rohingya and for Windows' own Arabic keyboard.
 function FreshStart($keyboard, $letter) {
-  foreach ($way in 'document made after the keyboard was switched on', 'document open, keyboard switched on in Notepad', 'document open, keyboard switched on in it') {
+  foreach ($way in 'Start Center in front, then Ctrl+N', 'document made after the keyboard was switched on', 'document open, keyboard switched on in Notepad', 'document open, keyboard switched on in it') {
     foreach ($r in 1..3) {
       try {
         QuitOffice; FindPlace; Sw 'english'; StartOffice
         $c0 = RecCount; [Keys7]::Watch()
         if ($way -like 'document open*') { LO new writer | Out-Null; Start-Sleep -Milliseconds 900; OfficeFront 'Writer' }
         if ($way -notlike '*in it') { NoteFront; Sw $keyboard }
+        if ($way -like 'Start Center*') { OfficeFront '^LibreOffice$'; Start-Sleep -Milliseconds 800; Held 0x11 0x4E 4000 }
         if ($way -like 'document made*') { LO new writer | Out-Null; Start-Sleep -Milliseconds 900 }
         OfficeFront 'Writer'
         if ($way -like '*in it') { Sw $keyboard }

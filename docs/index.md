@@ -9,5 +9,5 @@ Published by Shofi Alom
 
 - [Key reference](layout.html)
 - [Privacy policy](privacy.html)
-- [Downloads](https://github.com/shofialom2015/rli-rohingya-keyboards/releases) (signed installers are published here)
-- [Source code (MIT License)](https://github.com/shofialom2015/rli-rohingya-keyboards)
+- [Downloads](https://github.com/shofialom2015/rohingya-phonetic-keyboard/releases) (signed installers are published here)
+- [Source code (MIT License)](https://github.com/shofialom2015/rohingya-phonetic-keyboard)

@@ -1,4 +1,4 @@
-"""RLI Rohingya Phonetic: checks EVERY computer build against the frozen layout 1.0 (layoutD.json).
+"""RLI Rohingya Phonetic: checks EVERY computer build against the frozen layout (layoutD.json).
 Designed, developed, and built by Shofi Alom, Founder of the Rohingya Language Institute.
 Run from desktop/:  python3 tests/verify_all.py
 
@@ -24,7 +24,7 @@ import tempfile
 
 D = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LOCK = json.load(open(os.path.join(D, 'layout', 'layoutD.json'), encoding='utf-8'))
-assert hashlib.sha256(open(os.path.join(D, 'layout', 'layoutD.json'), 'rb').read()).hexdigest().startswith('0ecf8692')
+assert hashlib.sha256(open(os.path.join(D, 'layout', 'layoutD.json'), 'rb').read()).hexdigest().startswith('057542df')
 US = {
     'Backquote': ('`', '~'),
     'Minus': ('-', '_'),
@@ -142,6 +142,17 @@ NEVER = {
     0x10D1A,
     0x10D1B,
 }
+VOWELS = {chr(c) for c in range(0x10D1D, 0x10D22)}
+A = '\U00010d1d'
+
+
+def auto(word):
+    """The automatic Sakin due when `word` ends: after one of the 15 letters (Thossi looked past), and only when the
+    word has a vowel sign."""
+    last = word.rstrip('\U00010d27')[-1:]
+    return '\U00010d22' if last and ord(last) in TAKES and VOWELS & set(word) else ''
+
+
 fails = []
 counts = {}
 
@@ -228,17 +239,12 @@ for code, (p, s, _) in LOCK.items():
         f'Windows {code}',
     )
 for c in TAKES | NEVER:
-    out = eng(chr(c), 2, 57, 0)
-    want = chr(c) + ('\U00010d22' if c in TAKES else '') + ' '
-    check('3 Sakin rule', out == want, f'engine {chr(c)} U+{c:X}: {show(out)}')
-    for pre in (chr(c), chr(c) + '\U00010d27'):  # the Sakin key (Shift+Q) types a Sakin after every letter
-        check('3 Sakin rule', eng(pre, 2, EV['KeyQ'], 1) == pre + '\U00010d22', f'Sakin key after {show(pre)}')
-    check(
-        '3 Sakin rule',
-        eng(chr(c) + '\U00010d27', 2, 57, 0) == chr(c) + '\U00010d27' + ('\U00010d22' if c in TAKES else '') + ' ',
-        f'Thossi U+{c:X}',
-    )
-    check('3 Sakin rule', eng(chr(c) + '\U00010d25', 2, 57, 0) == chr(c) + '\U00010d25 ', f'Tela U+{c:X}')
+    for word in (chr(c), A + chr(c), A + chr(c) + '\U00010d27'):  # alone, and in a word with a vowel sign
+        out = eng(word, 2, 57, 0)
+        check('3 Sakin rule', out == word + auto(word) + ' ', f'engine {show(word)}: {show(out)}')
+    for pre in (chr(c), chr(c) + '\U00010d27'):  # the Sakin key (Shift+S) types a Sakin after every letter
+        check('3 Sakin rule', eng(pre, 2, EV['KeyS'], 1) == pre + '\U00010d22', f'Sakin key after {show(pre)}')
+    check('3 Sakin rule', eng(A + chr(c) + '\U00010d25', 2, 57, 0) == A + chr(c) + '\U00010d25 ', f'Tela U+{c:X}')
 
 # 4 Windows .klc ------------------------------------------------------------------------------
 klc = open(os.path.join(D, 'windows', 'klc', 'RLIRohg.klc'), encoding='utf-16').read().replace('\r\n', '\n')
@@ -351,14 +357,18 @@ for aid, ws in ACT.items():
         list(ws)[0] == 'none' and all(('output' in w or 'next' in w) for w in ws.values()),
         f'action {aid}',
     )
-# Sakin rule in the Mac layout itself: letter key, then space
+# Sakin rule in the Mac layout itself: the letter alone and after a vowel sign, then space
+a_code, a_map = next((c, m) for c, v in LOCK.items() for m in (0, 1) if v[m] == A)
 for code, (p, s_, _) in LOCK.items():
     for m, ch in ((0, p), (1, s_)):
         if ch and 0x10D00 <= ord(ch) <= 0x10D1B:
-            t1, st = mac_press(m, MACK[code], 'none')
-            t2, _ = mac_press(0, 49, st)
-            want = ch + ('\U00010d22' if ord(ch) in TAKES else '') + ' '
-            check('3 Sakin rule', t1 + t2 == want, f'Mac layout U+{ord(ch):X}: {show(t1 + t2)}')
+            for lead in ([], [(a_map, MACK[a_code])]):
+                text, st = '', 'none'
+                for km_, k in lead + [(m, MACK[code]), (0, 49)]:
+                    o, st = mac_press(km_, k, st)
+                    text += o
+                word = (A if lead else '') + ch
+                check('3 Sakin rule', text == word + auto(word) + ' ', f'Mac layout {show(word)}: {show(text)}')
 
 # 6 Linux XKB (compiled with xkbcommon, keys typed level by level) -----------------------------
 X = ctypes.CDLL('libxkbcommon.so.0')
@@ -448,11 +458,12 @@ if os.path.exists(M):
             check('7 m17n', got == want, f'{code} key {ch!r}: {show(got)} want {show(want)}')
     for i in range(10):
         check('7 m17n', m17n([f'KP_{i}']) == DIG[i], f'KP_{i}')
-    # Sakin rule in m17n, every letter: type the letter's key, then space
+    # Sakin rule in m17n, every letter: the letter alone and after a vowel sign, then space
     letter_key = {v[0]: US[c][0] for c, v in LOCK.items() if v[0]} | {v[1]: US[c][1] for c, v in LOCK.items() if v[1]}
     for c in TAKES | NEVER:
-        got = m17n([letter_key[chr(c)], ' '])
-        check('3 Sakin rule', got == chr(c) + ('\U00010d22' if c in TAKES else '') + ' ', f'm17n U+{c:X}: {show(got)}')
+        for word in (chr(c), A + chr(c)):
+            got = m17n([letter_key[x] for x in word] + [' '])
+            check('3 Sakin rule', got == word + auto(word) + ' ', f'm17n {show(word)}: {show(got)}')
 else:
     fails.append('[7 m17n] test program missing: build tests/m17ntest.c first')
 
@@ -568,25 +579,11 @@ if PEN:
     pkeys = (
         [(c, sh, al) for c in LOCK for sh in (0, 1) for al in (0, 0, 0, 0, 1)]
         + [(' ', 0, 0)] * 15
-        + [('KeyQ', 1, 0)] * 10
+        + [('KeyS', 1, 0)] * 10
     )
 
     def auto_ok(t, i):
-        j = i - 1
-        while j >= 0 and t[j] == TH:
-            j -= 1
-        return j >= 0 and ord(t[j]) in TAKES
-
-    def sakin_ok(t):
-        for i, ch in enumerate(t):
-            if ch != SK:
-                continue
-            j = i - 1
-            while j >= 0 and t[j] == TH:
-                j -= 1
-            if j < 0 or ord(t[j]) not in TAKES:
-                return False
-        return True
+        return auto(re.search('[\U00010d00-\U00010d27]*$', t[:i]).group()) == SK
 
     end, n, nm = time.time() + PEN, 0, 0
     while time.time() < end:
@@ -601,7 +598,7 @@ if PEN:
                 t0 = text if which == 0 else alone
                 r = eng(t0, 2, 57 if c == ' ' else EV[c], sh | (al << 1))
                 t1 = t0 if r is None else r
-                if (c, sh, al) == ('KeyQ', 1, 0):
+                if (c, sh, al) == ('KeyS', 1, 0):
                     # The Sakin key types one Sakin wherever it is pressed, and nothing else
                     check('11 penetration', t1 == t0 + SK, f'Sakin key {show(t0)} -> {show(t1)} seq {seq}')
                 elif t1.count(SK) > t0.count(SK):
