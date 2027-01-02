@@ -21,7 +21,7 @@ jobs:
         os: [macos-latest, macos-15]
         # "as built" is the keyboard of this branch. "former name" rebuilds it with the connection name used up to
         # kit 8, which macOS 26 refuses: the real typing test must fail there, which shows that the test sees the fault.
-        connection: [as built, former name]
+        connection: [as built, former name, as built on a Mac that never had the keyboard, former name on a Mac that never had the keyboard]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
@@ -42,7 +42,7 @@ jobs:
       - name: Build the input method (Apple silicon + Intel) and the installer package
         working-directory: desktop/mac
         run: |
-          if [ "${{ matrix.connection }}" = "former name" ]; then
+          if [ "${{ startsWith(matrix.connection, 'former name') }}" = "true" ]; then
             plutil -replace InputMethodConnectionName -string RLIRohingyaPhonetic_Connection Info.plist
           fi
           plutil -lint Info.plist
@@ -59,7 +59,11 @@ jobs:
           git fetch -q --depth 1 origin mac-builds
           git show FETCH_HEAD:mac/2.0.19/RLI-Rohingya-Phonetic-2.0.19-macOS.pkg > /tmp/old.pkg
           echo "d25f2b17bd0f55a4ce8d66d118c5b4755f8fcdd2b13eb4776769b606d8b2b933  /tmp/old.pkg" | shasum -a 256 -c
-          sudo installer -pkg /tmp/old.pkg -target /
+          if [ "${{ contains(matrix.connection, 'never had') }}" = "true" ]; then
+            echo "the published 2.0.19 package is not installed first on this machine"
+          else
+            sudo installer -pkg /tmp/old.pkg -target /
+          fi
           ls -ld "/Library/Input Methods" "/Library/Keyboard Layouts"; ls "/Library/Input Methods"
           swift test/list-sources.swift
           osascript -e 'quit app "System Settings"' || true
@@ -98,7 +102,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: mac-installer-${{ matrix.os }}-${{ matrix.connection == 'as built' && 'build' || 'former-name' }}
+          name: mac-installer-${{ matrix.os }}-${{ strategy.job-index }}
           path: desktop/mac/build/Rohingya-Phonetic-Keyboard-*-macOS.pkg
           if-no-files-found: error
 

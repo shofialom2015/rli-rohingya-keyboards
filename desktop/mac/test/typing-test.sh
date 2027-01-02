@@ -50,6 +50,8 @@ echo "== keyboard program"
 pgrep -fl RLIRohingyaPhonetic || echo "keyboard program is not running"
 echo "== what macOS logged about the keyboard's connection"
 log show --start "$START" --style compact --predicate 'process == "imklaunchagent" OR eventMessage CONTAINS "InputMethodConnectionName" OR eventMessage CONTAINS "RLIRohingyaPhonetic"' 2>/dev/null | grep -v "^Filtering" | grep -v "xpc:connection\|log run noninteractively\|networkextension\|appinstallation" | grep -i -E "Refusing|Endpoint|LaunchInputMethod|Overriding|RLIRohingyaPhonetic" | cut -c1-300 | tail -40
+echo "== input method messages of macOS while the keyboard was selected"
+log show --start "$START" --style compact --predicate 'process == "imklaunchagent" OR process == "TextInputMenuAgent" OR process == "TextEdit" OR process == "launchservicesd"' 2>/dev/null | grep -v "^Filtering" | grep -v "xpc:connection" | grep -i -E "imk|inputmethod|input method|TSM|RLIRohingya|LaunchInput" | cut -c1-260 | tail -45
 if log show --start "$START" --style compact --predicate 'process == "imklaunchagent"' 2>/dev/null | grep -v "^Filtering" | grep -q "Refusing connection name"; then
   echo "connection name: FAIL (macOS refused it)"; fail=1
 else
