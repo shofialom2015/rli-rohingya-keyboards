@@ -49,8 +49,12 @@ x86_64-w64-mingw32-windres -DRLI_ARM64 icon.rc -O res -o out/arm64/icon-aarch64.
 # Windows refused the forwarder of another linker (measured on Windows 11 on Arm, 1 Jan 2027: error 193). The file
 # kept in arm64x/ was made on a Windows 11 on Arm machine by the "forwarder" job of the candidate workflow, which
 # also writes the steps and the file's fingerprint to its log and loads the file as an x64 and as an ARM64 program.
-FORWARDER=arm64x/RLIRohingyaPhonetic-arm64x.dll
-echo "00e1aa6f48f1c890c5eb5705951efdcb33024e6d7a842f5e899ce0f2f6e1d2c2  $FORWARDER" | sha256sum -c - >/dev/null || { echo "$FORWARDER is not the checked file" >&2; exit 1; }
+# A measuring run may hand in a forwarder it has just made by the same steps (RLI_FORWARDER); its export names are
+# checked below like those of the kept file.
+FORWARDER=${RLI_FORWARDER:-arm64x/RLIRohingyaPhonetic-arm64x.dll}
+if [ -z "${RLI_FORWARDER:-}" ]; then
+  echo "00e1aa6f48f1c890c5eb5705951efdcb33024e6d7a842f5e899ce0f2f6e1d2c2  $FORWARDER" | sha256sum -c - >/dev/null || { echo "$FORWARDER is not the checked file" >&2; exit 1; }
+fi
 cp $FORWARDER out/RLIRohingyaPhonetic-arm64x.dll
 
 python3 tests/arm64/check-pe.py tip.def out/RLIRohingyaPhonetic-aarch64.dll out/RLIRohingyaPhonetic-arm64x.dll

@@ -9,11 +9,43 @@ on:
 permissions:
   contents: read
 jobs:
+  forwarder:
+    # The Arm64X forwarder holds no code, only the four export names. It is made here with Microsoft's tools by
+    # Microsoft's documented steps ("Build Arm64X binaries", pure forwarder).
+    runs-on: windows-11-arm
+    timeout-minutes: 15
+    steps:
+      - name: Make the forwarder
+        shell: pwsh
+        run: |
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationPath
+          $work = New-Item -ItemType Directory -Force forwarder
+          $names = 'DllGetClassObject', 'DllCanUnloadNow', 'DllRegisterServer', 'DllUnregisterServer'
+          Set-Content "$work\x64.def" (@('EXPORTS') + ($names | ForEach-Object { "  $_ = RLIRohingyaPhonetic-x86_64.$_" }))
+          Set-Content "$work\arm64.def" (@('EXPORTS') + ($names | ForEach-Object { "  $_ = RLIRohingyaPhonetic-aarch64.$_" }))
+          Set-Content "$work\empty.cpp" ''
+          $steps = @(
+            'cl /nologo /c /Foempty_arm64.obj empty.cpp',
+            'cl /nologo /c /arm64EC /Foempty_x64.obj empty.cpp',
+            'link /lib /nologo /machine:x64 /def:x64.def /out:fw_x64.lib',
+            'link /lib /nologo /machine:arm64 /def:arm64.def /out:fw_arm64.lib',
+            'link /nologo /dll /noentry /machine:arm64x /defArm64Native:arm64.def /def:x64.def empty_arm64.obj empty_x64.obj /out:RLIRohingyaPhonetic-arm64x.dll fw_arm64.lib fw_x64.lib'
+          ) -join ' && '
+          cmd /c "`"$vs\VC\Auxiliary\Build\vcvarsall.bat`" arm64 && cd /d `"$work`" && $steps"
+          if (-not (Test-Path "$work\RLIRohingyaPhonetic-arm64x.dll")) { throw 'the forwarder was not made' }
+          New-Item -ItemType Directory -Force made | Out-Null
+          Copy-Item "$work\RLIRohingyaPhonetic-arm64x.dll" made
+          "forwarder sha256 $((Get-FileHash made\RLIRohingyaPhonetic-arm64x.dll -Algorithm SHA256).Hash.ToLower()) bytes $((Get-Item made\RLIRohingyaPhonetic-arm64x.dll).Length)"
+      - uses: actions/cache/save@v4
+        with: { path: made, key: 'forwarder-${{ github.run_id }}-${{ github.run_attempt }}', enableCrossOsArchive: true }
   build:
+    needs: forwarder
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/cache/restore@v4
+        with: { path: made, key: 'forwarder-${{ github.run_id }}-${{ github.run_attempt }}', enableCrossOsArchive: true, fail-on-cache-miss: true }
       - name: Tools
         run: |
           sudo apt-get update -qq
@@ -23,7 +55,7 @@ jobs:
           sudo /opt/toolchains/zig-0.17.1/bin/pip install -q ziglang==0.17.1
       - name: Build the keyboard files and Setup
         working-directory: desktop
-        env: { RUSTUP_TOOLCHAIN: 1.97.0, RLI_ARM64: required, RLI_RECORDER: 1 }
+        env: { RUSTUP_TOOLCHAIN: 1.97.0, RLI_ARM64: required, RLI_RECORDER: 1, RLI_FORWARDER: '${{ github.workspace }}/made/RLIRohingyaPhonetic-arm64x.dll' }
         run: |
           bash windows/build.sh
           cd windows/out && sha256sum *.dll *.exe
@@ -81,4 +113,5 @@ jobs:
     steps:
       - name: Remove the measuring build from the run's cache
         env: { GH_TOKEN: '${{ github.token }}' }
-        run: gh cache delete 'candidate-${{ github.run_id }}-${{ github.run_attempt }}' --repo '${{ github.repository }}' || true
+        run: |
+          for k in candidate forwarder; do gh cache delete "$k-${{ github.run_id }}-${{ github.run_attempt }}" --repo '${{ github.repository }}' || true; done
