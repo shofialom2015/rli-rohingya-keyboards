@@ -86,7 +86,11 @@ jobs:
           ls -l "$HOME/Library/Keyboard Layouts" /Library/LaunchAgents/com.shofialom.RLIRohingyaPhonetic.enable.plist "/Library/Application Support/Rohingya Phonetic Keyboard"
           ls "/Library/Keyboard Layouts" "/Library/Input Methods" 2>&1 || true
           pgrep -fl "System Settings" || echo "System Settings not opened"
+      - name: 'Real typing: the keyboard is selected and four keys are pressed in TextEdit'
+        working-directory: desktop/mac
+        run: bash test/typing-test.sh
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: mac-installer-${{ matrix.os }}
           path: desktop/mac/build/Rohingya-Phonetic-Keyboard-*-macOS.pkg
