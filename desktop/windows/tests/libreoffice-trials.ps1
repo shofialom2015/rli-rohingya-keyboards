@@ -17,6 +17,14 @@ public static class Keys7 {
   [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
   [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
   [DllImport("user32.dll")] static extern bool BringWindowToTop(IntPtr h);
+  [StructLayout(LayoutKind.Sequential)] struct GUI { public int size; public uint flags; public IntPtr active, focus, capture, menu, move, caret; public RECT box; }
+  [DllImport("user32.dll")] static extern bool GetGUIThreadInfo(uint thread, ref GUI g);
+  // the window that receives the keys in the program in front; empty when none does
+  public static string Focus() {
+    var g = new GUI(); g.size = Marshal.SizeOf(typeof(GUI)); uint pid;
+    if (!GetGUIThreadInfo(GetWindowThreadProcessId(GetForegroundWindow(), out pid), ref g) || g.focus == IntPtr.Zero) return "";
+    var c = new StringBuilder(100); GetClassNameW(g.focus, c, 100); return c + " " + g.focus.ToInt64().ToString("X");
+  }
   [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int how);
   [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowTextW(IntPtr h, StringBuilder s, int n);
@@ -109,7 +117,10 @@ function OfficeIds { [uint32[]]@(Get-Process soffice.bin, soffice -ErrorAction S
 function OfficeFront($title) {
   foreach ($try in 1..6) {
     $h = [Keys7]::Find((OfficeIds), $title)
-    if ($h -ne [IntPtr]::Zero -and [Keys7]::ToFront($h)) { return }
+    if ($h -ne [IntPtr]::Zero -and [Keys7]::ToFront($h)) {
+      foreach ($wait in 1..15) { $script:focus = [Keys7]::Focus(); if ($script:focus) { return }; Start-Sleep -Milliseconds 200 }
+      throw "the window of LibreOffice ($title) is in front for 3 seconds and no part of it takes the keys"
+    }
     Start-Sleep -Milliseconds 700
   }
   throw "the window of LibreOffice ($title) is not in front; its windows: $([Keys7]::WindowsOf((OfficeIds)))"
@@ -189,6 +200,7 @@ function RunCases($letter) {
         & $places[$place].begin
         & $cases[$name]
         if ($r -eq 1) { Start-Sleep -Milliseconds 400; Pic "$place-$id" }
+        $after = [Keys7]::Focus()
         & $places[$place].finish
         $lines = LO read
         $got = (@($lines | Where-Object { $_ -like 'STORED*' } | ForEach-Object { $_.Substring(6).Trim() }) -join ' / ')
@@ -197,7 +209,7 @@ function RunCases($letter) {
         Say "RESULT $place $name run $r | $(if ($ok) { 'PASS' } else { 'FAIL' }) | stored [$got]$(if (-not $ok) { " reference [$($reference[$name])]" })"
         if ($r -eq 1 -or -not $ok) { foreach ($l in @($lines | Where-Object { $_ -notlike 'STORED*' })) { Say "   $place $id run $r | $l" } }
         if ($r -eq 1) { Say "   $place $id run $r | $((LO fonts) -join ' ')" }
-        if (-not $ok) { Say "   record $place $id run $r | $(RecSince $c0)"; FindPlace }
+        if (-not $ok) { Say "   keys went to [$($script:focus)] at the start, [$after] at the end | in front: $([Keys7]::Front())"; Say "   record $place $id run $r | $(RecSince $c0)"; FindPlace }
       } catch {
         $script:notMade++
         Say "RESULT $place $name run $r | NOT MADE | $($_.Exception.Message) | in front: $([Keys7]::Front())"
@@ -210,7 +222,41 @@ function RunCases($letter) {
   try { FindPlace } catch { Say "   keyboard place not found again: $($_.Exception.Message)" }
  }
 }
+# LibreOffice is asked to close without waiting for its answer (the answer never comes once it has closed: run
+# 53205459799 stopped there), and what is left of it after a moment is ended
+function QuitOffice {
+  Start-Process $python -ArgumentList "`"$Helper`"", 'quit' -WindowStyle Hidden
+  Start-Sleep -Seconds 8
+  Get-Process soffice.bin, soffice, python -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+  Start-Sleep -Seconds 2
+}
+function StartOffice { Start-Process (Join-Path $program 'soffice.exe') -ArgumentList '--norestore', '--nologo', '--accept=socket,host=localhost,port=2002;urp;'; Start-Sleep -Seconds 15 }
+
+# LibreOffice freshly started: from which key on does a keyboard write its own letters? K is pressed eight times, one
+# second apart. Three ways a person comes to it, the same for Rohingya and for Windows' own Arabic keyboard.
+function FreshStart($keyboard, $letter) {
+  foreach ($way in 'document made after the keyboard was switched on', 'document open, keyboard switched on in Notepad', 'document open, keyboard switched on in it') {
+    foreach ($r in 1..3) {
+      try {
+        QuitOffice; FindPlace; Sw 'english'; StartOffice
+        $c0 = RecCount
+        if ($way -like 'document open*') { LO new writer | Out-Null; Start-Sleep -Milliseconds 900; OfficeFront 'Writer' }
+        if ($way -notlike '*in it') { NoteFront; Sw $keyboard }
+        if ($way -like 'document made*') { LO new writer | Out-Null; Start-Sleep -Milliseconds 900 }
+        OfficeFront 'Writer'
+        if ($way -like '*in it') { Sw $keyboard }
+        foreach ($i in 1..8) { K 'k' 1000 }
+        $got = (@((LO read) | Where-Object { $_ -like 'STORED*' } | ForEach-Object { $_.Substring(6).Trim() }) -join ' / ')
+        $right = @($got -split ' ' | Where-Object { $_ -eq $letter }).Count
+        Say "FRESH START $keyboard | $way | run $r | $right of 8 | stored [$got]"
+        if ($right -ne 8) { Say "   record | $(RecSince $c0)" }
+      } catch { Say "FRESH START $keyboard | $way | run $r | NOT MADE | $($_.Exception.Message)" }
+    }
+  }
+  try { FindPlace } catch { Say "   keyboard place not found again: $($_.Exception.Message)" }
+}
 RunCases 'R'
+FreshStart 'rohingya' '10D11'
 # Windows' own Arabic keyboard is added only now, so that the Rohingya cases ran on the machine as Setup leaves it
 try {
   Sw 'english'
@@ -220,6 +266,7 @@ try {
   Say "language list with Arabic: $((Get-WinUserLanguageList | ForEach-Object { $_.LanguageTag + ' ' + ($_.InputMethodTips -join ',') }) -join ' ; ')"
   FindRound
   RunCases 'A'
+  FreshStart 'arabic' '0646'
 } catch { Say "ARABIC CASES: NOT MADE ($($_.Exception.Message))" }
 
 # ---------------- the same words put in by LibreOffice itself, no keyboard involved: what LibreOffice alone does with them
@@ -251,15 +298,6 @@ foreach ($kind in 'writer', 'calc', 'impress') {
 
 # ---------------- the font LibreOffice falls back to, and whether its own replacement table (Tools, Options, Fonts)
 # turns that into the keyboard's font. The table is read when LibreOffice starts, so it is started again.
-# LibreOffice is asked to close without waiting for its answer (the answer never comes once it has closed: run
-# 53205459799 stopped there), and what is left of it after a moment is ended
-function QuitOffice {
-  Start-Process $python -ArgumentList "`"$Helper`"", 'quit' -WindowStyle Hidden
-  Start-Sleep -Seconds 8
-  Get-Process soffice.bin, soffice, python -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
-  Start-Sleep -Seconds 2
-}
-function StartOffice { Start-Process (Join-Path $program 'soffice.exe') -ArgumentList '--norestore', '--nologo', '--accept=socket,host=localhost,port=2002;urp;'; Start-Sleep -Seconds 15 }
 try {
   foreach ($l in (LO fontorder 'RLI Sans,Sans Serif Collection,Arial')) { Say $l }
   foreach ($l in (LO replace 'Sans Serif Collection = RLI Sans')) { Say "ROUTE replacement table | $l" }
