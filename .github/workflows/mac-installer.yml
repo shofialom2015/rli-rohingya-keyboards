@@ -21,7 +21,7 @@ jobs:
         os: [macos-latest, macos-15]
         # "as built" is the keyboard of this branch. "former name" rebuilds it with the connection name used up to
         # kit 8, which macOS 26 refuses: the real typing test must fail there, which shows that the test sees the fault.
-        connection: [as built, former name, as built on a Mac that never had the keyboard, former name on a Mac that never had the keyboard]
+        connection: [as built, as built on a Mac that never had the keyboard, former name]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:

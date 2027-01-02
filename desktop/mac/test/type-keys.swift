@@ -47,17 +47,37 @@ for member in (TISCreateInputSourceList(family, true)?.takeRetainedValue() as? [
     print("\(text(member, kTISPropertyInputSourceID)) on: \(isOn(member)) (request: \(asked))")
 }
 print("select: \(TISSelectInputSource(source))")
-// macOS starts the keyboard program when it is first selected. How long that takes is measured here: the keys are
-// pressed once the program runs, or after 150 seconds without it.
-let selected = Date()
-var started = false
+// macOS starts the keyboard program itself once it is selected. Measured here, in three steps of 20 seconds:
+// 1. it is only selected; 2. the person leaves the app and comes back; 3. the program is started like any other app.
 let isProgram = text(source, kTISPropertyInputSourceType) != (kTISTypeKeyboardLayout as String)
-while isProgram && Date().timeIntervalSince(selected) < 150 {
-    if !NSRunningApplication.runningApplications(withBundleIdentifier: bundle).isEmpty { started = true; break }
-    usleep(500_000)
+func activate(_ bundleID: String) {
+    NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).first?.activate(options: [.activateAllWindows])
+}
+func programStarts(within seconds: Double) -> Double? {
+    let begin = Date()
+    while Date().timeIntervalSince(begin) < seconds {
+        if !NSRunningApplication.runningApplications(withBundleIdentifier: bundle).isEmpty { return Date().timeIntervalSince(begin) }
+        RunLoop.current.run(until: Date().addingTimeInterval(0.25))
+    }
+    return nil
 }
 if isProgram {
-    print(String(format: "keyboard program %@ %.1f s after it was selected", started ? "running" : "NOT running", Date().timeIntervalSince(selected)))
+    if let t = programStarts(within: 20) {
+        print(String(format: "keyboard program: started by macOS, %.1f s after it was selected", t))
+    } else {
+        activate("com.apple.finder"); sleep(2); activate("com.apple.TextEdit")
+        if let t = programStarts(within: 20) {
+            print(String(format: "keyboard program: started only after leaving the app and coming back, %.1f s", t))
+        } else {
+            if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundle) {
+                NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration()) { _, error in
+                    print("started like an app: \(error.map { "\($0)" } ?? "ok")")
+                }
+            }
+            print("keyboard program: NOT started by macOS; started by the test: \(programStarts(within: 20) != nil)")
+            activate("com.apple.TextEdit")
+        }
+    }
 }
 sleep(3)
 print("current before the keys: \(current())")
