@@ -9,19 +9,32 @@ swiftc -O "$H/type-keys.swift" -o /tmp/type-keys || exit 1
 START=$(date "+%Y-%m-%d %H:%M:%S")
 fail=0
 
-run() {   # run <input source id> <file>
-  : > "$2"
-  open -a TextEdit "$2"; sleep 6
+run() {   # run <input source id> <file> [key codes]
+  local source=$1 file=$2; shift 2
+  : > "$file"
+  open -a TextEdit "$file"; sleep 6
   date "+%H:%M:%S keys start"
-  /tmp/type-keys "$1"; echo "type-keys exit: $?"
+  /tmp/type-keys "$source" "$@"; echo "type-keys exit: $?"
   date "+%H:%M:%S keys done"
   osascript -e 'quit app "TextEdit"' >/dev/null 2>&1 || pkill -x TextEdit; sleep 2
-  printf 'typed text, code points: '; python3 -c 'import sys; print(" ".join("U+%04X" % ord(c) for c in open(sys.argv[1], encoding="utf-8").read()))' "$2"
+  printf 'typed text, code points: '; python3 -c 'import sys; print(" ".join("U+%04X" % ord(c) for c in open(sys.argv[1], encoding="utf-8").read()))' "$file"
 }
 
 echo "== control: U.S. layout"
 run com.apple.keylayout.US /tmp/typing-control.txt
 if [ "$(cat /tmp/typing-control.txt)" = "asdf" ]; then echo "control: PASS"; else echo "control: FAIL (this machine did not take the test's key presses; the result below says nothing)"; fail=2; fi
+
+# The plain layout, selected like Urdu or Arabic: S A D space (a word with a vowel sign ending in Dha: Sakin is added),
+# then S D space (no vowel sign: no Sakin), in a real app.
+echo "== plain layout: automatic Sakin in a real app"
+run layout:org.rohingyalanguageinstitute.keyboardlayout.rli-rohingya-phonetic /tmp/typing-layout.txt 1 0 2 49 1 2 49
+python3 - /tmp/typing-layout.txt <<'P' || fail=1
+import sys
+text = open(sys.argv[1], encoding="utf-8").read()
+want = "\U00010D0F\U00010D1D\U00010D0A\U00010D22 \U00010D0F\U00010D0A "
+print("plain layout typing: %s" % ("PASS" if text == want else "FAIL, expected " + " ".join("U+%04X" % ord(c) for c in want)))
+sys.exit(0 if text == want else 1)
+P
 
 echo "== Rohingya Phonetic"
 # GitHub's test Macs cannot answer Apple's "Allow ... to enable ...?" question, so there (and only there) the

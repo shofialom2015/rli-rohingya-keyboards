@@ -1,5 +1,5 @@
-// Types four keys (A S D F) into the front window of TextEdit with one keyboard selected, then saves the document.
-// Usage: type-keys <input source id>
+// Presses keys in the front window of TextEdit with one keyboard selected, then saves the document.
+// Usage: type-keys <input source id | layout:<bundle id of a plain layout>> [key codes, default 0 1 2 3 = A S D F]
 // Prints the keyboard macOS reports as current before and after the keys, so the log shows whether it stayed selected.
 import Carbon
 import Cocoa
@@ -20,9 +20,13 @@ func press(_ code: CGKeyCode, command: Bool = false) {
     }
 }
 
-guard CommandLine.arguments.count == 2 else { print("usage: type-keys <input source id>"); exit(2) }
+guard CommandLine.arguments.count >= 2 else { print("usage: type-keys <input source id> [key codes]"); exit(2) }
 let wanted = CommandLine.arguments[1]
-let filter = [kTISPropertyInputSourceID as String: wanted] as CFDictionary
+let codes = CommandLine.arguments.dropFirst(2).compactMap { CGKeyCode($0) }
+// macOS names a plain layout "<bundle id>.keylayout.<name>", so a layout is looked up by its bundle id.
+let filter = (wanted.hasPrefix("layout:")
+    ? [kTISPropertyBundleID as String: String(wanted.dropFirst(7))]
+    : [kTISPropertyInputSourceID as String: wanted]) as CFDictionary
 guard let source = (TISCreateInputSourceList(filter, true)?.takeRetainedValue() as? [TISInputSource])?.first else {
     print("not listed by macOS: \(wanted)"); exit(3)
 }
@@ -47,14 +51,17 @@ print("select: \(TISSelectInputSource(source))")
 // pressed once the program runs, or after 150 seconds without it.
 let selected = Date()
 var started = false
-while Date().timeIntervalSince(selected) < 150 {
+let isProgram = text(source, kTISPropertyInputSourceType) != (kTISTypeKeyboardLayout as String)
+while isProgram && Date().timeIntervalSince(selected) < 150 {
     if !NSRunningApplication.runningApplications(withBundleIdentifier: bundle).isEmpty { started = true; break }
     usleep(500_000)
 }
-print(String(format: "keyboard program %@ %.1f s after it was selected", started ? "running" : "NOT running", Date().timeIntervalSince(selected)))
+if isProgram {
+    print(String(format: "keyboard program %@ %.1f s after it was selected", started ? "running" : "NOT running", Date().timeIntervalSince(selected)))
+}
 sleep(3)
 print("current before the keys: \(current())")
-for code: CGKeyCode in [0, 1, 2, 3] { press(code) }   // A S D F by position
+for code in (codes.isEmpty ? [0, 1, 2, 3] : codes) { press(code) }   // by position
 sleep(1)
 print("current after the keys: \(current())")
 press(1, command: true)                               // Command+S
