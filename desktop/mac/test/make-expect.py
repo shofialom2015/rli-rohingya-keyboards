@@ -93,7 +93,8 @@ for code, (p, s, _) in L.items():
     ]
 for i, k in enumerate([82, 83, 84, 85, 86, 87, 88, 89, 91, 92]):
     out += [[[[k, 0]], chr(0x10D30 + i)], [[[k, OPTION]], str(i)]]
-# Automatic Sakin built into the layout: every letter, then space (Sakin rule), and some longer words
+# Automatic Sakin built into the layout (only in a word with a vowel sign): every letter alone and after the vowel A,
+# then space, and some longer words
 TAKES = {
     0x10D01,
     0x10D02,
@@ -111,31 +112,37 @@ TAKES = {
     0x10D17,
     0x10D19,
 }
+A, VOWEL_A = MACK['KeyA'], '\U00010d1d'
 for code, (p, s, _) in L.items():
     for mods, ch in ((0, p), (SHIFT, s)):
         if ch and 0x10D00 <= ord(ch) <= 0x10D1B:
-            out.append([[[MACK[code], mods], [49, 0]], ch + ('\U00010d22' if ord(ch) in TAKES else '') + ' '])
-B, V, E, Q, PERIOD = MACK['KeyB'], MACK['KeyV'], MACK['KeyE'], MACK['KeyQ'], MACK['Period']
+            k = MACK[code]
+            out.append([[[k, mods], [49, 0]], ch + ' '])  # no vowel sign in the word: no Sakin
+            out.append([[[A, 0], [k, mods], [49, 0]], VOWEL_A + ch + (SAKIN if ord(ch) in TAKES else '') + ' '])
+B, V, TELA_KEY, SAKIN_KEY, PERIOD = MACK['KeyB'], MACK['KeyV'], MACK['KeyF'], MACK['KeyS'], MACK['Period']
+AB = VOWEL_A + '\U00010d01'
 out += [
-    [[[B, 0], [V, SHIFT], [49, 0]], '\U00010d01\U00010d27\U00010d22 '],  # Ba Thossi space -> Sakin
-    [[[B, 0], [E, SHIFT], [49, 0]], '\U00010d01\U00010d25 '],  # Ba Tela space -> no Sakin
-    [[[B, 0], [Q, SHIFT], [49, 0]], '\U00010d01\U00010d22 '],  # Sakin typed by hand: not doubled
-    [[[B, 0], [PERIOD, 0]], '\U00010d01\U00010d22\u06d4'],  # full stop ends the word
-    [[[B, 0], [49, 0], [49, 0]], '\U00010d01\U00010d22  '],
-]  # second space plain
-# The Sakin key (Shift+Q) types a Sakin wherever it is pressed
+    [[[A, 0], [B, 0], [V, SHIFT], [49, 0]], AB + '\U00010d27' + SAKIN + ' '],  # Thossi -> Sakin
+    [[[A, 0], [B, 0], [TELA_KEY, SHIFT], [49, 0]], AB + '\U00010d25 '],  # Tela -> no Sakin
+    [[[A, 0], [B, 0], [SAKIN_KEY, SHIFT], [49, 0]], AB + SAKIN + ' '],  # typed by hand: not doubled
+    [[[A, 0], [B, 0], [PERIOD, 0]], AB + SAKIN + '\u06d4'],  # full stop ends the word
+    [[[A, 0], [B, 0], [49, 0], [49, 0]], AB + SAKIN + '  '],  # second space plain
+    [[[A, 0], [49, 0], [B, 0], [49, 0]], VOWEL_A + ' \U00010d01 '],  # the vowel belongs to the word before
+]
+# The Sakin key (Shift+S) types a Sakin wherever it is pressed
 for code, (p, s, _) in L.items():
     for mods, ch in ((0, p), (SHIFT, s)):
         if ch and 0x10D00 <= ord(ch) <= 0x10D1B:
-            out.append([[[MACK[code], mods], [Q, SHIFT]], ch + SAKIN])
-            out.append([[[MACK[code], mods], [V, SHIFT], [Q, SHIFT]], ch + '\U00010d27' + SAKIN])
+            k = MACK[code]
+            out.append([[[k, mods], [SAKIN_KEY, SHIFT]], ch + SAKIN])
+            out.append([[[k, mods], [V, SHIFT], [SAKIN_KEY, SHIFT]], ch + '\U00010d27' + SAKIN])
             # typed by hand after one of the 13: no automatic Sakin is added on top at the space
-            out.append([[[MACK[code], mods], [Q, SHIFT], [49, 0]], ch + SAKIN + ' '])
+            out.append([[[A, 0], [k, mods], [SAKIN_KEY, SHIFT], [49, 0]], VOWEL_A + ch + SAKIN + ' '])
 out += [
-    [[[B, 0], [Q, SHIFT], [Q, SHIFT]], '\U00010d01' + SAKIN + SAKIN],  # pressed twice: twice
-    [[[B, 0], [E, SHIFT], [Q, SHIFT]], '\U00010d01\U00010d25' + SAKIN],  # after a tone mark
-    [[[Q, SHIFT], [49, 0]], SAKIN + ' '],  # start of the line
-    [[[B, 0], [49, 0], [Q, SHIFT]], '\U00010d01' + SAKIN + ' ' + SAKIN],
-]  # after a space
+    [[[B, 0], [SAKIN_KEY, SHIFT], [SAKIN_KEY, SHIFT]], '\U00010d01' + SAKIN + SAKIN],  # pressed twice: twice
+    [[[B, 0], [TELA_KEY, SHIFT], [SAKIN_KEY, SHIFT]], '\U00010d01\U00010d25' + SAKIN],  # after a tone mark
+    [[[SAKIN_KEY, SHIFT], [49, 0]], SAKIN + ' '],  # start of the line
+    [[[A, 0], [B, 0], [49, 0], [SAKIN_KEY, SHIFT]], AB + SAKIN + ' ' + SAKIN],  # after a space
+]
 json.dump(out, open(sys.argv[1], 'w', encoding='utf-8'), ensure_ascii=False)
 print(len(out), 'expected key sequences')

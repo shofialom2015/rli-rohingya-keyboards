@@ -252,6 +252,18 @@ NewBox 'empty line' $five 0 { Toggle; Keys 'kitab' }
 NewBox 'after English' "0061 0062 0020 $five" 3 { Keys 'ab '; Toggle; Keys 'kitab' }
 NewBox 'under a line of Arabic and English' "0643 062A 0627 0628 0020 0061 0062 000A $five" 8 { [void](Ask 'arabic new'); $y = ((Ask 'read new') -split '\|')[1].Trim() -split ' '; Toggle; Keys 'kitab'; ($y[0..6] -join ' ') }
 Say "NEWBOX record | $(if (Test-Path $tf) { @(Get-Content $tf | Where-Object { $_ -match ' rich-order ' } | Select-Object -Last 4 | ForEach-Object { ($_ -split ' ', 2)[1] }) -join '; ' } else { 'no record file' })"
+# The four keys that moved in the locked design: Sakin on Shift+S, Tela on Shift+F, nothing on Shift+Q and Shift+E.
+$marks = 0; $tried = 0
+foreach ($run in 1..5) {
+  try {
+    BoxFront; [void](Ask 'clear'); [void](Ask 'focus edit'); Keys 'k'; Start-Sleep -Milliseconds 400
+    if ((Ask 'read edit') -notmatch '10D11') { Toggle; [void](Ask 'clear'); Keys 'k' }
+    foreach ($v in 0x53, 0x46, 0x51, 0x45) { Chord @(0x10) $v 300 }
+    Start-Sleep -Milliseconds 300; $got = ((Ask 'read edit') -split '\|')[0].Trim(); $tried++; if ($got -eq '10D11 10D22 10D25') { $marks++ }
+    Say "SHIFT KEYS | run $run | $(if ($got -eq '10D11 10D22 10D25') { 'RIGHT' } else { 'WRONG' }) | Ka, Shift+S, Shift+F, Shift+Q, Shift+E gave [$got]"
+  } catch { Say "SHIFT KEYS | run $run | NOT MADE: $($_.Exception.Message) | in front: $([AB]::Front())" }
+}
+Say "SHIFT KEYS SUM | right $marks of $tried made"
 # Switched off by the person, the keyboard stays off: English typed for about four seconds after Windows+Space, in the box
 # beside it, and no letter may come out Rohingya. (Once on Windows on Arm the second letter did, 2 Jan 2027.)
 $stays = 0; $tried = 0

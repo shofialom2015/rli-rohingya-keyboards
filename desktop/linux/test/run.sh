@@ -12,16 +12,16 @@ ibus-daemon -r -n test --panel=disable --emoji-extension=disable >/tmp/ibusd.log
 ibus engine rli-rohingya; echo "engine: $(ibus engine)"
 "${PY:-python3}" "$D/test/app.py" "$OUT" & AP=$!; sleep 2
 X=xdotool; $X windowfocus --sync "$($X search --onlyvisible --name RLITEST | head -1)"; $X key --delay 80 x; sleep 0.5; echo "after x: $(cat $OUT)"
-$X key --delay 80 b space          # Ba + space -> Ba Sakin space (automatic Sakin)
-$X key --delay 80 shift+q m shift+q b shift+q shift+q space   # Sakin key: types wherever pressed: after space, after Ma, after Ba, twice
-$X key --delay 80 k a shift+e      # Ka, vowel A, Tela (Shift+E)
+$X key --delay 80 a b space        # vowel A, Ba + space -> Sakin added after Ba (automatic Sakin)
+$X key --delay 80 shift+s m shift+s b shift+s shift+s space   # Sakin key: types wherever pressed: after space, after Ma, after Ba, twice
+$X key --delay 80 k a shift+f      # Ka, vowel A, Tela (Shift+F)
 $X key --delay 80 space shift+u    # space; Shift+U types nothing
 $X keydown ISO_Level3_Shift key 1 keyup ISO_Level3_Shift   # AltGr+1 -> English 1
 $X keydown ISO_Level3_Shift key shift+bracketleft keyup ISO_Level3_Shift   # AltGr+Shift+[ -> {
-$X key --delay 80 bracketleft      # [ key types ] (mirrored like Urdu)
-$X key --delay 80 3 period s Return   # Rohingya 3, full stop, Sa, Enter -> Sakin added before Enter
+$X key --delay 80 bracketleft      # [ key types ] (mirrored)
+$X key --delay 80 3 period a s Return   # Rohingya 3, full stop, vowel A, Sa, Enter -> Sakin added before Enter
 $X key --delay 80 KP_7               # number pad 7 (Num Lock on) -> Rohingya 7
-WANT=$(printf '\U00010D10\U00010D01\U00010D22 \U00010D22\U00010D14\U00010D22\U00010D01\U00010D22\U00010D22 \U00010D11\U00010D1D\U00010D25 1{]\U00010D33\u06D4\U00010D0F\U00010D22\U00010D37')
+WANT=$(printf '\U00010D10\U00010D1D\U00010D01\U00010D22 \U00010D22\U00010D14\U00010D22\U00010D01\U00010D22\U00010D22 \U00010D11\U00010D1D\U00010D25 1{]\U00010D33\u06D4\U00010D1D\U00010D0F\U00010D22\U00010D37')
 WORDS="$D/../../engine-rust/rsk-core/data/words.txt"
 if [ -s "$WORDS" ]; then   # word suggestions (only when the word list is built in; the public source has none)
   $X key --delay 120 space k Up Right Return   # K, Up arrow into the row, Right to the 2nd word, Enter picks it

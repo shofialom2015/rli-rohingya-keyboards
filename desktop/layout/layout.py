@@ -1,4 +1,5 @@
-"""RLI Rohingya Phonetic: computer layout 1.0 (frozen 19 Dec 2026).
+"""RLI Rohingya Phonetic: computer layout of 29 Dec 2026 (Sakin on Shift+S and Tela on Shift+F;
+layout 1.0 of 19 Dec 2026 had them on Shift+Q and Shift+E).
 Designed, developed, and built by Shofi Alom, Founder of the Rohingya Language Institute.
 
 Reads layoutD.json (the frozen layout; its SHA-256 fingerprint is checked below) and writes
@@ -16,9 +17,9 @@ import json
 import os
 
 H = os.path.dirname(os.path.abspath(__file__))
-LAYOUT_SHA256 = '0ecf8692556ca15413a6cafd05b41dfb4bcf5f76b12b91b1ca8606c2264d41ac'
+LAYOUT_SHA256 = '057542dfa9205d3ab17307299734170541a9c6d32572b6b8b265c285d8aaa79f'
 raw = open(os.path.join(H, 'layoutD.json'), 'rb').read()
-assert hashlib.sha256(raw).hexdigest() == LAYOUT_SHA256, 'layoutD.json is not the frozen layout 1.0'
+assert hashlib.sha256(raw).hexdigest() == LAYOUT_SHA256, 'layoutD.json is not the frozen layout'
 D = json.loads(raw)
 
 # event.code -> (id used by gen.py, English label)

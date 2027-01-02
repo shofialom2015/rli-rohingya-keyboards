@@ -22,7 +22,7 @@ reference is in [`docs/layout.md`](../docs/layout.md).
 | Brackets | Mirrored, as in Urdu, so they display correctly in right-to-left text. |
 | AltGr / Option | Types the ordinary US English character of the key, with or without Shift. The grave key types English only. |
 | Automatic Sakin | Added at the end of a word (space, Enter or punctuation) after the 15 letters that take Sakin: Ba, Pa, Tha, Ta, Ha, Kha, Fa, Dha, Sa, Sha, Ga, La, Wa, Kinna Wa and Kinna Ya. Never after the other 13 letters, and never when a tone mark is on the letter. |
-| Sakin key | Shift+Q types a Sakin wherever it is pressed, like every other mark. |
+| Sakin key | Shift+S types a Sakin wherever it is pressed, like every other mark. |
 | Marks | Any other mark may follow any letter, in any order. |
 | Hidden characters | None. No direction marks, Tatweel, ZWJ or ZWNJ are ever added. |
 | Two hyphens | `--` becomes a long dash (—). |
