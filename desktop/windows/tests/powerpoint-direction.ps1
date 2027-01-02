@@ -113,7 +113,7 @@ function TryTags($when, $tags) {
   }
 }
 Add-Type -AssemblyName sysglobl
-function Define($name, $kind, $specific) {
+function MakeKnown($name, $kind, $specific) {
   try {
     $b = New-Object Globalization.CultureAndRegionInfoBuilder $name, ([Globalization.CultureAndRegionModifiers]$kind)
     $b.LoadDataFromCultureInfo((New-Object Globalization.CultureInfo $name))
@@ -131,7 +131,7 @@ function Define($name, $kind, $specific) {
 $tags = 'rhg-Rohg-001', 'rhg-Rohg', 'rhg-Zzzz-001', 'rhg-Zzzz', 'rhg'
 TryTags 'Windows as it is' $tags
 $pres.Saved = -1; try { $pp.Quit() } catch { }; Start-Sleep -Seconds 3; Get-Process POWERPNT -ErrorAction SilentlyContinue | Stop-Process -Force
-Define 'rhg-Rohg-001' 'None' ''; Define 'rhg-Rohg' 'Neutral' 'rhg-Rohg-001'; Define 'rhg-Zzzz-001' 'None' ''; Define 'rhg-Zzzz' 'Neutral' 'rhg-Zzzz-001'
+MakeKnown 'rhg-Rohg-001' 'None' ''; MakeKnown 'rhg-Rohg' 'Neutral' 'rhg-Rohg-001'; MakeKnown 'rhg-Zzzz-001' 'None' ''; MakeKnown 'rhg-Zzzz' 'Neutral' 'rhg-Zzzz-001'
 $pres = StartPowerPoint
 TryTags 'Rohingya known to Windows' $tags
 $pres.Saved = -1; try { $pp.Quit() } catch { }; Get-Process POWERPNT -ErrorAction SilentlyContinue | Stop-Process -Force
