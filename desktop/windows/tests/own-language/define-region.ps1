@@ -3,10 +3,10 @@
 # "which language is this keyboard's lent number" with the region-level entry. Made with Windows' own builder (administrator).
 # The language-level definition of rhg-Zzzz must not stand beside it: that one turns the answer into English.
 # Made while the language stands in the list: Windows then counts the tag as known, and the definition replaces its empty one.
-param([switch]$Out, [string]$Name = 'rhg-Zzzz-001', [string]$Kind = 'Replacement', [string]$Specific, [string]$Scripts)
+param([switch]$Out, [string]$Name = 'rhg-Zzzz-001', [string]$Kind = 'Replacement', [string]$Specific, [string]$Scripts, [string]$Parent)
 Add-Type -AssemblyName sysglobl
 try {
-  if ($Out) { [Globalization.CultureAndRegionInfoBuilder]::Unregister($Name); "REGION | [$Name] taken out"; exit 0 }
+  if ($Out) { foreach ($n in $Name -split '\+') { [Globalization.CultureAndRegionInfoBuilder]::Unregister($n); "REGION | [$n] taken out" }; exit 0 }
   $b = New-Object Globalization.CultureAndRegionInfoBuilder $Name, ([Globalization.CultureAndRegionModifiers]$Kind)
   $b.LoadDataFromCultureInfo((New-Object Globalization.CultureInfo $Name))
   if ($Kind -eq 'None') {          # an addition at region level needs a region of its own: World
@@ -23,6 +23,8 @@ try {
   $t = ([regex]'</msLocale:unicodeRanges>').Replace($t, '<msLocale:layoutProgress type="horizontalRightToLeft" /></msLocale:unicodeRanges>', 1)
   # a language-level definition names its region-level one; without it Windows has no answer for the lent number
   if ($Specific) { $t = [regex]::Replace($t, '\s*<msLocale:specificCultureName type="[^"]*" />', ''); $t = ([regex]'(<msLocale:cultureAndRegionModifier type="neutral" />)').Replace($t, ('$1<msLocale:specificCultureName type="' + $Specific + '" />'), 1) }
+  # a region level counts as a child of the language level that it names as its parent, and Windows then refuses to take that one out first
+  if ($Parent) { $t = [regex]::Replace($t, '<msLocale:parentName type="[^"]*" />', ('<msLocale:parentName type="' + $Parent + '" />')) }
   # the scripts the language is written in, as Windows reports them to programs
   if ($Scripts) {
     $t = [regex]::Replace($t, '(?s)<msLocale:scripts>.*?</msLocale:scripts>|<msLocale:scripts />', '')
