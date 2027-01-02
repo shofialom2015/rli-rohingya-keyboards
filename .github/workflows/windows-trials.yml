@@ -65,7 +65,7 @@ jobs:
         run: |
           mkdir -p candidate/out candidate/tests
           cp desktop/windows/out/*-Windows-Setup.exe desktop/windows/out/fontroute.exe candidate/out/
-          cp desktop/windows/tests/word-trials.ps1 desktop/windows/tests/ab-probe.ps1 desktop/windows/tests/office-trials.ps1 desktop/windows/tests/font-route.ps1 candidate/tests/
+          cp desktop/windows/tests/word-trials.ps1 desktop/windows/tests/ab-probe.ps1 desktop/windows/tests/office-trials.ps1 desktop/windows/tests/font-route.ps1 desktop/windows/tests/arabic-first.ps1 candidate/tests/
       - uses: actions/cache/save@v4
         with: { path: candidate, key: 'candidate-${{ github.run_id }}-${{ github.run_attempt }}', enableCrossOsArchive: true }
   word:
@@ -106,8 +106,25 @@ jobs:
         run: |
           $setup = Get-ChildItem candidate\out -Filter '*-Windows-Setup.exe' | Select-Object -First 1
           & candidate\tests\ab-probe.ps1 -Setup $setup.FullName -Only ${{ matrix.part }}
+  before:
+    # Another right-to-left language is in Windows' list before Setup runs.
+    name: ${{ matrix.first }} before Setup on ${{ matrix.os }}
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix: { os: [windows-2025, windows-11-arm], first: [ar-SA, ur-PK] }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/cache/restore@v4
+        with: { path: candidate, key: 'candidate-${{ github.run_id }}-${{ github.run_attempt }}', enableCrossOsArchive: true, fail-on-cache-miss: true }
+      - name: Install and type
+        shell: powershell
+        run: |
+          $setup = Get-ChildItem candidate\out -Filter '*-Windows-Setup.exe' | Select-Object -First 1
+          & candidate\tests\arabic-first.ps1 -Setup $setup.FullName -First ${{ matrix.first }}
   tidy:
-    needs: [word, boxes]
+    needs: [word, boxes, before]
     if: always()
     runs-on: ubuntu-24.04
     permissions: { actions: write }

@@ -95,6 +95,11 @@ static DWORD get_dword(HKEY root, const wchar_t *key, const wchar_t *name) {
   if (RegGetValueW(root, key, name, RRF_RT_REG_DWORD, nullptr, &v, &sz) != ERROR_SUCCESS) return 0;
   return v;
 }
+// Setup's entry that runs this helper at each sign-in. Only a plain "not there" counts as gone.
+static bool starts_at_sign_in() {
+  return RegGetValueW(HKEY_LOCAL_MACHINE, L"Software\\Microsoft\\Windows\\CurrentVersion\\Run", L"RLI Rohingya Phonetic",
+                      RRF_RT_ANY, nullptr, nullptr, nullptr) != ERROR_FILE_NOT_FOUND;
+}
 static void set_dword(const wchar_t *name, DWORD v) {
   HKEY k;
   if (RegCreateKeyExW(HKEY_CURRENT_USER, KEY, 0, nullptr, 0, KEY_SET_VALUE, nullptr, &k, nullptr) == ERROR_SUCCESS) {
@@ -102,12 +107,12 @@ static void set_dword(const wchar_t *name, DWORD v) {
   }
 }
 
-// ---- Ctrl+Shift belongs to the line direction, as on a computer with Arabic or Urdu ----
+// ---- Ctrl+Shift belongs to the line direction ----
 // Since 2.0.4 the keyboard sits under English (United States), next to the US keyboard. Windows' "switch keyboard
 // layout" shortcut (Ctrl+Shift by default) then flips between the two English keyboards, so Ctrl+Right Shift, the
 // shortcut that starts a line from the right in Word, Notepad and text boxes, also switched the keyboard back to US
-// (real PC, 22 Dec 2026: Word received English letters). With Arabic or Urdu, a language of its own with one
-// keyboard, the shortcut has nothing to flip. So this person's "switch keyboard layout" shortcut is set to none;
+// (real PC, 22 Dec 2026: Word received English letters). For a language of its own with one keyboard, the
+// shortcut has nothing to flip. So this person's "switch keyboard layout" shortcut is set to none;
 // Windows key + Space still switches. The earlier setting is kept and restored when the keyboard is removed.
 static const wchar_t TOGGLE[] = L"Keyboard Layout\\Toggle";
 static std::wstring get_sz(HKEY root, const wchar_t *key, const wchar_t *name, bool *found) {
@@ -252,7 +257,10 @@ static ListResult run_list_command(const wchar_t *tag, bool add) {
   if (!GetSystemDirectoryW(sys, MAX_PATH)) return LIST_FAILED;
   std::wstring exe = std::wstring(sys) + L"\\WindowsPowerShell\\v1.0\\powershell.exe";
   std::wstring script = L"$l = Get-WinUserLanguageList; ";
-  if (add) script += std::wstring(L"if (-not ($l | Where-Object { $_.LanguageTag -like 'rhg*' })) { $l.Add('") + tag + L"'); Set-WinUserLanguageList $l -Force -WarningAction SilentlyContinue }";
+  // Added second, right after the person's first language, not at the end: with another right-to-left language
+  // already second, a Rohingya entry added third was left out of Windows+Space and Alt+Shift altogether (measured
+  // 2 Jan 2027, Windows Server 2025), while the other language added after Rohingya left all three reachable.
+  if (add) script += std::wstring(L"if (-not ($l | Where-Object { $_.LanguageTag -like 'rhg*' })) { $l.Insert([Math]::Min(1, $l.Count), '") + tag + L"'); Set-WinUserLanguageList $l -Force -WarningAction SilentlyContinue }";
   else script += std::wstring(L"$e = $l | Where-Object { $_.LanguageTag -eq '") + tag + L"' } | Select-Object -First 1; if ($e) { [void]$l.Remove($e); Set-WinUserLanguageList $l -Force -WarningAction SilentlyContinue }";
   std::wstring cmd = L"\"" + exe + L"\" -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command \"" + script + L"\"";
   STARTUPINFOW si = {}; si.cb = sizeof si; si.dwFlags = STARTF_USESHOWWINDOW; si.wShowWindow = SW_HIDE;
@@ -840,6 +848,10 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR args, int) {
   }
   log(L"---- %ls (input.dll %ls)", remove ? L"remove" : setup ? L"setup" : L"sign-in", (g_install && g_enum) ? L"OK" : L"MISSING");
   if (!turn) log(L"one-at-a-time lock not available (error %lu); going on without it", turn_error);
+  // A sign-in run that had to wait while the keyboard was removed (Setup starts one through Explorer as it ends) must
+  // not put the keyboard back. Setup writes the Run entry before it starts that run and the uninstaller takes the entry
+  // out before its own, so without the entry there is no keyboard to look after.
+  if (!setup && !remove && !starts_at_sign_in()) { log(L"the keyboard is no longer installed: nothing added"); return 0; }
   if (!remove) ensure_font(setup);
   if (!g_install || !g_enum) return 2;
   if (waited_out && !remove) { log(L"another run for this person did not finish in time; the next sign-in tries again"); return 1; }
