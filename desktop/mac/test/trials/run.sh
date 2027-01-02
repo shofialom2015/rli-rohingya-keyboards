@@ -1,12 +1,12 @@
 #!/bin/bash
 # What a person does after installing, on a test Mac: looks in the keyboard list, answers Apple's question, picks the
-# keyboard with Control+Space and types S A D space (Sakin is added) at once, without leaving the app.
+# keyboard from the keyboard menu with the mouse and types S A D space (Sakin is added) at once, without leaving the app.
 H=$(cd "$(dirname "$0")" && pwd)
 swiftc -O "$H/trial.swift" -o /tmp/trial || exit 1
 echo "MAC $(uname -m), macOS $(sw_vers -productVersion), system protection: $(csrutil status)"
 n=0
-picture() {   # the screen as a small picture, printed in the log
-  screencapture -x "/tmp/$1.png" && sips -s format jpeg -s formatOptions 45 -Z 1100 "/tmp/$1.png" --out "/tmp/$1.jpg" >/dev/null &&
+picture() {   # picture <name> [file]: the screen (or the file) as a small picture, printed in the log
+  { [ -n "$2" ] && cp "$2" "/tmp/$1.png" || screencapture -x "/tmp/$1.png"; } && sips -s format jpeg -s formatOptions 45 -Z 1100 "/tmp/$1.png" --out "/tmp/$1.jpg" >/dev/null &&
     { echo "PICTURE-BEGIN $1"; base64 -b 180 -i "/tmp/$1.jpg"; echo "PICTURE-END"; }
 }
 fresh() {   # fresh <name>: an empty document in front, U.S. selected
@@ -21,12 +21,25 @@ echo "STEP 2: Apple's question is answered"
 /tmp/trial --windows --press Allow | tail -1; sleep 4
 /tmp/trial --list; picture after-allow
 pkill -x "System Settings"; sleep 2
-echo "STEP 3: picked with Control+Space, typed at once"
-for r in 1 2 3 4 5; do fresh "picked $r"; /tmp/trial --picked 1 0 2 49; done
-picture picked
+echo "STEP 3: picked from the keyboard menu with the mouse, typed at once"
+for r in 1 2 3 4 5; do fresh "picked $r"; /tmp/trial --picked 0 1 0 2 49; done
+picture menu /tmp/menu.png; picture picked
 echo "STEP 4: the same in password mode"
 /tmp/trial --password-mode 60 & sleep 2
-fresh "password mode"; /tmp/trial --picked 1 0 2 49; picture password-mode
+fresh "password mode"; /tmp/trial --picked 0 1 0 2 49; picture password-menu /tmp/menu.png
 wait
-fresh "after password mode"; /tmp/trial --picked 1 0 2 49
+fresh "after password mode"; /tmp/trial --picked 0 1 0 2 49
+echo "STEP 5: the plain layout as well, typed in both modes"
+/tmp/trial --enable org.rohingyalanguageinstitute.keyboardlayout.rli-rohingya-phonetic.keylayout.RohingyaPhonetic; sleep 6
+/tmp/trial --windows --press Allow | grep -E "Allow|PRESSED|no button"; sleep 4; /tmp/trial --list
+pkill -x "System Settings"; sleep 2
+for entry in 0 1; do
+  fresh "both on, entry $entry"; /tmp/trial --picked $entry 1 0 2 49
+done
+/tmp/trial --password-mode 75 & sleep 2
+for entry in 0 1; do
+  fresh "both on, entry $entry, password mode"; /tmp/trial --picked $entry 1 0 2 49
+done
+picture both-menu /tmp/menu.png
+wait
 exit 0
