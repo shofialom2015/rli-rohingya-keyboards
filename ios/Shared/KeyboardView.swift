@@ -229,7 +229,7 @@ final class KeyboardView: UIView {
         var bottom = [numPage ? F(.abc, en ? "ABC" : a3, 1.25) : F(en ? .enNum : .num, en ? "123" : d3, 1.25)]
         bottom.append(F(.emoji, "ic:face", 1.25))
         if globe { bottom.append(F(.globe, "sf:globe", 1.25)) }
-        bottom.append(KeyDef(kind: .space, label: en ? "English" : "\u{10D0C}\u{10D1F}\u{10D07}\u{10D1D}\u{10D25}\u{10D1A}\u{10D12}\u{10D19}\u{10D1D}", flex: globe ? 3.75 : 5, style: 0))
+        bottom.append(KeyDef(kind: .space, label: en ? "English" : "\u{10D0C}\u{10D1F}\u{10D07}\u{10D1D}\u{10D19}\u{10D1A}\u{10D12}\u{10D19}\u{10D1D}", flex: globe ? 3.75 : 5, style: 0))
         bottom.append(F(.ret, "ic:ret:" + (host?.returnLabel ?? "ret"), 2.5))
         r.append(bottom)
         return r
