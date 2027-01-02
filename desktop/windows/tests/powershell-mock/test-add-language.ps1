@@ -7,6 +7,7 @@ $C='{B9D4760F-4C07-44E5-86C5-54B783A942D2}{0BF6E755-2B23-405A-9AD0-885B6636A4AB}
 $global:W = @{ langs = @(); profile = @{}; hklm = @{}; hkcu = @{}; reg = @(); calls = @() }
 function NewL($tag, $tips) { $l = [Lang]::new($tag); foreach ($t in $tips) { $l.InputMethodTips.Add($t) }; $l }
 $W.langs = @( (NewL 'en-US' @('0409:00000409')) )
+if ($Case -eq 'onen') { $W.langs = @( (NewL 'en-US' @('0409:00000409',"0409:$C")) ); $W.reg = @(0x0409) }
 if ($Case -eq 'stray') { $W.langs += (NewL 'qaa-Latn' @("2000:$C")); $W.profile['qaa-Latn'] = 0x2000; $W.reg = @(0x2000) }
 if ($Case -eq 'old24') { $W.langs += (NewL 'rhg-Rohg' @("2400:$C")); $W.profile['rhg-Rohg'] = 0x2400; $W.reg = @(0x2400) }
 if ($Case -eq 'second') { $W.profile['de-XX'] = 0x2000; $W.profile['xx-YY']=0x2400; $W.langs += (NewL 'de-XX' @('2000:00000407')); $W.langs += (NewL 'xx-YY' @('2400:00000407')) }

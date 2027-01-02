@@ -1,4 +1,4 @@
-# RLI Rohingya Phonetic: sign everything and build the signed Setup on a Windows PC.
+# Rohingya Phonetic Keyboard: sign everything and build the signed Setup on a Windows PC.
 # Designed, developed, and built by Shofi Alom, Founder of the Rohingya Language Institute. No secret is stored in this file.
 #
 # Works with any code-signing certificate that Windows can see: Certum SimplySign (cloud, through SimplySign Desktop),
@@ -40,15 +40,25 @@ Write-Host ("Signing with: " + $cert.Subject + "  (valid to " + $cert.NotAfter +
 
 $url = 'https://www.rohingyalanguageinstitute.org'
 function Sign-File($f) {
-  & $signtool sign /fd SHA256 /tr $Timestamp /td SHA256 /sha1 $Thumbprint /d 'RLI Rohingya Phonetic' /du $url $f
+  & $signtool sign /fd SHA256 /tr $Timestamp /td SHA256 /sha1 $Thumbprint /d 'Rohingya Phonetic Keyboard' /du $url $f
   if ($LASTEXITCODE) { throw "signing failed: $f" }
   & $signtool verify /pa /q $f
   if ($LASTEXITCODE) { throw "signature check failed: $f" }
   Write-Host "signed and checked: $f"
 }
 
-# 1. Program files that are installed
-foreach ($f in @('out\RLIRohingyaPhonetic-x86_64.dll', 'out\RLIRohingyaPhonetic-i686.dll', 'out\RLIRohingyaPhoneticSettings.exe')) { Sign-File (Resolve-Path $f) }
+# 1. Program files that are installed: every DLL and EXE that Setup copies (keyboard, Settings, AddLanguage).
+#    Smart App Control checks each file Windows loads, not only Setup, so all of them must be signed.
+foreach ($f in @('out\RLIRohingyaPhonetic-x86_64.dll', 'out\RLIRohingyaPhonetic-i686.dll', 'out\RLIRohingyaPhoneticSettings.exe', 'out\RLIRohingyaPhoneticAddLanguage.exe')) { Sign-File (Resolve-Path $f) }
+#    Windows on Arm: the ARM64 keyboard file and the forwarder, when the kit holds them (Setup then carries them).
+foreach ($f in @('out\RLIRohingyaPhonetic-aarch64.dll', 'out\RLIRohingyaPhonetic-arm64x.dll')) { if (Test-Path $f) { Sign-File (Resolve-Path $f) } }
+
+# 1b. The PowerShell helper that Setup runs (add-language.ps1): Authenticode signature inside the script.
+Copy-Item 'add-language.ps1' 'out\add-language.ps1' -Force   # Setup takes it from out\, the source stays unchanged
+$ps1 = Resolve-Path 'out\add-language.ps1'
+$r = Set-AuthenticodeSignature -FilePath $ps1 -Certificate $cert -HashAlgorithm SHA256 -TimestampServer $Timestamp
+if ($r.Status -ne 'Valid') { throw "signing failed: $ps1 ($($r.StatusMessage))" }
+Write-Host "signed and checked: $ps1"
 
 # 2. NSIS helper files that Setup unpacks and runs: signed copies, used instead of NSIS's own
 $plug = Join-Path (Get-Location) 'out\plugins'
@@ -60,12 +70,22 @@ foreach ($p in @('System.dll', 'nsExec.dll', 'nsDialogs.dll')) {
 
 # 3. Setup: NSIS signs the uninstaller while it builds, then Setup itself, through this one-line helper
 $helper = Join-Path $env:TEMP 'rli-sign-one.cmd'
-Set-Content -Path $helper -Encoding ASCII -Value "@""$signtool"" sign /fd SHA256 /tr $Timestamp /td SHA256 /sha1 $Thumbprint /d ""RLI Rohingya Phonetic"" /du $url %1"
-& $makensis "-X!addplugindir /x86-unicode `"$plug`"" "-DSIGN=`"$helper`"" installer.nsi
-$built = $LASTEXITCODE
+Set-Content -Path $helper -Encoding ASCII -Value "@""$signtool"" sign /fd SHA256 /tr $Timestamp /td SHA256 /sha1 $Thumbprint /d ""Rohingya Phonetic Keyboard"" /du $url %1"
+# Windows PowerShell 5.1 drops inner quotes when it passes arguments to a program, which breaks paths with spaces
+# (for example a OneDrive folder). So the command line is written out here, quotes and all, and started directly.
+$psi = New-Object System.Diagnostics.ProcessStartInfo
+$psi.FileName = $makensis
+$psi.Arguments = "/INPUTCHARSET UTF8 `"-X!addplugindir /x86-unicode \`"$plug\`"`" `"-DSIGN=\`"$helper\`"`" installer.nsi"
+$psi.UseShellExecute = $false
+$psi.WorkingDirectory = (Get-Location).Path
+$proc = [System.Diagnostics.Process]::Start($psi)
+$proc.WaitForExit()
+$built = $proc.ExitCode
 Remove-Item $helper
 if ($built) { throw 'building Setup failed' }
-$setup = Resolve-Path 'out\RLI-Rohingya-Phonetic-2.0.0-Windows-Setup.exe'
+$version = ([regex]::Match((Get-Content installer.nsi -Raw), '!define VERSION "([^"]+)"')).Groups[1].Value
+if (-not $version) { throw 'VERSION not found in installer.nsi' }
+$setup = Resolve-Path "out\Rohingya-Phonetic-Keyboard-$version-Windows-Setup.exe"
 & $signtool verify /pa /v $setup
 if ($LASTEXITCODE) { throw 'Setup signature check failed' }
 Write-Host ''

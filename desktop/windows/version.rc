@@ -1,0 +1,34 @@
+// Version and publisher details shown in each file's Properties > Details. Included by icon.rc (keyboard files),
+// settings.rc (Settings app) and addlang.rc (language helper), each of which defines RLI_DESCRIPTION, RLI_FILENAME
+// and RLI_FILETYPE first. Keep the numbers in step with VERSION in installer.nsi.
+#include <winver.h>
+#define RLI_VERSION_NUM 2,0,21,0
+#define RLI_VERSION_STR "2.0.21"
+VS_VERSION_INFO VERSIONINFO
+ FILEVERSION RLI_VERSION_NUM
+ PRODUCTVERSION RLI_VERSION_NUM
+ FILEFLAGSMASK VS_FFI_FILEFLAGSMASK
+ FILEFLAGS 0
+ FILEOS VOS_NT_WINDOWS32
+ FILETYPE RLI_FILETYPE
+ FILESUBTYPE VFT2_UNKNOWN
+BEGIN
+  BLOCK "StringFileInfo"
+  BEGIN
+    BLOCK "040904B0"
+    BEGIN
+      VALUE "CompanyName", "Shofi Alom"
+      VALUE "FileDescription", RLI_DESCRIPTION
+      VALUE "FileVersion", RLI_VERSION_STR
+      VALUE "InternalName", RLI_FILENAME
+      VALUE "LegalCopyright", "\251 2026 Shofi Alom, Founder of the Rohingya Language Institute"
+      VALUE "OriginalFilename", RLI_FILENAME
+      VALUE "ProductName", "Rohingya Phonetic Keyboard"
+      VALUE "ProductVersion", RLI_VERSION_STR
+    END
+  END
+  BLOCK "VarFileInfo"
+  BEGIN
+    VALUE "Translation", 0x409, 1200
+  END
+END

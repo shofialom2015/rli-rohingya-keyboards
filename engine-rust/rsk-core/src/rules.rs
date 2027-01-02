@@ -93,10 +93,10 @@ pub fn why(before: &[char], ch: char) -> Option<Block> {
         None => before,
     };
     let last = before.last().copied();
-    // The Sakin key is free: it types a Sakin wherever it is pressed, like every other mark.
-    // The automatic Sakin is a separate rule (see `auto_sakin`).
     if FREE_MARKS {
-        // No limitations: every mark is typed exactly as pressed.
+        // Every mark, Sakin included, is typed exactly as pressed after any letter (Shofi Alom, 17 Dec 2026;
+        // the 19 Dec Sakin-key restriction was removed by locked design change, confirmed 3 times 20 Dec 2026
+        // 20:55Z). Automatic Sakin is separate: after the 15 Sakin letters at the end of a word that has a vowel sign.
         return None;
     }
     if last == Some(NAKHON_NA) && (ch == THOSSI || ch == SAKIN) {
@@ -153,10 +153,11 @@ fn auto_sakin(a: &mut Vec<char>, field: Field) -> bool {
     }
     if let Some(j) = last_base(a) {
         // A letter that carries a tone mark is in vowel use: no Sakin.
-        if is_consonant(a[j])
-            && takes_sakin(a[j])
-            && a.last() != Some(&SAKIN)
-            && !a[j + 1..].iter().any(|&m| is_tone(m))
+        // Only in a word that has a vowel sign (A, I, U, E, O); the word is the run of Rohingya letters and marks
+        // that ends here (locked design change 10, 21 Dec 2026). A lone letter or a run of consonants gets none.
+        let word = a.iter().rposition(|&c| !('\u{10D00}'..='\u{10D27}').contains(&c)).map_or(0, |i| i + 1);
+        if is_consonant(a[j]) && takes_sakin(a[j]) && a.last() != Some(&SAKIN) && !a[j + 1..].iter().any(|&m| is_tone(m))
+            && a[word..].iter().any(|&c| is_vowel(c))
         {
             a.push(SAKIN);
             return true;
@@ -166,8 +167,17 @@ fn auto_sakin(a: &mut Vec<char>, field: Field) -> bool {
 }
 
 fn diff(before: &[char], after: &[char], blocked: Option<Block>, sakin_added: bool) -> Edit {
-    let common = before.iter().zip(after.iter()).take_while(|(x, y)| x == y).count();
-    Edit { delete: before.len() - common, insert: after[common..].iter().collect(), blocked, sakin_added }
+    let common = before
+        .iter()
+        .zip(after.iter())
+        .take_while(|(x, y)| x == y)
+        .count();
+    Edit {
+        delete: before.len() - common,
+        insert: after[common..].iter().collect(),
+        blocked,
+        sakin_added,
+    }
 }
 
 /// Types `input` (one key, or one choice of a hold menu) after `before`.

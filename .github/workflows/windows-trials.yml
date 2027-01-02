@@ -1,0 +1,84 @@
+# Windows trials: builds the keyboard from this branch and types with it, with real key presses, in Microsoft Word,
+# Excel, PowerPoint and the boxes of Windows on fresh Windows machines. The build is a measuring build: it is not
+# signed and is not handed out. It passes from the build machine to the test machines through the run's own cache,
+# which cannot be downloaded, and is removed when the run ends. Results and pictures are printed in the logs.
+name: Windows trials
+on:
+  push:
+    branches: ['windows/rc7-trials']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq mingw-w64 nsis
+          rustup toolchain install 1.97.0 --profile minimal -t x86_64-pc-windows-gnu -t i686-pc-windows-gnu -t aarch64-pc-windows-gnullvm
+          sudo python3 -m venv /opt/toolchains/zig-0.17.1
+          sudo /opt/toolchains/zig-0.17.1/bin/pip install -q ziglang==0.17.1
+      - name: Build the keyboard files and Setup
+        working-directory: desktop
+        env: { RUSTUP_TOOLCHAIN: 1.97.0, RLI_ARM64: required, RLI_RECORDER: 1 }
+        run: |
+          bash windows/build.sh
+          cd windows/out && sha256sum *.dll *.exe
+      - name: Gather what the test machines need
+        run: |
+          mkdir -p candidate/out candidate/tests
+          cp desktop/windows/out/*-Windows-Setup.exe desktop/windows/out/fontroute.exe candidate/out/
+          cp desktop/windows/tests/word-trials.ps1 desktop/windows/tests/ab-probe.ps1 desktop/windows/tests/office-trials.ps1 desktop/windows/tests/font-route.ps1 candidate/tests/
+      - uses: actions/cache/save@v4
+        with: { path: candidate, key: 'candidate-${{ github.run_id }}-${{ github.run_attempt }}', enableCrossOsArchive: true }
+  word:
+    needs: build
+    runs-on: windows-2025
+    timeout-minutes: 90
+    steps:
+      - uses: actions/cache/restore@v4
+        with: { path: candidate, key: 'candidate-${{ github.run_id }}-${{ github.run_attempt }}', enableCrossOsArchive: true, fail-on-cache-miss: true }
+      - name: Type in Word with real key presses
+        shell: powershell
+        run: |
+          $setup = Get-ChildItem candidate\out -Filter '*-Windows-Setup.exe' | Select-Object -First 1
+          & candidate\tests\word-trials.ps1 -Setup $setup.FullName -Runs ${{ vars.WORD_RUNS || 5 }} -Pictures pictures
+      - name: Type in Excel and PowerPoint with real key presses
+        if: always()
+        shell: powershell
+        run: |
+          & candidate\tests\office-trials.ps1 -Runs ${{ vars.WORD_RUNS || 5 }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: word-pictures
+          retention-days: 5
+          path: pictures
+  boxes:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix: { os: [windows-2025, windows-11-arm] }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 85
+    steps:
+      - uses: actions/cache/restore@v4
+        with: { path: candidate, key: 'candidate-${{ github.run_id }}-${{ github.run_attempt }}', enableCrossOsArchive: true, fail-on-cache-miss: true }
+      - name: Same words typed with the keyboard and pasted without it, in every kind of box
+        shell: powershell
+        run: |
+          $setup = Get-ChildItem candidate\out -Filter '*-Windows-Setup.exe' | Select-Object -First 1
+          & candidate\tests\ab-probe.ps1 -Setup $setup.FullName
+          & candidate\tests\font-route.ps1 -Program (Resolve-Path candidate\out\fontroute.exe)
+  tidy:
+    needs: [word, boxes]
+    if: always()
+    runs-on: ubuntu-24.04
+    permissions: { actions: write }
+    steps:
+      - name: Remove the measuring build from the run's cache
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: gh cache delete 'candidate-${{ github.run_id }}-${{ github.run_attempt }}' --repo '${{ github.repository }}' || true

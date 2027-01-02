@@ -1,4 +1,4 @@
-// RLI Rohingya Phonetic Settings: the small settings window in the Start menu.
+// Rohingya Phonetic Keyboard Settings: the small settings window in the Start menu.
 // Designed, developed, and built by Shofi Alom, Founder of the Rohingya Language Institute.
 // Two switches, saved for the current user only (the keyboard reads them as you type, no restart needed):
 //   HKCU\Software\Rohingya Language Institute\RLI Rohingya Phonetic  Suggestions (DWORD), AutoDirection (DWORD)
@@ -44,8 +44,8 @@ static HWND add(HWND parent, const wchar_t *cls, const wchar_t *text, DWORD styl
 static LRESULT CALLBACK proc(HWND h, UINT m, WPARAM w, LPARAM l) {
   switch (m) {
     case WM_CREATE: {
-      add(h, L"STATIC", L"RLI Rohingya Phonetic", SS_LEFT, 84, 20, 400, 30, 0, g_title);
-      add(h, L"STATIC", L"Rohingya Keyboard by RLI", SS_LEFT, 84, 50, 400, 20, 0, g_font);
+      add(h, L"STATIC", L"Rohingya Phonetic Keyboard", SS_LEFT, 84, 20, 400, 30, 0, g_title);
+      add(h, L"STATIC", L"Designed, developed, and built by Shofi Alom", SS_LEFT, 84, 50, 400, 20, 0, g_font);
       add(h, L"BUTTON", L"Typing", BS_GROUPBOX, 20, 88, 480, 118, 0, g_font);
       HWND a = add(h, L"BUTTON", L"Show word suggestions while I type", BS_AUTOCHECKBOX | WS_TABSTOP, 36, 112, 450, 24, ID_SUG, g_font);
       HWND b = add(h, L"BUTTON", L"Start Rohingya lines on the right, English lines on the left",
@@ -56,7 +56,7 @@ static LRESULT CALLBACK proc(HWND h, UINT m, WPARAM w, LPARAM l) {
       SendMessageW(b, BM_SETCHECK, get(L"AutoDirection") ? BST_CHECKED : BST_UNCHECKED, 0);
       add(h, L"BUTTON", L"How to type", BS_GROUPBOX, 20, 216, 480, 128, 0, g_font);
       add(h, L"STATIC",
-          L"Press the Windows key + Space and choose RLI Rohingya Phonetic.\r\n"
+          L"Press the Windows key + Space and choose Rohingya.\r\n"
           L"Right Alt types English. Sakin is added at the end of a word.\r\n"
           L"Change a line's direction yourself: Ctrl + Right Shift (right to left), Ctrl + Left Shift (left to right).",
           SS_LEFT, 36, 238, 456, 100, 0, g_font);
@@ -97,7 +97,7 @@ static LRESULT CALLBACK proc(HWND h, UINT m, WPARAM w, LPARAM l) {
 }
 
 // "--ensure-language": started at every sign-in (HKLM Run, set by Setup). For a user who does not have Rohingya
-// with RLI Rohingya Phonetic yet (for example another user of the PC), it runs add-language.ps1 -User once,
+// with Rohingya Phonetic Keyboard yet (for example another user of the PC), it runs add-language.ps1 -User once,
 // hidden, with that user's own rights. Afterwards it only reads one registry value and exits.
 static int ensure_language() {
   DWORD v = 0, sz = sizeof v;
@@ -140,7 +140,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR args, int show) {
   RECT r = {0, 0, S(520), S(530)};
   DWORD style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX;
   AdjustWindowRect(&r, style, FALSE);
-  HWND h = CreateWindowExW(WS_EX_CONTROLPARENT, wc.lpszClassName, L"RLI Rohingya Phonetic Settings", style,
+  HWND h = CreateWindowExW(WS_EX_CONTROLPARENT, wc.lpszClassName, L"Rohingya Phonetic Keyboard Settings", style,
                            CW_USEDEFAULT, CW_USEDEFAULT, r.right - r.left, r.bottom - r.top, nullptr, nullptr, inst, nullptr);
   ShowWindow(h, show); UpdateWindow(h);
   MSG msg;
