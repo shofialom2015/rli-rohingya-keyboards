@@ -177,6 +177,33 @@ FunctionEnd
   ${LoopUntil} $9 > 30
 !macroend
 
+; The same two steps for a file in another folder (Windows on Arm: System32, see the keyboard section).
+!macro MoveAsideIn D F
+  ${If} ${FileExists} "${D}\${F}"
+    Delete "${D}\${F}"
+    ${If} ${FileExists} "${D}\${F}"
+      StrCpy $9 1
+      ${Do}
+        Delete "${D}\${F}.old$9"
+        ClearErrors
+        Rename "${D}\${F}" "${D}\${F}.old$9"
+        ${IfNot} ${Errors}
+          !insertmacro DeleteLater "${D}\${F}.old$9"
+          ${Break}
+        ${EndIf}
+        IntOp $9 $9 + 1
+      ${LoopUntil} $9 > 30
+    ${EndIf}
+  ${EndIf}
+!macroend
+!macro DeleteOldIn D F
+  StrCpy $9 1
+  ${Do}
+    !insertmacro DeleteLater "${D}\${F}.old$9"
+    IntOp $9 $9 + 1
+  ${LoopUntil} $9 > 30
+!macroend
+
 ; ---- Everything is installed and switched on; no choices to make (Shofi 19 Dec 22:53Z) ----
 Section "-Keyboard"
   SetRegView 64
@@ -196,6 +223,16 @@ Section "-Keyboard"
     !insertmacro MoveAside "RLIRohingyaPhonetic-arm64x.dll"
     File "out\RLIRohingyaPhonetic-aarch64.dll"
     File "out\RLIRohingyaPhonetic-arm64x.dll"
+    ; The forwarder names its two keyboard files by name only. A program that lets Windows look for files in System32
+    ; alone (the Start menu's search and Settings do) finds neither beside the forwarder, and the keyboard cannot start
+    ; there (measured 2 Jan 2027, Windows 11 on Arm: the forwarder loads, DllGetClassObject is not found, error 127).
+    ; So the two keyboard files are also put in System32. x64 programs on Arm read the same System32.
+    SetOutPath "$SYSDIR"
+    !insertmacro MoveAsideIn "$SYSDIR" "RLIRohingyaPhonetic-aarch64.dll"
+    !insertmacro MoveAsideIn "$SYSDIR" "RLIRohingyaPhonetic-x86_64.dll"
+    File "out\RLIRohingyaPhonetic-aarch64.dll"
+    File "out\RLIRohingyaPhonetic-x86_64.dll"
+    SetOutPath "$INSTDIR"
   ${EndIf}
   !endif
   File "out\${SETTINGS}"
@@ -414,6 +451,11 @@ Section "Uninstall"
   !insertmacro MoveAside "RLIRohingyaPhonetic-arm64x.dll"
   !insertmacro DeleteOld "RLIRohingyaPhonetic-aarch64.dll"
   !insertmacro DeleteOld "RLIRohingyaPhonetic-arm64x.dll"
+  ; The copies in System32 (Windows on Arm only; elsewhere there is nothing to find).
+  !insertmacro MoveAsideIn "$SYSDIR" "RLIRohingyaPhonetic-aarch64.dll"
+  !insertmacro MoveAsideIn "$SYSDIR" "RLIRohingyaPhonetic-x86_64.dll"
+  !insertmacro DeleteOldIn "$SYSDIR" "RLIRohingyaPhonetic-aarch64.dll"
+  !insertmacro DeleteOldIn "$SYSDIR" "RLIRohingyaPhonetic-x86_64.dll"
   !insertmacro DeleteOld "${SETTINGS}"
   !insertmacro MoveAside "RLIRohingyaPhoneticAddLanguage.exe"
   !insertmacro DeleteOld "RLIRohingyaPhoneticAddLanguage.exe"
