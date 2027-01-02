@@ -38,14 +38,18 @@ $kit = '10D11 10D1E 10D03 10D1D 10D01 10D22'; $sal = '10D0F 10D1D 10D13 10D1D 10
 $whole = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'word-trials.ps1')) -replace "`r`n", "`n"
 $from = $whole.IndexOf('Add-Type', $whole.IndexOf('function Say(')); $keys = $whole.IndexOf('public static class Keys6'); $from = $whole.LastIndexOf('Add-Type', $keys)
 . ([scriptblock]::Create($whole.Substring($from, $whole.IndexOf("`n'@", $keys) + 3 - $from)))
-$pres = $null
-foreach ($try in 1..10) {
-  $pp = New-Object -ComObject PowerPoint.Application; try { $pp.Visible = -1 } catch { Say "not shown yet ($try): $($_.Exception.Message)" }
-  Start-Sleep -Seconds 8
-  foreach ($one in Get-Process POWERPNT -ErrorAction SilentlyContinue) { Say "PowerPoint's windows ($try): $([Keys6]::WindowsOf([uint32]$one.Id))"; $closed = [Keys6]::CloseDialogs([uint32]$one.Id); if ($closed) { Say "dialog closed: $closed"; Start-Sleep -Seconds 3 } }
-  try { $pres = $pp.Presentations.Add() } catch { Say "PowerPoint not ready ($try): $($_.Exception.Message)" }
-  if ($pres) { break }
+function StartPowerPoint {
+  $pres = $null
+  foreach ($try in 1..10) {
+    $script:pp = New-Object -ComObject PowerPoint.Application; try { $script:pp.Visible = -1 } catch { Say "not shown yet ($try): $($_.Exception.Message)" }
+    Start-Sleep -Seconds 8
+    foreach ($one in Get-Process POWERPNT -ErrorAction SilentlyContinue) { Say "PowerPoint's windows ($try): $([Keys6]::WindowsOf([uint32]$one.Id))"; $closed = [Keys6]::CloseDialogs([uint32]$one.Id); if ($closed) { Say "dialog closed: $closed"; Start-Sleep -Seconds 3 } }
+    try { $pres = $script:pp.Presentations.Add() } catch { Say "PowerPoint not ready ($try): $($_.Exception.Message)" }
+    if ($pres) { break }
+  }
+  $pres
 }
+$pres = StartPowerPoint
 if (-not $pres) { throw 'PowerPoint gave no presentation' }
 Say "PowerPoint $($pp.Version) build $($pp.Build)"
 $script:count = 0
@@ -75,19 +79,7 @@ function Order($slide) {
   $up = $true; $down = $true; for ($k = 1; $k -lt $x.Count; $k++) { if ($x[$k] -ge $x[$k - 1]) { $down = $false }; if ($x[$k] -le $x[$k - 1]) { $up = $false } }
   if ($down) { 'RIGHT TO LEFT' } elseif ($up) { 'BACKWARDS, left to right' } else { 'mixed' }
 }
-$rows = @(
-  @('Rohingya', $kit, { }), @('Arabic', '643 62A 627 628', { }), @('Hebrew', '5E9 5DC 5D5 5DD', { }), @('NKo', '7D2 7DE 7CF 7D3', { }),
-  @('Adlam', '1E922 1E923 1E924 1E925', { }), @('Syriac', '710 712 713 715', { }),
-  @('Rohingya, paragraph right to left', $kit, { param($t) $t.ParagraphFormat.TextDirection = 2 }),
-  @('Arabic, paragraph right to left', '643 62A 627 628', { param($t) $t.ParagraphFormat.TextDirection = 2 }),
-  @('Rohingya, only the complex-script font named', $kit, { param($t) $t.Font.Name = 'Aptos'; $t.Font.NameComplexScript = 'RLI Sans' }),
-  @('Rohingya, language number 0x2000', $kit, { param($t) $t.LanguageID = 0x2000 }),
-  @('Rohingya, language number 0x0C00', $kit, { param($t) $t.LanguageID = 0x0C00 }),
-  @('compare: Rohingya marked as Arabic', $kit, { param($t) $t.LanguageID = 1025 }),
-  @('compare: Arabic word before', "643 62A 627 628 20 $kit", { }),
-  @('compare: mark 200F before the word', "200F $kit", { }), @('compare: 202B around the word', "202B $kit 202C", { }),
-  @('compare: 2067 around the word', "2067 $kit 2069", { }), @('compare: 202E around the word', "202E $kit 202C", { }),
-  @('compare: 202E around two words', "202E $kit 20 $sal 202C", { }))
+$rows = @(@('Rohingya', $kit, { }), @('Arabic', '643 62A 627 628', { }), @('Rohingya, paragraph right to left', $kit, { param($t) $t.ParagraphFormat.TextDirection = 2 }))
 foreach ($row in $rows) {
   try {
     $script:count++; $s = $pres.Slides.Add($pres.Slides.Count + 1, 12); $b = $s.Shapes.AddTextbox(1, 30, 120, 880, 160)
@@ -97,37 +89,50 @@ foreach ($row in $rows) {
     Say "ORDER $($row[0]) | slide $($s.SlideIndex) | $(Order $s)"; ReadSlide $s $row[0] 'word'
   } catch { Say "ORDER $($row[0]) | NOT MADE: $($_.Exception.Message)" }
 }
-# what only the file can say: the language tag of the text, and "right to left run"
+# PowerPoint takes the direction of a word from the LANGUAGE the text is marked with, when Windows knows that language as a
+# right-to-left one (measured 2 Jan 2027: Arabic, Hebrew and ff-Adlm turn a Rohingya word right, rhg and rhg-Rohg do not,
+# because Windows does not know them). So Rohingya itself is made known to Windows, with Windows' own builder, and the same
+# file is opened again, marked as Rohingya.
 $file = Join-Path $work 'a.pptx'; $pres.SaveCopyAs($file)
-foreach ($n in 1..$pres.Slides.Count) { Say "STORED slide $n | $(Stored $file $n)" }
-$k = 0
-foreach ($way in @(@('rhg-Rohg', ''), @('rhg-Rohg', '<a:rtl/>'), @('rhg', '<a:rtl/>'), @('ff-Adlm', '<a:rtl/>'), @('ar-SA', ''), @('ar-SA', '<a:rtl/>'), @('he-IL', '<a:rtl/>'))) {
-  try {
-    $k++; $f2 = Join-Path $work "b$k.pptx"; Copy-Item $file $f2
-    $z = [IO.Compression.ZipFile]::Open($f2, 'Update'); $name = 'ppt/slides/slide7.xml'
-    $e = $z.GetEntry($name); $r = New-Object IO.StreamReader($e.Open()); $x = $r.ReadToEnd(); $r.Dispose(); $e.Delete()
-    $x = [regex]::Replace($x, '(<a:rPr[^>]*) lang="[^"]*"', "`$1 lang=`"$($way[0])`""); $x = $x.Replace('</a:rPr>', "$($way[1])</a:rPr>")
-    $w = New-Object IO.StreamWriter($z.CreateEntry($name).Open(), (New-Object Text.UTF8Encoding $false)); $w.Write($x); $w.Dispose(); $z.Dispose()
-    $two = $pp.Presentations.Open($f2, 0, 0, -1); $script:count++
-    Say "ORDER file: language $($way[0]) $($way[1] -replace '[<>/]', '') | slide 7 | $(Order $two.Slides.Item(7)) | $(Stored $f2 7)"
-    ReadSlide $two.Slides.Item(7) "file: language $($way[0]) $($way[1] -replace '[<>/]', '')" 'word'
-    $two.Saved = -1; $two.Close()
-  } catch { Say "ORDER file: language $($way[0]) | NOT MADE: $($_.Exception.Message)" }
+function TryTags($when, $tags) {
+  foreach ($tag in $tags) {
+    foreach ($kind in '', '<a:rtl/>') {
+      try {
+        $script:count++; $f2 = Join-Path $work "b$($script:count).pptx"; Copy-Item $file $f2
+        $z = [IO.Compression.ZipFile]::Open($f2, 'Update'); $name = 'ppt/slides/slide3.xml'
+        $e = $z.GetEntry($name); $r = New-Object IO.StreamReader($e.Open()); $x = $r.ReadToEnd(); $r.Dispose(); $e.Delete()
+        $x = [regex]::Replace($x, '(<a:rPr[^>]*) lang="[^"]*"', "`$1 lang=`"$tag`""); $x = $x.Replace('</a:rPr>', "$kind</a:rPr>")
+        $w = New-Object IO.StreamWriter($z.CreateEntry($name).Open(), (New-Object Text.UTF8Encoding $false)); $w.Write($x); $w.Dispose(); $z.Dispose()
+        $two = $script:pp.Presentations.Open($f2, 0, 0, -1); $id = $two.Slides.Item(3).Shapes.Item(1).TextFrame.TextRange.LanguageID
+        Say "ORDER $when | language $tag $($kind -replace '[<>/]', '') | $(Order $two.Slides.Item(3)) | PowerPoint's number for it $id"
+        if (-not $kind) { ReadSlide $two.Slides.Item(3) "$when, language $tag" 'word' }
+        $back = Join-Path $work "c$($script:count).pptx"; $two.SaveCopyAs($back); Say "   saved again as | $(Stored $back 3)"
+        $two.Saved = -1; $two.Close()
+      } catch { Say "ORDER $when | language $tag | NOT MADE: $($_.Exception.Message)" }
+    }
+  }
 }
+Add-Type -AssemblyName sysglobl
+function Define($name, $kind, $specific) {
+  try {
+    $b = New-Object Globalization.CultureAndRegionInfoBuilder $name, ([Globalization.CultureAndRegionModifiers]$kind)
+    $b.LoadDataFromCultureInfo((New-Object Globalization.CultureInfo $name))
+    if ($kind -eq 'None') { $b.LoadDataFromRegionInfo([Globalization.RegionInfo]'US'); $b.TwoLetterISORegionName = '001'; $b.ThreeLetterISORegionName = 'ZZZ'; $b.ThreeLetterWindowsRegionName = 'ZZZ'; $b.RegionEnglishName = 'World'; $b.RegionNativeName = 'World' }
+    $b.CultureEnglishName = 'Rohingya'; $b.CultureNativeName = 'Rohingya'; $b.IsRightToLeft = $true
+    $f = Join-Path $work "$name.ldml"; $b.Save($f); $t = [IO.File]::ReadAllText($f)
+    $t = [regex]::Replace($t, '(<msLocale:(?:englishLanguage|nativeLanguage) type=")[^"]*(")', '${1}Rohingya${2}')
+    $t = ([regex]'</msLocale:unicodeRanges>').Replace($t, '<msLocale:layoutProgress type="horizontalRightToLeft" /></msLocale:unicodeRanges>', 1)
+    if ($specific) { $t = [regex]::Replace($t, '\s*<msLocale:specificCultureName type="[^"]*" />', ''); $t = ([regex]'(<msLocale:cultureAndRegionModifier type="neutral" />)').Replace($t, ('$1<msLocale:specificCultureName type="' + $specific + '" />'), 1) }
+    $t = [regex]::Replace($t, '(?s)<msLocale:scripts>.*?</msLocale:scripts>|<msLocale:scripts />', '')
+    $t = ([regex]'</msLocale:fontSignature>').Replace($t, '</msLocale:fontSignature><msLocale:scripts><msLocale:script type="Rohg" /></msLocale:scripts>', 1)
+    [IO.File]::WriteAllText($f, $t); [Globalization.CultureAndRegionInfoBuilder]::CreateFromLdml($f).Register(); Say "DEFINED $name ($kind)"
+  } catch { $e = $_.Exception; while ($e.InnerException) { $e = $e.InnerException }; Say "DEFINED $name | FAILED: $($e.Message)" }
+}
+$tags = 'rhg-Rohg-001', 'rhg-Rohg', 'rhg-Zzzz-001', 'rhg-Zzzz', 'rhg'
+TryTags 'Windows as it is' $tags
+$pres.Saved = -1; try { $pp.Quit() } catch { }; Start-Sleep -Seconds 3; Get-Process POWERPNT -ErrorAction SilentlyContinue | Stop-Process -Force
+Define 'rhg-Rohg-001' 'None' ''; Define 'rhg-Rohg' 'Neutral' 'rhg-Rohg-001'; Define 'rhg-Zzzz-001' 'None' ''; Define 'rhg-Zzzz' 'Neutral' 'rhg-Zzzz-001'
+$pres = StartPowerPoint
+TryTags 'Rohingya known to Windows' $tags
 $pres.Saved = -1; try { $pp.Quit() } catch { }; Get-Process POWERPNT -ErrorAction SilentlyContinue | Stop-Process -Force
-# Excel: the same word in a cell and in a text box of the sheet, beside Arabic, as a picture of the screen.
-try {
-  $xl = New-Object -ComObject Excel.Application; $xl.Visible = $true; Start-Sleep -Seconds 8
-  foreach ($one in Get-Process EXCEL) { $closed = [Keys6]::CloseDialogs([uint32]$one.Id); if ($closed) { Say "dialog closed: $closed"; Start-Sleep -Seconds 3 } }
-  $xl.WindowState = -4137; $sheet = $xl.Workbooks.Add().Worksheets.Item(1); $xl.ActiveWindow.Zoom = 100; $sheet.Columns.Item(1).ColumnWidth = 60; $n = 1
-  foreach ($pair in @(@($kit, 'RLI Sans'), @("$kit 20 $sal", 'RLI Sans'), @('643 62A 627 628', 'Arial'))) { $c = $sheet.Cells.Item($n, 1); $c.Value2 = Text $pair[0]; $c.Font.Name = $pair[1]; $c.Font.Size = 30; $n++ }
-  $n = 0; foreach ($pair in @(@("$kit 20 $sal", 'RLI Sans'), @('643 62A 627 628', 'Arial'))) { $b = $sheet.Shapes.AddTextbox(1, 20, 150 + 70 * $n, 400, 60); $b.TextFrame2.TextRange.Text = Text $pair[0]; $b.TextFrame2.TextRange.Font.Size = 30
-    foreach ($f in 'Name', 'NameAscii', 'NameOther', 'NameComplexScript') { try { $b.TextFrame2.TextRange.Font.$f = $pair[1] } catch { } }; $n++ }
-  [void][Keys6]::ToFront([IntPtr]$xl.Hwnd); Start-Sleep -Seconds 3
-  Add-Type -AssemblyName System.Drawing, System.Windows.Forms
-  $a = [Windows.Forms.Screen]::PrimaryScreen.Bounds; $m = New-Object Drawing.Bitmap $a.Width, $a.Height; $g = [Drawing.Graphics]::FromImage($m); $g.CopyFromScreen(0, 0, 0, 0, $m.Size)
-  $ms = New-Object IO.MemoryStream; $m.Save($ms, [Drawing.Imaging.ImageFormat]::Png)
-  Say 'PICTURE excel begins'; Say ([Convert]::ToBase64String($ms.ToArray())); Say 'PICTURE excel ends'
-  $xl.DisplayAlerts = $false; $xl.Quit()
-} catch { Say "EXCEL | NOT MADE: $($_.Exception.Message)" }
-Get-Process EXCEL -ErrorAction SilentlyContinue | Stop-Process -Force
+foreach ($n in 'rhg-Rohg-001', 'rhg-Rohg', 'rhg-Zzzz-001', 'rhg-Zzzz') { try { [Globalization.CultureAndRegionInfoBuilder]::Unregister($n); Say "TAKEN OUT $n" } catch { Say "TAKEN OUT $n | FAILED: $($_.Exception.Message)" } }
