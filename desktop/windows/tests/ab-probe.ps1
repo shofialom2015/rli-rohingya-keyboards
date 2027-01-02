@@ -330,7 +330,7 @@ function SetRoute($n) {
       if ($n) { [IO.File]::WriteAllText((Join-Path $d 'route-trial'), [string]$n) } else { Remove-Item (Join-Path $d 'route-trial') -ErrorAction SilentlyContinue } } catch {}
   }
 }
-function RouteRecord { $o = @(); foreach ($d in $recFolders) { $f = Join-Path $d 'trace.txt'; if (Test-Path $f) { $o += @(Get-Content $f -ErrorAction SilentlyContinue | Where-Object { $_ -match ' (route-[clm]|first) ' } | Select-Object -Last 4 | ForEach-Object { ($_ -split ' ', 2)[1] }) } }; if ($o.Count) { $o -join '; ' } else { 'no record of the route in any folder' } }
+function RouteRecord { $o = @(); foreach ($d in $recFolders) { $f = Join-Path $d 'trace.txt'; if (Test-Path $f) { $o += @(Get-Content $f -ErrorAction SilentlyContinue | Where-Object { $_ -match ' (route-[clm]|first\S*) ' } | Select-Object -Last 8 | ForEach-Object { ($_ -split ' ', 2)[1] }) } }; if ($o.Count) { $o -join '; ' } else { 'no record of the route in any folder' } }
 $word = Cps @(0x10D11, 0x10D1E, 0x10D03, 0x10D1D, 0x10D01, 0x10D22)
 $marked = @(
   @('Rohingya word after U+200F (right-to-left mark)', ((Cps @(0x200F)) + $word)),

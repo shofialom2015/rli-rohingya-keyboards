@@ -291,14 +291,20 @@ static bool in_windows_search() {
 static bool starts_rohingya(const std::wstring &t) {
   return t.size() >= 2 && t[0] == 0xD803 && t[1] >= 0xDD00 && t[1] <= 0xDD3F;
 }
-// No character stands before or after the place the text goes to.
+// No character stands before or after the place the text goes to. A box with paragraphs may keep one closing
+// paragraph mark after an empty line; that mark alone still counts as empty.
 static bool box_is_empty(TfEditCookie ec, ITfRange *at) {
   ITfRange *look = nullptr;
   if (FAILED(at->Clone(&look)) || !look) return false;
   LONG before = 0, after = 0;
   const bool read = SUCCEEDED(look->ShiftStart(ec, -1, &before, nullptr)) && SUCCEEDED(look->ShiftEnd(ec, 1, &after, nullptr));
+  WCHAR held[4] = {};
+  ULONG n = 0;
+  if (read && before == 0 && after == 1) look->GetText(ec, 0, held, 3, &n);
   look->Release();
-  return read && before == 0 && after == 0;
+  const bool closing = after == 1 && n == 1 && (held[0] == L'\r' || held[0] == L'\n');
+  trace("first-look", before, after, n == 1 ? held[0] : -(LONG)n);
+  return read && before == 0 && (after == 0 || closing);
 }
 static HRESULT put_first_letter(TfEditCookie ec, ITfRange *target, const std::wstring &ins) {
   const HRESULT in = target->SetText(ec, 0, L"\x200F", 1);
