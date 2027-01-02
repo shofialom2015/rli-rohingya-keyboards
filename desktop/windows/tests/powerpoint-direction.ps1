@@ -58,7 +58,7 @@ function Stored($file, $number) {
   $z = [IO.Compression.ZipFile]::Open($file, 'Read'); $r = New-Object IO.StreamReader($z.GetEntry("ppt/slides/slide$number.xml").Open()); $x = $r.ReadToEnd(); $r.Dispose(); $z.Dispose()
   (@([regex]::Matches($x, '<a:pPr[^>]*>|<a:rPr[^>]*>|<a:rtl[^>]*>') | ForEach-Object Value) -join ' ')
 }
-function Measure($slide, $way, $name) {
+function ReadSlide($slide, $way, $name) {
   $t = $slide.Shapes.Item(1).TextFrame.TextRange; $o = @(); $text = [string]$t.Text; $i = 0
   while ($i -lt $text.Length) {
     $two = [char]::IsHighSurrogate($text[$i]); $n = if ($two) { 2 } else { 1 }
@@ -83,7 +83,7 @@ foreach ($way in $ways.Keys) {
       $t = $b.TextFrame.TextRange; $t.Text = Text $texts[$name]; $t.Font.Size = 60
       foreach ($f in 'Name', 'NameAscii', 'NameOther', 'NameComplexScript') { try { $t.Font.$f = 'RLI Sans' } catch { } }
       & $ways[$way] $t $name
-      Measure $s $way $name
+      ReadSlide $s $way $name
     } catch { Say "PP $way | $name | NOT MADE: $($_.Exception.Message)" }
   }
 }
@@ -101,7 +101,7 @@ foreach ($kind in '<a:rtl/>', '<a:rtl val="1"/>') {
     }
     $z.Dispose()
     $two = $pp.Presentations.Open($f2, 0, 0, -1); $i = 4
-    foreach ($name in $texts.Keys) { $script:count++; Measure $two.Slides.Item($i) "paragraph right to left, file says $($kind -replace '[<>/]', '')" $name; $i++ }
+    foreach ($name in $texts.Keys) { $script:count++; ReadSlide $two.Slides.Item($i) "paragraph right to left, file says $($kind -replace '[<>/]', '')" $name; $i++ }
     $back = Join-Path $work ("c{0}.pptx" -f $kind.Length); $two.SaveCopyAs($back); Say "STORED again after $($kind -replace '[<>]', '') | $(Stored $back 4)"
     $two.Saved = -1; $two.Close()
   } catch { Say "PP file $($kind -replace '[<>]', '') | NOT MADE: $($_.Exception.Message)" }
