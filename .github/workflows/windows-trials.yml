@@ -65,7 +65,7 @@ jobs:
         run: |
           mkdir -p candidate/out candidate/tests
           cp desktop/windows/out/*-Windows-Setup.exe desktop/windows/out/fontroute.exe candidate/out/
-          cp desktop/windows/tests/word-trials.ps1 desktop/windows/tests/ab-probe.ps1 desktop/windows/tests/office-trials.ps1 desktop/windows/tests/font-route.ps1 desktop/windows/tests/arabic-first.ps1 candidate/tests/
+          cp desktop/windows/tests/word-trials.ps1 desktop/windows/tests/ab-probe.ps1 desktop/windows/tests/office-trials.ps1 desktop/windows/tests/font-route.ps1 desktop/windows/tests/arabic-first.ps1 desktop/windows/tests/libreoffice-trials.ps1 desktop/windows/tests/libreoffice-helper.py candidate/tests/
       - uses: actions/cache/save@v4
         with: { path: candidate, key: 'candidate-${{ github.run_id }}-${{ github.run_attempt }}', enableCrossOsArchive: true }
   word:
@@ -123,8 +123,20 @@ jobs:
         run: |
           $setup = Get-ChildItem candidate\out -Filter '*-Windows-Setup.exe' | Select-Object -First 1
           & candidate\tests\arabic-first.ps1 -Setup $setup.FullName -First ${{ matrix.first }}
+  libreoffice:
+    needs: build
+    runs-on: windows-2025
+    timeout-minutes: 80
+    steps:
+      - uses: actions/cache/restore@v4
+        with: { path: candidate, key: 'candidate-${{ github.run_id }}-${{ github.run_attempt }}', enableCrossOsArchive: true, fail-on-cache-miss: true }
+      - name: Type in Writer, Calc and Impress with real key presses
+        shell: powershell
+        run: |
+          $setup = Get-ChildItem candidate\out -Filter '*-Windows-Setup.exe' | Select-Object -First 1
+          & candidate\tests\libreoffice-trials.ps1 -Setup $setup.FullName -Runs ${{ vars.LIBREOFFICE_RUNS || 5 }}
   tidy:
-    needs: [word, boxes, before]
+    needs: [word, boxes, before, libreoffice]
     if: always()
     runs-on: ubuntu-24.04
     permissions: { actions: write }
