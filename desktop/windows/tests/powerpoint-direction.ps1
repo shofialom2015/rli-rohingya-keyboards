@@ -38,10 +38,19 @@ $texts = [ordered]@{
   'English, then two words' = "61 62 20 $kit 20 $sal"
   'two words, then English' = "$kit 20 $sal 20 61 62"
 }
-$pp = New-Object -ComObject PowerPoint.Application; try { $pp.Visible = -1 } catch { }
-# Just after its first start PowerPoint answers no question for a while.
+# The window helper is the one of word-trials.ps1. At its first start PowerPoint may show a dialog of its own and answers
+# no question until it is closed.
+$whole = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'word-trials.ps1')) -replace "`r`n", "`n"
+$from = $whole.IndexOf('Add-Type', $whole.IndexOf('function Say(')); $keys = $whole.IndexOf('public static class Keys6'); $from = $whole.LastIndexOf('Add-Type', $keys)
+. ([scriptblock]::Create($whole.Substring($from, $whole.IndexOf("`n'@", $keys) + 3 - $from)))
 $pres = $null
-foreach ($try in 1..12) { Start-Sleep -Seconds 5; try { $pres = $pp.Presentations.Add() } catch { Say "PowerPoint not ready ($try): $($_.Exception.Message)" }; if ($pres) { break } }
+foreach ($try in 1..10) {
+  $pp = New-Object -ComObject PowerPoint.Application; try { $pp.Visible = -1 } catch { Say "not shown yet ($try): $($_.Exception.Message)" }
+  Start-Sleep -Seconds 8
+  foreach ($one in Get-Process POWERPNT -ErrorAction SilentlyContinue) { Say "PowerPoint's windows ($try): $([Keys6]::WindowsOf([uint32]$one.Id))"; $closed = [Keys6]::CloseDialogs([uint32]$one.Id); if ($closed) { Say "dialog closed: $closed"; Start-Sleep -Seconds 3 } }
+  try { $pres = $pp.Presentations.Add() } catch { Say "PowerPoint not ready ($try): $($_.Exception.Message)" }
+  if ($pres) { break }
+}
 if (-not $pres) { throw 'PowerPoint gave no presentation' }
 Say "PowerPoint $($pp.Version) build $($pp.Build)"
 $script:count = 0
