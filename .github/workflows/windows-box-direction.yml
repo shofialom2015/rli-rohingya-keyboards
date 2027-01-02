@@ -1,0 +1,19 @@
+# Measures how the two formatted boxes of Windows order Rohingya letters, without the keyboard. Nothing is built.
+name: Windows box direction
+on:
+  push:
+    branches: ['windows/rc7-trials']
+    paths: ['desktop/windows/tests/rich-direction.ps1', '.github/workflows/windows-box-direction.yml']
+permissions:
+  contents: read
+jobs:
+  boxes:
+    strategy:
+      fail-fast: false
+      matrix: { os: [windows-2025, windows-11-arm] }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - shell: powershell
+        run: desktop\windows\tests\rich-direction.ps1 -Font desktop\fonts\RLISans-Regular.ttf

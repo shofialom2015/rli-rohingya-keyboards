@@ -6,6 +6,7 @@ name: Windows trials
 on:
   push:
     branches: ['windows/rc7-trials']
+    paths-ignore: ['desktop/windows/tests/rich-direction.ps1', '.github/workflows/windows-box-direction.yml', '.github/workflows/windows-trials.yml']
 permissions:
   contents: read
 jobs:
