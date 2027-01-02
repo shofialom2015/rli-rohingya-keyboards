@@ -10,17 +10,31 @@ permissions:
 
 jobs:
   trials:
-    name: Trials on ${{ matrix.os }}
+    name: ${{ matrix.install }} on ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
         os: [macos-latest, macos-15, macos-15-intel]   # Apple chip, Apple chip, Intel
+        install: [new, update]   # update: over the version before (56436a5), which the person had allowed
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 0
+      - name: The version before, installed and allowed
+        if: matrix.install == 'update'
+        run: |
+          git worktree add -q /tmp/before 56436a5
+          cd /tmp/before/desktop/mac
+          bash build-mac.sh --no-install
+          sudo installer -pkg build/Rohingya-Phonetic-Keyboard-*-macOS.pkg -target /
+          sleep 70
+          swiftc -O "$GITHUB_WORKSPACE/desktop/mac/test/trials/trial.swift" -o /tmp/trial
+          /tmp/trial --windows --press Allow | grep -E "Allow|PRESSED|no button"; sleep 4
+          echo "BEFORE THE UPDATE"; /tmp/trial --list
+          pkill -x "System Settings" || true
       - name: Build and install
         working-directory: desktop/mac
         run: |
@@ -28,6 +42,6 @@ jobs:
           sudo installer -pkg build/Rohingya-Phonetic-Keyboard-*-macOS.pkg -target /
           sleep 70
       - name: Trials
-        timeout-minutes: 15
+        timeout-minutes: 25
         working-directory: desktop/mac
         run: bash test/trials/run.sh

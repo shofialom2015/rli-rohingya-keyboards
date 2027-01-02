@@ -10,9 +10,9 @@ picture() {   # picture <name> [file]: the screen (or the file) as a small pictu
     { echo "PICTURE-BEGIN $1"; base64 -b 180 -i "/tmp/$1.jpg"; echo "PICTURE-END"; }
 }
 fresh() {   # fresh <name>: an empty document in front, U.S. selected
-  n=$((n + 1)); echo "TRIAL $n $1"
+  n=$((n + 1)); echo "TRIAL $n $1 ($(date +%T))"
   pkill -x TextEdit; while pgrep -x TextEdit >/dev/null; do sleep 1; done
-  /tmp/trial --select com.apple.keylayout.US; sleep 2
+  /tmp/trial --select com.apple.keylayout.US; /tmp/trial --select com.apple.keylayout.ABC; sleep 2
   : > "/tmp/trial-$n.txt"; open -a TextEdit "/tmp/trial-$n.txt"; sleep 4
 }
 echo "STEP 1: straight after installing"
@@ -25,9 +25,9 @@ echo "STEP 3: picked from the keyboard menu with the mouse, typed at once"
 for r in 1 2 3 4 5; do fresh "picked $r"; /tmp/trial --picked 0 1 0 2 49; done
 picture menu /tmp/menu.png; picture picked
 echo "STEP 4: the same in password mode"
-/tmp/trial --password-mode 60 & sleep 2
+/tmp/trial --password-mode 600 & mode=$!; sleep 2
 fresh "password mode"; /tmp/trial --picked 0 1 0 2 49; picture password-menu /tmp/menu.png
-wait
+kill $mode; wait
 fresh "after password mode"; /tmp/trial --picked 0 1 0 2 49
 echo "STEP 5: the plain layout as well, typed in both modes"
 /tmp/trial --enable org.rohingyalanguageinstitute.keyboardlayout.rli-rohingya-phonetic.keylayout.RohingyaPhonetic; sleep 6
@@ -36,10 +36,10 @@ pkill -x "System Settings"; sleep 2
 for entry in 0 1; do
   fresh "both on, entry $entry"; /tmp/trial --picked $entry 1 0 2 49
 done
-/tmp/trial --password-mode 75 & sleep 2
+/tmp/trial --password-mode 600 & mode=$!; sleep 2
 for entry in 0 1; do
   fresh "both on, entry $entry, password mode"; /tmp/trial --picked $entry 1 0 2 49
 done
 picture both-menu /tmp/menu.png
-wait
+kill $mode; wait
 exit 0

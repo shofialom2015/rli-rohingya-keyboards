@@ -117,19 +117,18 @@ if args.first == "--picked" {
     app("com.apple.TextEdit")?.activate(options: [.activateAllWindows]); pause(1)
     let before = current()
     var menu: AXUIElement?
-    for a in NSWorkspace.shared.runningApplications {
+    for a in NSWorkspace.shared.runningApplications where a.bundleIdentifier == "com.apple.TextInputMenuAgent" {
         let e = AXUIElementCreateApplication(a.processIdentifier)
-        AXUIElementSetMessagingTimeout(e, 2)
+        AXUIElementSetMessagingTimeout(e, 5)
         guard let bar = attribute(e, "AXExtrasMenuBar") else { continue }
         for item in attribute(bar as! AXUIElement, kAXChildrenAttribute) as? [AXUIElement] ?? [] {
-            let name = [kAXTitleAttribute, kAXDescriptionAttribute, kAXIdentifierAttribute].compactMap { attribute(item, $0) as? String }.joined(separator: "/")
-            if a.bundleIdentifier == "com.apple.TextInputMenuAgent" || name.lowercased().contains("textinput") { menu = item }
-            else if CommandLine.arguments.contains("--show") { print("  menu bar: \(a.bundleIdentifier ?? "?") \(name)") }
+            menu = item
         }
     }
     guard let m = menu, let p = middle(m) else { print("  RESULT keyboard menu not found"); exit(1) }
-    click(p); pause(1)
-    let items = menuItems(m)
+    click(p)
+    var items: [AXUIElement] = []
+    for _ in 0..<20 where items.isEmpty { pause(0.5); items = menuItems(m) }   // a slow Mac opens the menu later
     print("  keyboard menu: " + items.map { "\(title($0))\(attribute($0, kAXEnabledAttribute) as? Bool == false ? " (grey)" : "")" }.filter { !$0.isEmpty }.joined(separator: ", "))
     let picture = Process(); picture.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture"); picture.arguments = ["-x", "/tmp/menu.png"]
     try? picture.run(); picture.waitUntilExit()
