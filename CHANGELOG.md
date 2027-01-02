@@ -2,10 +2,32 @@
 
 ## Unreleased
 
+### Changed (Windows, 2.0.21)
+
+- The keyboard stands under its own language, Rohingya, after English, and shows the new name.
+- Word, Excel and PowerPoint: the line starts from the right, letters join in RLI Sans, tone marks stay visible, English
+  keeps its own font, and digits and signs keep their place beside Rohingya.
+- The Start menu's search, Settings, text boxes and a browser: the first letter is laid out from the right. The keyboard
+  stays out of password boxes.
+- Windows on Arm: the keyboard works in programs of both kinds.
+- Setup keeps a font that a person installed themselves, puts it back on removal, and works when another right-to-left
+  language was there first.
+- The build stops if a release holds anything of the test recorder or asks Windows for network functions.
+- Typing tests on real Windows machines (`.github/workflows/windows-tests.yml`).
+
+### Changed (layout of 29 December 2026: Windows, macOS and Linux)
+
+- Sakin moved from Shift+Q to Shift+S, and Tela from Shift+E to Shift+F. Shift+Q and Shift+E type nothing.
+- Font: RLI Sans 1.002, which also places any number of tone marks on a letter in Word.
+
+### Changed (typing engine, every edition built from it)
+
+- The automatic Sakin is added only in a word that has a vowel sign.
+
 ### Changed (name)
 
 - The keyboard is now named **Rohingya Phonetic Keyboard**. The earlier name was "RLI Rohingya Phonetic Keyboard". The
-  documentation uses the new name; it follows inside each edition in a coming version. The layout is unchanged.
+  documentation uses the new name; it follows inside each edition in a coming version.
 - iPhone and iPad 1.0.1 (build 14): the app uses the new name. The Home Screen, Settings and the globe-key list show the
   short form "Rohingya Phonetic".
 - Browser extension, Chromebook input method and Keyman keyboard 1.5: the source uses the new name, with the short form

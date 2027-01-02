@@ -161,13 +161,13 @@ mod tests {
         keymap::KEYS.iter().position(|x| x.0 == id).unwrap()
     }
     #[test]
-    fn layout_matches_frozen_layout_1_0() {
-        // Every key of the frozen layout 1.0 (layoutD.json), plain and Shift.
+    fn layout_matches_frozen_layout() {
+        // Every key of the frozen layout (layoutD.json), plain and Shift.
         let want: &[(&str, Option<&str>, Option<&str>)] = &[
             ("OEM_3", None, None),
-            ("Q", Some("\u{10D1B}"), Some("\u{10D22}")),
+            ("Q", Some("\u{10D1B}"), None),
             ("W", Some("\u{10D16}"), Some("\u{10D17}")),
-            ("E", Some("\u{10D20}"), Some("\u{10D25}")),
+            ("E", Some("\u{10D20}"), None),
             ("R", Some("\u{10D0C}"), Some("\u{10D0D}")),
             ("T", Some("\u{10D03}"), Some("\u{10D04}")),
             ("Y", Some("\u{10D18}"), Some("\u{10D19}")),
@@ -179,9 +179,9 @@ mod tests {
             ("OEM_6", Some("["), Some("{")),
             ("OEM_5", Some("\\"), Some("|")),
             ("A", Some("\u{10D1D}"), Some("\u{10D26}")),
-            ("S", Some("\u{10D0F}"), None),
+            ("S", Some("\u{10D0F}"), Some("\u{10D22}")),
             ("D", Some("\u{10D0A}"), Some("\u{10D0B}")),
-            ("F", Some("\u{10D09}"), None),
+            ("F", Some("\u{10D09}"), Some("\u{10D25}")),
             ("G", Some("\u{10D12}"), Some("\u{10D1A}")),
             ("H", Some("\u{10D07}"), Some("\u{10D24}")),
             ("J", Some("\u{10D05}"), None),
@@ -231,26 +231,31 @@ mod tests {
     }
     #[test]
     fn sakin_rule_all_letters() {
-        // Forever Sakin rule: 15 letters take it at word end, the other 13 never.
+        // Forever Sakin rule: 15 letters take it at the end of a word that has a vowel sign, the other 13 never.
         let takes = "\u{10D01}\u{10D02}\u{10D03}\u{10D04}\u{10D07}\u{10D08}\u{10D09}\u{10D0A}\u{10D0F}\u{10D10}\u{10D12}\u{10D13}\u{10D16}\u{10D17}\u{10D19}";
         let never = "\u{10D00}\u{10D05}\u{10D06}\u{10D0B}\u{10D0C}\u{10D0D}\u{10D0E}\u{10D11}\u{10D14}\u{10D15}\u{10D18}\u{10D1A}\u{10D1B}";
         let sp = k("SPACE");
+        let stem = "\u{10D01}\u{10D1D}"; // Ba, A
         for c in takes.chars() {
-            assert_eq!(ty(&c.to_string(), sp, N), format!("{}\u{10D22} ", c), "{:X}", c as u32);
+            assert_eq!(ty(&format!("{stem}{c}"), sp, N), format!("{stem}{c}\u{10D22} "), "{:X}", c as u32);
+            assert_eq!(ty(&c.to_string(), sp, N), format!("{c} "), "lone {:X}", c as u32);
         }
         for c in never.chars() {
-            assert_eq!(ty(&c.to_string(), sp, N), format!("{} ", c), "{:X}", c as u32);
+            assert_eq!(ty(&format!("{stem}{c}"), sp, N), format!("{stem}{c} "), "{:X}", c as u32);
         }
         // Full stop and comma end a word too
-        assert_eq!(ty("\u{10D01}", k("OEM_PERIOD"), N), "\u{10D01}\u{10D22}\u{6D4}");
+        assert_eq!(
+            ty("\u{10D01}\u{10D1D}\u{10D01}", k("OEM_PERIOD"), N),
+            "\u{10D01}\u{10D1D}\u{10D01}\u{10D22}\u{6D4}"
+        );
     }
     #[test]
     fn auto_sakin_on_space_and_enter() {
         let ba = key_index(Platform::Linux, 48).unwrap(); // B = Ba
         let sp = key_index(Platform::Linux, 57).unwrap();
-        let t = ty("", ba, N);
-        assert_eq!(t, "\u{10D01}");
-        assert_eq!(ty(&t, sp, N), "\u{10D01}\u{10D22} ");
+        let t = ty("\u{10D01}\u{10D1D}", ba, N);
+        assert_eq!(t, "\u{10D01}\u{10D1D}\u{10D01}");
+        assert_eq!(ty(&t, sp, N), "\u{10D01}\u{10D1D}\u{10D01}\u{10D22} ");
         assert_eq!(end_of_line(&t, Field::Text).unwrap().insert, "\u{10D22}");
         assert!(end_of_line(&t, Field::Plain).is_none());
     }

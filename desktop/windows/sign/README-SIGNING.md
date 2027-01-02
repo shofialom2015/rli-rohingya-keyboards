@@ -15,9 +15,11 @@ All files are signed with SHA-256 and an RFC 3161 timestamp, so signatures stay 
 | `RLIRohingyaPhonetic-x86_64.dll`, `RLIRohingyaPhonetic-i686.dll` | The keyboard for 64-bit and 32-bit programs |
 | `RLIRohingyaPhoneticSettings.exe` | The Settings app |
 | `RLIRohingyaPhoneticAddLanguage.exe` | Adds the keyboard to the Windows keyboard list |
+| `RLIRohingyaPhonetic-aarch64.dll`, `RLIRohingyaPhonetic-arm64x.dll` | The keyboard for Windows on Arm, when the build holds them |
+| `add-language.ps1` | PowerShell helper that Setup runs (signature inside the script) |
 | `System.dll`, `nsExec.dll`, `nsDialogs.dll` | NSIS helper files that Setup unpacks and runs |
 | `Uninstall.exe` | Signed by NSIS while the installer is built |
-| `RLI-Rohingya-Phonetic-<version>-Windows-Setup.exe` | The installer |
+| `Rohingya-Phonetic-Keyboard-<version>-Windows-Setup.exe` | The installer |
 
 ## Option A: Windows (cloud certificate or USB token)
 
@@ -45,6 +47,6 @@ SSL.com eSigner CKA.
 
 ## Checking a signed installer
 
-On Windows: `signtool verify /pa /v RLI-Rohingya-Phonetic-<version>-Windows-Setup.exe`, or right-click the file >
+On Windows: `signtool verify /pa /v Rohingya-Phonetic-Keyboard-<version>-Windows-Setup.exe`, or right-click the file >
 Properties > Digital Signatures. On Linux: `osslsigncode verify -in <file>`. To check the files inside the installer,
 unpack it with 7-Zip and verify each `.dll` and `.exe`.

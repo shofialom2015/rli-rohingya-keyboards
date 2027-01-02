@@ -153,10 +153,14 @@ fn auto_sakin(a: &mut Vec<char>, field: Field) -> bool {
     }
     if let Some(j) = last_base(a) {
         // A letter that carries a tone mark is in vowel use: no Sakin.
+        // Only in a word that has a vowel sign (A, I, U, E, O); the word is the run of Rohingya letters and marks
+        // that ends here. A lone letter or a run of consonants gets none.
+        let word = a.iter().rposition(|&c| !('\u{10D00}'..='\u{10D27}').contains(&c)).map_or(0, |i| i + 1);
         if is_consonant(a[j])
             && takes_sakin(a[j])
             && a.last() != Some(&SAKIN)
             && !a[j + 1..].iter().any(|&m| is_tone(m))
+            && a[word..].iter().any(|&c| is_vowel(c))
         {
             a.push(SAKIN);
             return true;

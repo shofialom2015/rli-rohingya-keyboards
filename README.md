@@ -1,6 +1,6 @@
 # Rohingya Phonetic Keyboard
 
-[![CI](https://github.com/shofialom2015/rli-rohingya-keyboards/actions/workflows/ci.yml/badge.svg)](https://github.com/shofialom2015/rli-rohingya-keyboards/actions/workflows/ci.yml)
+[![CI](https://github.com/shofialom2015/rohingya-phonetic-keyboard/actions/workflows/ci.yml/badge.svg)](https://github.com/shofialom2015/rohingya-phonetic-keyboard/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
 **A free, open-source keyboard for the Rohingya Script on every device: Windows, macOS and Linux computers, Android
@@ -45,25 +45,28 @@ key with the same or the closest sound, so anyone who can type English can type 
 
 - **Shift** gives the second letter or mark of a key (Thossi, Tela, Har Bhai, Taana, Sakin, Nakhon Na, Kinna Wa,
   Kinna Ya and more).
-- **Sakin** is added automatically at the end of a word, following the Sakin rule of the standard layout.
+- **Sakin** is added automatically at the end of a word that has a vowel sign, following the Sakin rule of the
+  standard layout.
 - The number row and the number pad type **Rohingya digits** (𐴰 to 𐴹).
 - **Right Alt** (AltGr, or Option on a Mac) types English, so a quick English word never needs a keyboard switch.
 - **No hidden characters**: no direction marks, Tatweel, ZWJ or ZWNJ are ever added.
-- **One layout on every device**: Windows, macOS, Linux, Android, iPhone and iPad, Chromebooks and web browsers.
+- **The same letter keys on every device**: Windows, macOS, Linux, Android, iPhone and iPad, Chromebooks and web
+  browsers. On computers Sakin is on Shift+S and Tela on Shift+F since 29 December 2026; the other editions follow.
 
 The complete key reference is in [`docs/layout.md`](docs/layout.md).
 
 The keyboard was published until December 2026 as "RLI Rohingya Phonetic Keyboard". Versions released under that name
-still show "RLI Rohingya Phonetic" in the keyboard list; the new name follows in a coming version of each edition.
+still show "RLI Rohingya Phonetic" in the keyboard list; the Windows source has the new name, and the other editions
+follow in a coming version.
 
 ## Supported systems
 
-Rohingya Phonetic Keyboard is one keyboard for every device. Each edition uses the same layout and the same typing
-engine.
+Rohingya Phonetic Keyboard is one keyboard for every device. Each edition uses the same letter keys and the same typing
+rules.
 
 | System | Edition | Source in this repository |
 | --- | --- | --- |
-| Windows 10 and 11 | Text Services Framework keyboard for 64-bit and 32-bit programs, Settings app and installer | Yes |
+| Windows 10 and 11 | Text Services Framework keyboard for 64-bit and 32-bit programs, also on Arm, Settings app and installer | Yes |
 | macOS 11 or later | Input method (Apple silicon and Intel) and a keyboard layout bundle | Yes |
 | Linux | IBus engine (Debian package), m17n input method, XKB layout and GNOME on-screen keyboard | Yes |
 | Android 7.0 or later | Keyboard app for phones and tablets | Yes |
@@ -72,14 +75,14 @@ engine.
 | Chrome, Edge, Brave, Opera, Vivaldi, Firefox and Safari | Browser extension | Yes |
 | Keyman (Windows, macOS, Linux, Android, iOS, web) | Keyman keyboard package | Yes |
 
-Every edition is generated from one layout file and checked key by key against it. Details:
+Every computer edition is generated from one layout file and checked key by key against it. Details:
 [`desktop/README.md`](desktop/README.md), [`android/README.md`](android/README.md),
 [`ios/README.md`](ios/README.md) and [`browser/README.md`](browser/README.md).
 
 ## Install
 
 Signed installers for Windows, macOS and Linux will be published on the
-[Releases](https://github.com/shofialom2015/rli-rohingya-keyboards/releases) page. Until then, build from source as
+[Releases](https://github.com/shofialom2015/rohingya-phonetic-keyboard/releases) page. Until then, build from source as
 described below. Step-by-step installation for each system is in
 [`desktop/README.md`](desktop/README.md#installing).
 

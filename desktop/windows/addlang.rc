@@ -1,0 +1,7 @@
+// The language helper (no window): icon, manifest and version details.
+1 ICON "rli.ico"
+1 24 "addlang.manifest"
+#define RLI_DESCRIPTION "Rohingya Phonetic Keyboard Language Helper"
+#define RLI_FILENAME "RLIRohingyaPhoneticAddLanguage.exe"
+#define RLI_FILETYPE VFT_APP
+#include "version.rc"

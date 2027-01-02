@@ -5,8 +5,8 @@ the copies saved in its own project settings; these files keep a public record o
 
 | File | Slug in SignPath | Signs |
 | --- | --- | --- |
-| `programs.xml` | `windows-programs` | The four program files and the uninstaller |
+| `programs.xml` | `windows-programs` | The program files, with the two for Windows on Arm, and the uninstaller |
 | `installer.xml` | `windows-installer` | The finished Setup file |
 
 The NSIS helper files inside Setup (`System.dll`, `nsExec.dll`, `nsDialogs.dll`) are made by the NSIS project, so they
-are not signed here.
+are not signed here. The PowerShell helper `add-language.ps1` passes through unsigned.

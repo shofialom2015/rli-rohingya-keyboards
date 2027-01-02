@@ -4,15 +4,20 @@
     <parameter name="version" required="true" />
   </parameters>
   <zip-file>
-    <pe-file-set product-name="RLI Rohingya Phonetic" product-version="${version}" company-name="Shofi Alom">
+    <pe-file-set product-name="Rohingya Phonetic Keyboard" product-version="${version}" company-name="Shofi Alom">
       <include path="RLIRohingyaPhonetic-x86_64.dll" />
       <include path="RLIRohingyaPhonetic-i686.dll" />
+      <include path="RLIRohingyaPhonetic-aarch64.dll" />
       <include path="RLIRohingyaPhoneticSettings.exe" />
       <include path="RLIRohingyaPhoneticAddLanguage.exe" />
       <include path="Uninstall.exe" />
       <for-each>
-        <authenticode-sign description="RLI Rohingya Phonetic" description-url="https://github.com/shofialom2015/rli-rohingya-keyboards" />
+        <authenticode-sign description="Rohingya Phonetic Keyboard" description-url="https://github.com/shofialom2015/rohingya-phonetic-keyboard" />
       </for-each>
     </pe-file-set>
+    <!-- The Arm64X forwarder holds no code and no version details, only the four export names. -->
+    <pe-file path="RLIRohingyaPhonetic-arm64x.dll">
+      <authenticode-sign description="Rohingya Phonetic Keyboard" description-url="https://github.com/shofialom2015/rohingya-phonetic-keyboard" />
+    </pe-file>
   </zip-file>
 </artifact-configuration>

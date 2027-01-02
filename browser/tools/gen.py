@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Generates the shared data files of the browser, ChromeOS and Keyman editions from the one layout file.
 
-Source of truth: desktop/layout/layoutD.json (layout 1.0; its SHA-256 fingerprint is checked below).
+Source of truth: tools/layoutD-1.0.json (layout 1.0; its SHA-256 fingerprint is checked below). The computer keyboards
+have had the layout of 29 December 2026 since (desktop/layout/layoutD.json); these editions follow in a coming version.
 The layout is read, never edited.
 Designed, developed, and built by Shofi Alom, Founder of the Rohingya Language Institute.
 """
@@ -14,11 +15,11 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
-LAYOUT = os.environ.get('RLI_LAYOUT', os.path.join(ROOT, '..', 'desktop', 'layout', 'layoutD.json'))
+LAYOUT = os.environ.get('RLI_LAYOUT', os.path.join(HERE, 'layoutD-1.0.json'))
 SHA = '0ecf8692556ca15413a6cafd05b41dfb4bcf5f76b12b91b1ca8606c2264d41ac'
 raw = open(LAYOUT, 'rb').read()
 if hashlib.sha256(raw).hexdigest() != SHA:
-    sys.exit('STOP: layoutD.json does not match the layout 1.0 fingerprint; nothing was built.')
+    sys.exit('STOP: layoutD-1.0.json does not match the layout 1.0 fingerprint; nothing was built.')
 L = json.loads(raw)
 for k, v in L.items():
     assert v[2] is None, k  # AltGr/Option level is English everywhere

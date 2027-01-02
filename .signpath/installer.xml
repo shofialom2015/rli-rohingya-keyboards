@@ -4,8 +4,8 @@
     <parameter name="version" required="true" />
   </parameters>
   <zip-file>
-    <pe-file path="RLI-Rohingya-Phonetic-${version}-Windows-Setup.exe" product-name="RLI Rohingya Phonetic" product-version="${version}" company-name="Shofi Alom">
-      <authenticode-sign description="RLI Rohingya Phonetic" description-url="https://github.com/shofialom2015/rli-rohingya-keyboards" />
+    <pe-file path="Rohingya-Phonetic-Keyboard-${version}-Windows-Setup.exe" product-name="Rohingya Phonetic Keyboard" product-version="${version}" company-name="Shofi Alom">
+      <authenticode-sign description="Rohingya Phonetic Keyboard" description-url="https://github.com/shofialom2015/rohingya-phonetic-keyboard" />
     </pe-file>
   </zip-file>
 </artifact-configuration>

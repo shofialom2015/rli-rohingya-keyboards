@@ -196,7 +196,7 @@ mod tests {
     fn put_auto_sakin_and_message() {
         // SAFETY: every pointer comes from a local array or vector at least as long as the length passed.
         unsafe {
-            let b = u("\u{10D13}");
+            let b = u("\u{10D01}\u{10D1D}\u{10D13}");
             let mut ins = [0u32; 8];
             let mut msg = [0u8; 64];
             let e = rsk_put(b.as_ptr(), b.len(), [0x20u32].as_ptr(), 1, 0, ins.as_mut_ptr(), 8, msg.as_mut_ptr(), 64);

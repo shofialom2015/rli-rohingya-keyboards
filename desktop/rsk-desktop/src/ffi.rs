@@ -210,7 +210,7 @@ mod tests {
     fn ffi_round_trip() {
         // SAFETY: every pointer below is a valid NUL-terminated string or a string returned by this library.
         unsafe {
-            let r = rsk_press(c"\u{10D01}".as_ptr(), 2, 57, 0, 0);
+            let r = rsk_press(c"\u{10D01}\u{10D1D}\u{10D01}".as_ptr(), 2, 57, 0, 0);
             assert_eq!(r.action, 2);
             let s = CStr::from_ptr(r.insert).to_str().unwrap().to_owned();
             rsk_free(r.insert);

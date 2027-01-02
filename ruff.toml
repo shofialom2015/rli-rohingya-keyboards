@@ -10,3 +10,5 @@ quote-style = "single"
 [lint.per-file-ignores]
 # The Keyman welcome page is an HTML template kept as written.
 "browser/tools/keyman.py" = ["E501"]
+# Runs in the Python that comes with LibreOffice; kept as it was measured.
+"desktop/windows/tests/libreoffice-helper.py" = ["E501", "UP031"]

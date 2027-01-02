@@ -13,7 +13,7 @@ Open an issue with:
 
 ## The layout
 
-The key layout (`desktop/layout/layoutD.json`, layout 1.0) is a published standard: one layout on every device.
+The key layout (`desktop/layout/layoutD.json`) is a published standard.
 Pull requests that move, add or remove keys are not accepted. Proposals for a future layout version are welcome as
 issues and are decided by the publisher, Shofi Alom.
 

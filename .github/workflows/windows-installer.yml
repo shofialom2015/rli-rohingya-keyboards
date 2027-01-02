@@ -1,5 +1,5 @@
 # Builds the Windows installer from the public source on GitHub's own machines, installs and removes it on a real
-# Windows machine, and for a version tag (for example v2.0.9) prepares a DRAFT release. Nothing is published by this file:
+# Windows machine, and for a version tag (for example v2.0.21) prepares a DRAFT release. Nothing is published by this file:
 # a draft is visible only to the project's owner until they press Publish.
 #
 # Signing with SignPath stays off until the repository variable SIGNPATH_ORGANIZATION_ID and the secret
@@ -29,6 +29,9 @@ jobs:
     name: Build from source
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    env:
+      RUSTUP_TOOLCHAIN: 1.97.0
+      RLI_ARM64: required
     outputs:
       version: ${{ steps.version.outputs.version }}
     steps:
@@ -39,7 +42,9 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y mingw-w64 nsis
-          rustup target add x86_64-pc-windows-gnu i686-pc-windows-gnu
+          rustup toolchain install 1.97.0 --profile minimal -t x86_64-pc-windows-gnu -t i686-pc-windows-gnu -t aarch64-pc-windows-gnullvm
+          sudo python3 -m venv /opt/toolchains/zig-0.17.1
+          sudo /opt/toolchains/zig-0.17.1/bin/pip install ziglang==0.17.1
       - name: One version everywhere, and the same as the tag
         id: version
         working-directory: desktop/windows
@@ -48,9 +53,8 @@ jobs:
         run: |
           v=$(bash check-version.sh "$TAG")
           echo "version=$v" >> "$GITHUB_OUTPUT"
-      - name: Language step against stand-ins for Windows
-        working-directory: desktop/windows/tests/addlang-sim
-        run: g++ -std=c++17 -I. -o "$RUNNER_TEMP/addlang-sim" test.cpp && "$RUNNER_TEMP/addlang-sim"
+      - name: The checks that run without Windows
+        run: bash desktop/windows/tests/run-stand-ins.sh
       - name: Build the programs
         run: bash desktop/windows/build.sh programs
       - name: Build the unsigned installer
@@ -91,9 +95,12 @@ jobs:
           retention-days: 7
 
   test:
-    name: Install and remove on Windows
+    name: Install and remove on ${{ matrix.os }}
     needs: build
-    runs-on: windows-2025
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix: { os: [windows-2025, windows-11-arm] }
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -157,7 +164,7 @@ jobs:
         with:
           api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
           organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
-          project-slug: rli-rohingya-keyboards
+          project-slug: rohingya-phonetic-keyboard
           signing-policy-slug: release-signing
           artifact-configuration-slug: windows-programs
           github-artifact-id: ${{ steps.programs.outputs.artifact-id }}
@@ -167,6 +174,7 @@ jobs:
           wait-for-completion-timeout-in-seconds: 10000
           output-artifact-directory: desktop/windows/out/signed
       - name: Put the signed files in the installer
+        env: { RLI_ARM64: required }
         run: bash desktop/windows/build.sh installer
       - name: Hand the installer to SignPath
         id: installer
@@ -181,7 +189,7 @@ jobs:
         with:
           api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
           organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
-          project-slug: rli-rohingya-keyboards
+          project-slug: rohingya-phonetic-keyboard
           signing-policy-slug: release-signing
           artifact-configuration-slug: windows-installer
           github-artifact-id: ${{ steps.installer.outputs.artifact-id }}
@@ -250,10 +258,10 @@ jobs:
             line="**This installer is not signed yet.** Windows may warn before it runs. Compare its SHA-256 with SHA256SUMS.txt."
           fi
           {
-            echo "RLI Rohingya Phonetic $VERSION for Windows 10 and 11 (64-bit)."
+            echo "Rohingya Phonetic Keyboard $VERSION for Windows 10 and 11 (64-bit, also on Arm)."
             echo
             echo "$line"
             echo
             echo "Built by GitHub Actions from the source of this tag."
           } > notes.md
-          gh release create "$TAG" files/* --draft --verify-tag --title "RLI Rohingya Phonetic $VERSION" --notes-file notes.md
+          gh release create "$TAG" files/* --draft --verify-tag --title "Rohingya Phonetic Keyboard $VERSION" --notes-file notes.md

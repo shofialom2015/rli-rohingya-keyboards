@@ -2,8 +2,8 @@
 
 Version 1.3.5 · Keyman keyboard 1.4
 
-The same Rohingya Phonetic layout (layout 1.0) as the Windows, Mac, Linux, Android and iPhone keyboards, for web
-browsers, Chromebooks and the free Keyman app.
+The Rohingya Phonetic layout for web browsers, Chromebooks and the free Keyman app. These editions still have layout
+1.0: Sakin is on Shift+Q and Tela on Shift+E. The Windows, macOS and Linux keyboards have them on Shift+S and Shift+F.
 
 | Folder | What it is |
 |---|---|
@@ -32,7 +32,7 @@ browsers, Chromebooks and the free Keyman app.
 ## Build
 
 ```
-python3 tools/gen.py      # reads ../desktop/layout/layoutD.json (fingerprint checked), writes shared/*.js
+python3 tools/gen.py      # reads tools/layoutD-1.0.json (fingerprint checked), writes shared/*.js
 python3 tools/build.py    # writes every browser and Chromebook package to dist/
 python3 tools/keyman.py   # writes the Keyman keyboard source
 cd keyman/rli_rohingya_phonetic && npx @keymanapp/kmc build .

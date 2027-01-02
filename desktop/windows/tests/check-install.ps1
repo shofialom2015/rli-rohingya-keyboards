@@ -1,6 +1,6 @@
 # Installs the Windows Setup silently on a clean PC (the GitHub build machine), checks what it put there, then removes
 # it again and checks that it is gone. Run as administrator:
-#   pwsh -File check-install.ps1 -Setup <Setup.exe> -Version 2.0.9 [-RequireSignature]
+#   pwsh -File check-install.ps1 -Setup <Setup.exe> -Version 2.0.21 [-RequireSignature]
 param(
   [Parameter(Mandatory)][string]$Setup,
   [Parameter(Mandatory)][string]$Version,
@@ -23,6 +23,7 @@ $dir = Join-Path $env:ProgramFiles 'Rohingya Language Institute\RLI Rohingya Pho
 $uninstallKey = 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\RLIRohingyaPhonetic'
 $clsid = '{B9D4760F-4C07-44E5-86C5-54B783A942D2}'
 $programs = 'RLIRohingyaPhonetic-x86_64.dll', 'RLIRohingyaPhonetic-i686.dll', 'RLIRohingyaPhoneticSettings.exe', 'RLIRohingyaPhoneticAddLanguage.exe', 'Uninstall.exe'
+if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') { $programs += 'RLIRohingyaPhonetic-aarch64.dll' }
 
 if ($RequireSignature) { Check (SignedOk $Setup) 'Setup has a valid signature' }
 Check ((RunAndWait $Setup @('/S') 180) -eq 0) 'silent install finished without an error'
@@ -33,7 +34,7 @@ foreach ($f in $programs) {
   Check $there "$f is installed"
   if (-not $there) { continue }
   $info = (Get-Item $path).VersionInfo
-  Check ($info.ProductName -eq 'RLI Rohingya Phonetic' -and $info.ProductVersion -eq $Version) "$f carries the product name and version $Version"
+  Check ($info.ProductName -eq 'Rohingya Phonetic Keyboard' -and $info.ProductVersion -eq $Version) "$f carries the product name and version $Version"
   if ($RequireSignature) { Check (SignedOk $path) "$f has a valid signature" }
 }
 $entry = Get-ItemProperty $uninstallKey -ErrorAction SilentlyContinue

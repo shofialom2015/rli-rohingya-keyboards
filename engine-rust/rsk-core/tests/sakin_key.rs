@@ -1,5 +1,5 @@
-//! Sakin key: Shift+Q types a Sakin wherever it is pressed, like every other mark.
-//! The automatic Sakin is a separate rule: only after the 15 Sakin letters, at the end of a word.
+//! Sakin key: it types a Sakin wherever it is pressed, like every other mark.
+//! The automatic Sakin is a separate rule: only after the 15 Sakin letters, at the end of a word that has a vowel sign.
 use rsk_core::{put, Field};
 
 const SAKIN: &str = "\u{10D22}";
@@ -40,7 +40,7 @@ fn also_after_the_13_letters_and_anywhere_else() {
         assert!(typed(&l), "{c:X}");
         assert!(typed(&format!("{l}\u{10D27}")), "{c:X} + Thossi");
         // ...but the automatic Sakin still never comes after them
-        let auto = put(&l, " ", Field::Text);
+        let auto = put(&format!("\u{10D01}\u{10D1D}{l}"), " ", Field::Text);
         assert!(!auto.sakin_added, "{c:X}: no automatic Sakin");
     }
     for v in 0x10D1D..=0x10D21 {
@@ -66,10 +66,14 @@ fn also_after_the_13_letters_and_anywhere_else() {
 
 #[test]
 fn automatic_sakin_still_works() {
-    let e = put("\u{10D01}", " ", Field::Text);
+    let e = put("\u{10D01}\u{10D1D}\u{10D01}", " ", Field::Text);
     assert!(e.sakin_added);
-    let e = put("\u{10D01}\u{10D27}", " ", Field::Text);
+    let e = put("\u{10D01}\u{10D1D}\u{10D01}\u{10D27}", " ", Field::Text);
     assert!(e.sakin_added);
+    // no vowel sign in the word: no automatic Sakin
+    for b in ["\u{10D01}", "\u{10D01}\u{10D27}"] {
+        assert!(!put(b, " ", Field::Text).sakin_added, "{b:?}");
+    }
 }
 
 #[test]

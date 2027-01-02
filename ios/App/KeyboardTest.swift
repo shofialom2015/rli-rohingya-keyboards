@@ -136,7 +136,7 @@ final class KeyboardTestViewController: UIViewController {
         }
         func run(_ keys: [String]) -> String { tv.text = ""; keys.forEach(press); return tv.text }
         // Fixed examples from the manual (permanent rules).
-        check("auto Sakin after La", run(["10D13", "SP"]), Engine.string([0x10D13, 0x10D22, 0x20]))
+        check("auto Sakin after La", run(["10D01", "10D1D", "10D13", "SP"]), Engine.string([0x10D01, 0x10D1D, 0x10D13, 0x10D22, 0x20]))
         check("no Sakin after Ka", run(["10D11", "SP"]), Engine.string([0x10D11, 0x20]))
         check("tone after vowel", run(["10D11", "10D1D", "10D25"]), Engine.string([0x10D11, 0x10D1D, 0x10D25]))
         check("mark on a consonant (free marks)", run(["10D11", "10D25"]), Engine.string([0x10D11, 0x10D25]))
@@ -167,7 +167,7 @@ final class KeyboardTestViewController: UIViewController {
         check("tone after Thossi", run(["10D18", "10D27", "10D25"]), S([0x10D18, 0x10D27, 0x10D25]))
         check("marks keep typed order (Thossi last)", run(["10D11", "10D1D", "10D25", "10D27"]), S([0x10D11, 0x10D1D, 0x10D25, 0x10D27]))
         check("no Sakin after a tone", run(["10D19", "10D25", "SP"]), S([0x10D19, 0x10D25, 0x20]))
-        check("Sakin after Kinna Ya", run(["10D19", "SP"]), S([0x10D19, 0x10D22, 0x20]))
+        check("Sakin after Kinna Ya", run(["10D01", "10D1D", "10D19", "SP"]), S([0x10D01, 0x10D1D, 0x10D19, 0x10D22, 0x20]))
         // The keyboard never adds a hidden direction mark.
         check("sign on an empty line: no mark", run(["28"]), S([0x28]))
         check("Rohingya digit on an empty line: no mark", run(["10D31"]), S([0x10D31]))

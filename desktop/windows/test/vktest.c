@@ -16,7 +16,7 @@ int main(void) {
     }
     printf("\n");
   }
-  RskResult r = rsk_press("\xF0\x90\xB4\x81", 0, 0x20, 0, 0);   // Ba + Space -> Sakin + space
+  RskResult r = rsk_press("\xF0\x90\xB4\x9D\xF0\x90\xB4\x81", 0, 0x20, 0, 0);   // A Ba + Space -> Sakin + space
   printf("SAKIN %d:", r.action); hex(r.insert); rsk_free(r.insert); printf("\n");
   return 0;
 }

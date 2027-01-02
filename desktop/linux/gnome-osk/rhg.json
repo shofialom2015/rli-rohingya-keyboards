@@ -221,9 +221,7 @@
    "rows": [
     [
      {
-      "strings": [
-       "𐴢"
-      ]
+      "strings": []
      },
      {
       "strings": [
@@ -231,9 +229,7 @@
       ]
      },
      {
-      "strings": [
-       "𐴥"
-      ]
+      "strings": []
      },
      {
       "strings": [
@@ -276,7 +272,9 @@
       ]
      },
      {
-      "strings": []
+      "strings": [
+       "𐴢"
+      ]
      },
      {
       "strings": [
@@ -284,7 +282,9 @@
       ]
      },
      {
-      "strings": []
+      "strings": [
+       "𐴥"
+      ]
      },
      {
       "strings": [

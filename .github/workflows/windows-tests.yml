@@ -1,0 +1,323 @@
+# Windows tests: builds the keyboard from this branch and tries it on fresh Windows machines with real key presses:
+# install, upgrade and removal, the keyboard list, typing in Word, Excel, PowerPoint, LibreOffice, the browser and the
+# search boxes of Windows, on Intel/AMD and on Arm. Every machine is a standard GitHub machine.
+#
+# Nothing here is a release. The builds are not signed, and they hold a test word list of made-up words
+# (desktop/windows/tests/test-words.txt), because the public source has no word list and the suggestion row could not be
+# tried without one. "candidate" is built like a release; "trials" can also write down what the keyboard did, for the
+# measurements. Both pass from the build machine to the test machines through the run's own cache, which cannot be
+# downloaded, and are removed when the run ends. Results and pictures of the test machines are in the logs.
+# The installer without any word list is built and tested by windows-installer.yml.
+name: Windows tests
+on:
+  push:
+    branches: ['windows/**']
+    paths: ['desktop/windows/**', 'desktop/rsk-desktop/**', 'desktop/layout/**', 'desktop/fonts/**', 'engine-rust/rsk-core/**', '.github/workflows/windows-tests.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: windows-tests-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    name: Build (${{ matrix.kind }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      matrix: { kind: [candidate, trials] }
+    env:
+      RUSTUP_TOOLCHAIN: 1.97.0
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - name: Tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq mingw-w64 nsis
+          rustup toolchain install 1.97.0 --profile minimal -t x86_64-pc-windows-gnu -t i686-pc-windows-gnu -t aarch64-pc-windows-gnullvm
+          sudo python3 -m venv /opt/toolchains/zig-0.17.1
+          sudo /opt/toolchains/zig-0.17.1/bin/pip install -q ziglang==0.17.1
+      - name: Engine tests and the checks that run without Windows
+        if: matrix.kind == 'candidate'
+        working-directory: desktop
+        run: |
+          cargo test -q -p rsk-desktop
+          bash windows/tests/run-stand-ins.sh
+      - name: Build the keyboard files and Setup
+        working-directory: desktop
+        env:
+          RLI_ARM64: required
+          RLI_RECORDER: ${{ matrix.kind == 'trials' && '1' || '' }}
+        run: |
+          [ ! -s ../engine-rust/rsk-core/data/words.txt ] || { echo 'a word list is in the source: these builds use the test list only'; exit 1; }
+          cp windows/tests/test-words.txt ../engine-rust/rsk-core/data/words.txt
+          bash windows/build.sh
+          (cd windows/out && sha256sum ./*.dll ./*.exe)
+      - name: Gather what the test machines need
+        env: { KIND: '${{ matrix.kind }}' }
+        run: |
+          mkdir -p "$KIND/out" "$KIND/tests"
+          cp desktop/windows/out/*.exe desktop/windows/out/*.dll "$KIND/out/"
+          cp desktop/windows/tests/*.ps1 desktop/windows/tests/libreoffice-helper.py "$KIND/tests/"
+          if [ "$KIND" = candidate ]; then
+            cp -r desktop/windows/tests/own-language candidate/tests/
+            # Stand-ins for a copy of the font that a person installed themselves: the same font as a different file
+            # (one byte, and two bytes, added at its end, which Windows does not read), and the very same file.
+            font=desktop/fonts/RLISans-Regular.ttf
+            mkdir -p candidate/tests/font-from-elsewhere candidate/tests/third-font candidate/tests/same-font
+            { cat "$font"; printf '\0'; } > candidate/tests/font-from-elsewhere/RLISans-Regular.ttf
+            { cat "$font"; printf '\0\0'; } > candidate/tests/third-font/RLISans-Regular.ttf
+            cp "$font" candidate/tests/same-font/
+          fi
+      - uses: actions/cache/save@v4
+        with: { path: '${{ matrix.kind }}', key: '${{ matrix.kind }}-${{ github.run_id }}-${{ github.run_attempt }}', enableCrossOsArchive: true }
+
+  # Windows on Arm: is a program of each kind led to a working keyboard file through the forwarder? Two forwarders are
+  # tried: the one the build uses, and one made here with Microsoft's own tools by the steps Microsoft documents
+  # ("Build Arm64X binaries", pure forwarder). Nothing is installed; the files are loaded from a folder.
+  forwarder:
+    name: Arm forwarder
+    needs: build
+    runs-on: windows-11-arm
+    timeout-minutes: 15
+    steps:
+      - uses: actions/cache/restore@v4
+        with: { path: candidate, key: 'candidate-${{ github.run_id }}-${{ github.run_attempt }}', enableCrossOsArchive: true, fail-on-cache-miss: true }
+      - name: Load the keyboard through each forwarder, as an x64 and as an ARM64 program
+        shell: pwsh
+        run: |
+          $out = (Resolve-Path 'candidate\out').Path
+          function Try-Load($label, $folder) {
+            foreach ($file in 'RLIRohingyaPhonetic-x86_64.dll', 'RLIRohingyaPhonetic-aarch64.dll', 'RLIRohingyaPhonetic-arm64x.dll') {
+              foreach ($program in 'tsftest.exe', 'tsftest-arm64.exe') {
+                $rows = @(& "$out\$program" --load "$folder\$file")
+                "FORWARDER | $label | $program | $file | ended with $LASTEXITCODE"
+                $rows | ForEach-Object { "  $_" }
+              }
+            }
+          }
+          Try-Load 'forwarder from the build' $out
+          # The documented steps, from the ARM64 developer tools
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationPath
+          "Visual Studio: $vs"
+          $work = New-Item -ItemType Directory -Force msvc
+          Copy-Item "$out\RLIRohingyaPhonetic-x86_64.dll", "$out\RLIRohingyaPhonetic-aarch64.dll" $work
+          $names = 'DllGetClassObject', 'DllCanUnloadNow', 'DllRegisterServer', 'DllUnregisterServer'
+          Set-Content "$work\x64.def" (@('EXPORTS') + ($names | ForEach-Object { "  $_ = RLIRohingyaPhonetic-x86_64.$_" }))
+          Set-Content "$work\arm64.def" (@('EXPORTS') + ($names | ForEach-Object { "  $_ = RLIRohingyaPhonetic-aarch64.$_" }))
+          Set-Content "$work\empty.cpp" ''
+          $steps = @(
+            'cl /nologo /c /Foempty_arm64.obj empty.cpp',
+            'cl /nologo /c /arm64EC /Foempty_x64.obj empty.cpp',
+            'link /lib /nologo /machine:x64 /def:x64.def /out:fw_x64.lib',
+            'link /lib /nologo /machine:arm64 /def:arm64.def /out:fw_arm64.lib',
+            'link /nologo /dll /noentry /machine:arm64x /defArm64Native:arm64.def /def:x64.def empty_arm64.obj empty_x64.obj /out:RLIRohingyaPhonetic-arm64x.dll fw_arm64.lib fw_x64.lib'
+          ) -join ' && '
+          cmd /c "`"$vs\VC\Auxiliary\Build\vcvarsall.bat`" arm64 && cd /d `"$work`" && $steps"
+          "documented steps ended with $LASTEXITCODE"
+          Get-ChildItem $work | ForEach-Object { "  $($_.Name)  $($_.Length)" }
+          if (Test-Path "$work\RLIRohingyaPhonetic-arm64x.dll") {
+            Try-Load 'forwarder by the documented steps' $work.FullName
+            # The file itself goes into the log (it holds no code, only the four export names), with its fingerprint.
+            $made = "$work\RLIRohingyaPhonetic-arm64x.dll"
+            "FORWARDER FILE sha256 $((Get-FileHash $made -Algorithm SHA256).Hash.ToLower()) bytes $((Get-Item $made).Length) begins"
+            [Convert]::ToBase64String([IO.File]::ReadAllBytes($made), 'InsertLineBreaks')
+            'FORWARDER FILE ends'
+          }
+          exit 0
+
+  # Another right-to-left language already in the list before Setup: the keyboard is listed, Windows+Space reaches it,
+  # and it types.
+  first-language:
+    needs: build
+    name: ${{ matrix.first }} before Setup on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-2025, first: ar-SA }
+          - { os: windows-2025, first: ur-PK }
+          - { os: windows-11-arm, first: ar-SA }
+    steps:
+      - uses: actions/cache/restore@v4
+        with: { path: candidate, key: 'candidate-${{ github.run_id }}-${{ github.run_attempt }}', enableCrossOsArchive: true, fail-on-cache-miss: true }
+      - name: The language first, then Setup, then Windows+Space and typing
+        shell: powershell
+        run: |
+          $setup = Get-ChildItem candidate\out -Filter '*-Windows-Setup.exe' | Select-Object -First 1
+          & candidate\tests\arabic-first.ps1 -Setup $setup.FullName -First '${{ matrix.first }}'
+          exit $LASTEXITCODE
+
+  install:
+    needs: build
+    name: ${{ matrix.case }} on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, windows-2022, windows-11-arm]
+        case: [fresh, upgrade-from-2.0.20, upgrade-from-rc6, font-from-elsewhere]
+        include:
+          # Setup run twice, then removal: with another version of the font there before, with the same version
+          # there before, and with no font there before.
+          - { os: windows-2025, case: font-from-elsewhere-setup-twice }
+          - { os: windows-2025, case: same-font-already-there-setup-twice }
+          - { os: windows-2025, case: fresh-setup-twice }
+          # The font state of releases 2.0.9 to 2.0.18, a font the person installs after the keyboard, and a
+          # program that holds the font during removal.
+          - { os: windows-2025, case: fresh-mark-only }
+          - { os: windows-2025, case: fresh-person-font-after }
+          - { os: windows-2025, case: font-from-elsewhere-person-font-after }
+          - { os: windows-2025, case: font-from-elsewhere-held-at-removal }
+          - { os: windows-2022, case: font-from-elsewhere-setup-twice }
+    steps:
+      - uses: actions/cache/restore@v4
+        with: { path: candidate, key: 'candidate-${{ github.run_id }}-${{ github.run_attempt }}', enableCrossOsArchive: true, fail-on-cache-miss: true }
+      - name: Fetch the version that is public today
+        if: matrix.case == 'upgrade-from-2.0.20'
+        shell: pwsh
+        run: |
+          $url = 'https://www.shofialom.com/wp-content/uploads/learn-rohingya-script-app/rohingya-keyboard/windows/2.0.20/RLI-Rohingya-Phonetic-2.0.20-Windows-Setup.exe'
+          Invoke-WebRequest $url -OutFile before.exe
+          $got = (Get-FileHash before.exe -Algorithm SHA256).Hash.ToLower()
+          "2.0.20  $got"
+          if (-not $got.StartsWith('93d273bc')) { throw 'not the published 2.0.20 file' }
+      - name: Fetch the signed sixth candidate
+        if: matrix.case == 'upgrade-from-rc6'
+        shell: pwsh
+        run: |
+          $url = 'https://raw.githubusercontent.com/${{ github.repository }}/7c46806152d4fa75fc79b9bf9e46db4a9bdf288d/desktop/windows/release-candidate/Rohingya-Phonetic-Keyboard-2.0.21-Windows-Setup.exe'
+          Invoke-WebRequest $url -OutFile before.exe
+          $got = (Get-FileHash before.exe -Algorithm SHA256).Hash.ToLower()
+          "sixth candidate  $got"
+          if ($got -ne '83dfb7f9ae894bb2c29c72605579236e5efb0ac7e82b5759efb0ed847aec73fb') { throw 'not the signed sixth candidate' }
+      - name: Install, read, type, take pictures, remove
+        shell: pwsh
+        run: |
+          $out = 'candidate\out'
+          $setup = Get-ChildItem $out -Filter '*-Windows-Setup.exe' | Select-Object -First 1
+          $more = @{}
+          if (Test-Path before.exe) { $more.Before = 'before.exe' }
+          # Another version of the font under the same file name, standing in for a copy a person installed themselves
+          $case = '${{ matrix.case }}'
+          if ($case -like 'font-from-elsewhere*') { $more.ForeignFont = (Resolve-Path 'candidate\tests\font-from-elsewhere\RLISans-Regular.ttf').Path }
+          if ($case -like 'same-font-already-there*') { $more.ForeignFont = (Resolve-Path 'candidate\tests\same-font\RLISans-Regular.ttf').Path }
+          if ($case -like '*setup-twice') { $more.Twice = $true }
+          if ($case -like '*mark-only') { $more.MarkOnly = $true }
+          if ($case -like '*held-at-removal') { $more.HoldFont = $true }
+          if ($case -like 'fresh-person-font-after') { $more.ReplaceAfter = (Resolve-Path 'candidate\tests\font-from-elsewhere\RLISans-Regular.ttf').Path }
+          if ($case -like 'font-from-elsewhere-person-font-after') { $more.ReplaceAfter = (Resolve-Path 'candidate\tests\third-font\RLISans-Regular.ttf').Path }
+          & candidate\tests\candidate-check.ps1 -Setup $setup.FullName -Version 2.0.21 -TypingTest "$out\tsftest.exe" -ArmTypingTest "$out\tsftest-arm64.exe" -FontTest "$out\dwfallback.exe" -Pictures pictures -Unsigned @more
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pictures-${{ matrix.case }}-${{ matrix.os }}
+          retention-days: 5
+          path: pictures/*.png
+
+  office:
+    name: Word, Excel and PowerPoint
+    needs: build
+    runs-on: windows-2025
+    timeout-minutes: 90
+    steps:
+      - uses: actions/cache/restore@v4
+        with: { path: trials, key: 'trials-${{ github.run_id }}-${{ github.run_attempt }}', enableCrossOsArchive: true, fail-on-cache-miss: true }
+      - name: Type in Word with real key presses
+        shell: powershell
+        run: |
+          $setup = Get-ChildItem trials\out -Filter '*-Windows-Setup.exe' | Select-Object -First 1
+          & trials\tests\word-trials.ps1 -Setup $setup.FullName -Runs ${{ vars.WORD_RUNS || 5 }} -Pictures pictures
+      - name: Type in Excel and PowerPoint with real key presses
+        if: always()
+        shell: powershell
+        run: |
+          & trials\tests\office-trials.ps1 -Runs ${{ vars.WORD_RUNS || 5 }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: word-pictures
+          retention-days: 5
+          path: pictures
+
+  boxes:
+    name: Search boxes and text boxes on ${{ matrix.os }}
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix: { os: [windows-2025, windows-11-arm] }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 85
+    steps:
+      - uses: actions/cache/restore@v4
+        with: { path: trials, key: 'trials-${{ github.run_id }}-${{ github.run_attempt }}', enableCrossOsArchive: true, fail-on-cache-miss: true }
+      - name: Same words typed with the keyboard and pasted without it, in every kind of box
+        shell: powershell
+        run: |
+          $setup = Get-ChildItem trials\out -Filter '*-Windows-Setup.exe' | Select-Object -First 1
+          & trials\tests\ab-probe.ps1 -Setup $setup.FullName
+          & trials\tests\font-route.ps1 -Program (Resolve-Path trials\out\fontroute.exe)
+          & trials\tests\locale-probe.ps1
+
+  libreoffice:
+    name: LibreOffice
+    needs: build
+    runs-on: windows-2025
+    timeout-minutes: 80
+    steps:
+      - uses: actions/cache/restore@v4
+        with: { path: trials, key: 'trials-${{ github.run_id }}-${{ github.run_attempt }}', enableCrossOsArchive: true, fail-on-cache-miss: true }
+      - name: Type in Writer, Calc and Impress with real key presses
+        shell: powershell
+        run: |
+          $setup = Get-ChildItem trials\out -Filter '*-Windows-Setup.exe' | Select-Object -First 1
+          & trials\tests\libreoffice-trials.ps1 -Setup $setup.FullName -Runs ${{ vars.LIBREOFFICE_RUNS || 5 }}
+
+  # Measures how Windows and Word can treat Rohingya as its own right-to-left language: three ways to describe the
+  # language to Windows, and where Word puts its cursor with each. Nothing in the keyboard uses any of them yet, so this
+  # job never fails the run. Each way is a step of its own with its own time limit.
+  own-language:
+    name: Rohingya as its own language
+    needs: build
+    runs-on: windows-2025
+    timeout-minutes: 25
+    continue-on-error: true
+    steps:
+      - uses: actions/cache/restore@v4
+        with: { path: candidate, key: 'candidate-${{ github.run_id }}-${{ github.run_attempt }}', enableCrossOsArchive: true, fail-on-cache-miss: true }
+      - name: Word and the keyboard installed
+        timeout-minutes: 8
+        shell: powershell
+        run: |
+          $setup = Get-ChildItem candidate\out -Filter '*-Windows-Setup.exe' | Select-Object -First 1
+          & candidate\tests\own-language\word-cursor.ps1 -Setup $setup.FullName -Phase start
+      - name: Scripts named in the definition
+        timeout-minutes: 4
+        shell: powershell
+        run: '& candidate\tests\own-language\word-cursor.ps1 -Phase scripts'
+      - name: Language linked to another region level
+        if: ${{ !cancelled() }}
+        timeout-minutes: 4
+        shell: powershell
+        run: '& candidate\tests\own-language\word-cursor.ps1 -Phase linked-other'
+      - name: Language linked to its own region level
+        if: ${{ !cancelled() }}
+        timeout-minutes: 4
+        shell: powershell
+        run: '& candidate\tests\own-language\word-cursor.ps1 -Phase linked-own'
+
+  tidy:
+    name: Remove the test builds
+    needs: [forwarder, first-language, install, office, boxes, libreoffice, own-language]
+    if: always()
+    runs-on: ubuntu-24.04
+    permissions: { actions: write }
+    steps:
+      - name: Remove the test builds from the run's cache
+        env: { GH_TOKEN: '${{ github.token }}', KEY: '${{ github.run_id }}-${{ github.run_attempt }}' }
+        run: |
+          for k in candidate trials; do gh cache delete "$k-$KEY" --repo '${{ github.repository }}' || true; done
