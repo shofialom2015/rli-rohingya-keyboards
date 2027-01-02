@@ -191,6 +191,9 @@ def read(desktop):
     elif kind == 'calc':
         cell = doc.Sheets.getByIndex(0).getCellRangeByName('A1')
         print('STORED %s' % code_points(cell.String))
+        below = doc.Sheets.getByIndex(0).getCellRangeByName('A2')
+        if below.String:
+            print('STORED %s' % code_points(below.String))
         parts = []
         it = cell.createEnumeration()
         while it.hasMoreElements():
@@ -201,7 +204,8 @@ def read(desktop):
         )
     else:
         box = doc.DrawPages.getByIndex(0).getByIndex(0)
-        print('STORED %s' % code_points(box.String))
+        for line in box.String.split('\n'):
+            print('STORED %s' % code_points(line))
         parts = []
         it = box.createEnumeration()
         while it.hasMoreElements():

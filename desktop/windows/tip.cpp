@@ -84,7 +84,7 @@ static bool word_writes_plain() {
   return false;
 #endif
 }
-static thread_local bool t_line_end_handed = false;   // the Sakin before Enter or Tab is on its way to Word as typing
+static thread_local bool t_line_end_handed = false;   // the Sakin before Enter or Tab is on its way to Word or LibreOffice as typing
 static thread_local bool t_line_end_asking = false;   // the program is asking about Enter or Tab right now
 static bool is_classic_edit(HWND h);
 static std::string rich_before(HWND h);
@@ -585,6 +585,22 @@ public:
           handed = sent > 0;                               // nothing is written a second time once a part is on its way
           if (handed && sent < ins.size()) trace("refused", 4, (long)sent, (long)ins.size());
           if (handed && mode == END_OF_LINE) t_line_end_handed = true;
+        }
+        // LibreOffice works off what the text service writes behind the key it is asking about: the Sakin of a word ended
+        // with Enter stood at the start of the next line (measured 2 Jan 2027, Writer 5 of 5). So it goes to LibreOffice
+        // as characters in its queue, which it takes whole by this message, and Enter or Tab follows them, as in Word.
+        // Once the key is LibreOffice's nothing is written: it could only land on the next line or in the next cell.
+        if (mode == END_OF_LINE && is_libreoffice_window(where)) {
+          if (!in_time || gone != 0) ins.clear();
+          size_t i = 0;
+          while (i < ins.size()) {
+            const bool pair = i + 1 < ins.size() && IS_SURROGATE_PAIR(ins[i], ins[i + 1]);
+            const WPARAM one = pair ? 0x10000 + ((WPARAM)(ins[i] - 0xD800) << 10) + (ins[i + 1] - 0xDC00) : (WPARAM)ins[i];
+            if (!PostMessageW(where, WM_UNICHAR, one, 1)) break;
+            i += pair ? 2 : 1;
+          }
+          if (i) t_line_end_handed = true;
+          handed = true;                                   // dealt with: never written the other way as well
         }
         if (is_word_document(where)) {                     // recording: the way taken, when it changes
           static thread_local int went = -1;
@@ -3886,7 +3902,7 @@ class TextService final : public ITfTextInputProcessorEx_, public ITfKeyEventSin
   bool paste_asked = false;            // a Ctrl+V press already answered (programs may ask twice about one press)
   LONG paste_asked_time = 0;
   WPARAM asked_key = 0;                // the press the program last asked about
-  WPARAM line_end_key = 0;             // Enter or Tab taken in a Word document and handed back behind its Sakin
+  WPARAM line_end_key = 0;             // Enter or Tab taken in Word or LibreOffice and handed back behind its Sakin
   LONG line_end_time = 0;              // the time of that press
   bool line_end_due = false;           // the handed-back key has not come by yet
   static const LPARAM HANDED_BACK = 0x007F0000;   // not a scan code of ordinary keyboards
@@ -4148,9 +4164,9 @@ public:
       key_down(ctx, vk, 0, &none);
       t_line_end_asking = false;
       passed_key = vk; passed_at = GetTickCount();
-      // In a Word document the Sakin before Enter or Tab goes to Word as typing and would arrive after the key. The
-      // key is taken and handed to Word again behind the Sakin, marked by its scan code so that it is known when
-      // it comes back. Nothing waits: both are in Word's queue before this call returns.
+      // In a Word document and in LibreOffice the Sakin before Enter or Tab goes to the program as typing and would
+      // arrive after the key. The key is taken and handed to the program again behind the Sakin, marked by its scan code so that it is known when
+      // it comes back. Nothing waits: both are in the program's queue before this call returns.
       if (t_line_end_handed) {
         t_line_end_handed = false;
         const HWND to = GetFocus();

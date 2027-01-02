@@ -158,6 +158,7 @@ $cases = [ordered]@{
   'R7 Rohingya: word, Enter, word'          = { Sw 'rohingya'; K 'kitab'; Key 0x0D; K 'salam ' }
   'R8 Rohingya: wrong letter, Backspace'    = { Sw 'rohingya'; K 'kitas'; Key 0x08; K 'b ' }
   'R9 Rohingya: letters, Home, letter'      = { Sw 'rohingya'; K 'ki'; Key 0x24; K 'b ' }
+  'R10 Rohingya: word, Enter at once, word' = { Sw 'rohingya'; K 'kitab' 60; Key 0x0D 60; K 'salam ' 60 }
   'A1 Arabic: one word'                     = { Sw 'arabic'; K 'kitab ' }
   'A3 Arabic word, then English word'       = { Sw 'arabic'; K 'kitab '; Sw 'english'; K 'hello ' }
   'A5 Arabic word, then digits 1 2 3'       = { Sw 'arabic'; K 'kitab 123 ' }
@@ -176,7 +177,7 @@ function RunCases($letter) {
  foreach ($place in $places.Keys) {
   $kind = ($place -split '-')[0]
   foreach ($name in @($cases.Keys | Where-Object { $_ -like "$letter*" -and (-not $Only -or $Only -contains ($_ -split ' ')[0]) })) {
-    if ($name -like 'R7*' -and $kind -ne 'writer') { continue }
+    if ($name -like 'R9*' -and $kind -eq 'calc') { continue }   # Home leaves a cell being typed in: not the same keys' text
     if ($place -eq 'calc-F2' -and ($Short -or $name -notmatch '^(R1|R5|A1)')) { continue }
     $id = ($name -split ' ')[0]
     if (-not $reference.ContainsKey($name)) { Say "RESULT $place $name | NOT MADE | no reference"; continue }
