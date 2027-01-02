@@ -22,9 +22,11 @@ jobs:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }
       - name: Tools
+        timeout-minutes: 6
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq mingw-w64 nsis
+          # a package server that answers slowly held one run here for ten minutes: each try has its own time limit
+          for try in 1 2 3; do sudo timeout 100 apt-get update -qq && sudo timeout 200 apt-get install -y -qq mingw-w64 nsis && break; sleep 5; done
+          command -v makensis x86_64-w64-mingw32-g++
           rustup toolchain install 1.97.0 --profile minimal -t x86_64-pc-windows-gnu -t i686-pc-windows-gnu -t aarch64-pc-windows-gnullvm
           sudo python3 -m venv /opt/toolchains/zig-0.17.1
           sudo /opt/toolchains/zig-0.17.1/bin/pip install -q ziglang==0.17.1
