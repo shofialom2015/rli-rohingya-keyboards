@@ -14,11 +14,14 @@ permissions:
 
 jobs:
   build:
-    name: Build, check and install on ${{ matrix.os }}
+    name: Build, check and install on ${{ matrix.os }} (${{ matrix.connection }})
     strategy:
       fail-fast: false
       matrix:
         os: [macos-latest, macos-15]
+        # "as built" is the keyboard of this branch. "former name" rebuilds it with the connection name used up to
+        # kit 8, which macOS 26 refuses: the real typing test must fail there, which shows that the test sees the fault.
+        connection: [as built, former name]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
@@ -39,6 +42,9 @@ jobs:
       - name: Build the input method (Apple silicon + Intel) and the installer package
         working-directory: desktop/mac
         run: |
+          if [ "${{ matrix.connection }}" = "former name" ]; then
+            plutil -replace InputMethodConnectionName -string RLIRohingyaPhonetic_Connection Info.plist
+          fi
           plutil -lint Info.plist
           bash -n sign-mac.sh
           bash build-mac.sh --no-install
@@ -92,7 +98,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: mac-installer-${{ matrix.os }}
+          name: mac-installer-${{ matrix.os }}-${{ matrix.connection == 'as built' && 'build' || 'former-name' }}
           path: desktop/mac/build/Rohingya-Phonetic-Keyboard-*-macOS.pkg
           if-no-files-found: error
 

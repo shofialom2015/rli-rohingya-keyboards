@@ -22,6 +22,14 @@ run com.apple.keylayout.US /tmp/typing-control.txt
 if [ "$(cat /tmp/typing-control.txt)" = "asdf" ]; then echo "control: PASS"; else echo "control: FAIL (this machine did not take the test's key presses; the result below says nothing)"; fail=2; fi
 
 echo "== Rohingya Phonetic"
+# GitHub's test Macs cannot answer Apple's "Allow ... to enable ...?" question, so there (and only there) the
+# keyboard is entered in the list of enabled keyboards directly. On a person's Mac this is never done.
+if [ "${GITHUB_ACTIONS:-}" = "true" ]; then
+  B=com.shofialom.inputmethod.RLIRohingyaPhonetic
+  defaults write com.apple.HIToolbox AppleEnabledInputSources -array-add "<dict><key>Bundle ID</key><string>$B</string><key>InputSourceKind</key><string>Keyboard Input Method</string></dict>"
+  defaults write com.apple.HIToolbox AppleEnabledInputSources -array-add "<dict><key>Bundle ID</key><string>$B</string><key>Input Mode</key><string>$MODE</string><key>InputSourceKind</key><string>Input Mode</string></dict>"
+  killall cfprefsd TextInputMenuAgent TextInputSwitcher 2>/dev/null; sleep 5
+fi
 run "$MODE" /tmp/typing-rohingya.txt
 python3 - /tmp/typing-rohingya.txt <<'P' || fail=1
 import sys
@@ -36,8 +44,8 @@ P
 echo "== keyboard program"
 pgrep -fl RLIRohingyaPhonetic || echo "keyboard program is not running"
 echo "== what macOS logged about the keyboard's connection"
-log show --start "$START" --style compact --predicate 'process == "imklaunchagent" OR eventMessage CONTAINS "InputMethodConnectionName" OR eventMessage CONTAINS "RLIRohingyaPhonetic"' 2>/dev/null | grep -i -E "Refusing|Endpoint|LaunchInputMethod|RLIRohingyaPhonetic|Overriding" | tail -40
-if log show --start "$START" --style compact --predicate 'eventMessage CONTAINS "Refusing connection name"' 2>/dev/null | grep -q "Refusing connection name"; then
+log show --start "$START" --style compact --predicate 'process == "imklaunchagent" OR eventMessage CONTAINS "InputMethodConnectionName" OR eventMessage CONTAINS "RLIRohingyaPhonetic"' 2>/dev/null | grep -v "^Filtering" | grep -i -E "Refusing|Endpoint|LaunchInputMethod|Overriding|IMK" | tail -25
+if log show --start "$START" --style compact --predicate 'process == "imklaunchagent"' 2>/dev/null | grep -v "^Filtering" | grep -q "Refusing connection name"; then
   echo "connection name: FAIL (macOS refused it)"; fail=1
 else
   echo "connection name: not refused"

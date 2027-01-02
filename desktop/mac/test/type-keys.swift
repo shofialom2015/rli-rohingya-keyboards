@@ -31,7 +31,17 @@ if let app = NSRunningApplication.runningApplications(withBundleIdentifier: "com
 } else { print("TextEdit is not running"); exit(4) }
 sleep(2)
 print("front app: \(NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "none")")
-print("enable: \(TISEnableInputSource(source))  select: \(TISSelectInputSource(source))")
+// A typing mode can be selected only while the keyboard program it belongs to is switched on.
+func isOn(_ s: TISInputSource) -> Bool {
+    guard let p = TISGetInputSourceProperty(s, kTISPropertyInputSourceIsEnabled) else { return false }
+    return CFBooleanGetValue(Unmanaged<CFBoolean>.fromOpaque(p).takeUnretainedValue())
+}
+let bundle = text(source, kTISPropertyBundleID)
+let family = [kTISPropertyBundleID as String: bundle] as CFDictionary
+for member in (TISCreateInputSourceList(family, true)?.takeRetainedValue() as? [TISInputSource]) ?? [] {
+    print("\(text(member, kTISPropertyInputSourceID)) on: \(isOn(member))")
+}
+print("select: \(TISSelectInputSource(source))")
 sleep(4)
 print("current before the keys: \(current())")
 for code: CGKeyCode in [0, 1, 2, 3] { press(code) }   // A S D F by position
