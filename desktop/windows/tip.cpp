@@ -285,16 +285,17 @@ static void trace_excel_cell(long point);
 // nothing). So before the first Rohingya letter there, in an empty box or after English, a right-to-left mark is put in
 // and taken out again in the same step. Nothing of it stays: the stored text holds the letters alone. Allowed by
 // Shofi Alom on 1 Jan 2027 for these two boxes only; everywhere else the keyboard writes no direction character.
-static bool in_windows_search() {
+// 0: another program. 1: the Start menu's search. 2: Settings.
+static int windows_search() {
   static int known = -1;
   if (known < 0) {
     WCHAR path[MAX_PATH] = {};
     const DWORD n = GetModuleFileNameW(nullptr, path, MAX_PATH);
     const WCHAR *name = path;
     for (DWORD i = 0; i < n && i < MAX_PATH; i++) if (path[i] == L'\\') name = path + i + 1;
-    known = n && n < MAX_PATH && (!_wcsicmp(name, L"SearchHost.exe") || !_wcsicmp(name, L"SystemSettings.exe"));
+    known = !n || n >= MAX_PATH ? 0 : !_wcsicmp(name, L"SearchHost.exe") ? 1 : !_wcsicmp(name, L"SystemSettings.exe") ? 2 : 0;
   }
-  return known == 1;
+  return known;
 }
 static bool starts_rohingya(const std::wstring &t) {
   return t.size() >= 2 && t[0] == 0xD803 && t[1] >= 0xDD00 && t[1] <= 0xDD3F;
@@ -315,11 +316,31 @@ static bool no_rohingya_before(TfEditCookie ec, ITfRange *at) {
   trace("first-look", moved, (long)n, none);               // recording: counts only, no text
   return none;
 }
-static HRESULT put_first_letter(TfEditCookie ec, ITfRange *target, const std::wstring &ins) {
+// The field of Settings is a plain box that notes each change for Ctrl+Z: going back past the letter showed the mark for
+// one step (measured 2 Jan 2027, 5 of 5). Changes made inside one composition are one step there, so both are.
+struct OneStep final : ITfCompositionSink {
+  STDMETHODIMP QueryInterface(REFIID riid, void **pp) override {
+    if (riid == IID_IUnknown || riid == IID_ITfCompositionSink) { *pp = this; return S_OK; }
+    *pp = nullptr; return E_NOINTERFACE;
+  }
+  STDMETHODIMP_(ULONG) AddRef() override { return 2; }      // one for the whole run, never freed
+  STDMETHODIMP_(ULONG) Release() override { return 1; }
+  STDMETHODIMP OnCompositionTerminated(TfEditCookie, ITfComposition *) override { return S_OK; }
+};
+static HRESULT put_first_letter(ITfContext *ctx, TfEditCookie ec, ITfRange *target, const std::wstring &ins) {
+  static OneStep sink;
+  ITfComposition *step = nullptr;
+  ITfContextComposition *steps = nullptr;
+  if (windows_search() == 2 && SUCCEEDED(ctx->QueryInterface(IID_ITfContextComposition, (void **)&steps)) && steps) {
+    if (FAILED(steps->StartComposition(ec, target, &sink, &step))) step = nullptr;
+    steps->Release();
+  }
   const HRESULT in = target->SetText(ec, 0, L"\x200F", 1);
   const HRESULT out = target->SetText(ec, 0, L"", 0);
-  trace("first", in, out, 0);
-  return target->SetText(ec, 0, ins.c_str(), (LONG)ins.size());   // written over whatever the range still holds
+  trace("first", in, out, step != nullptr);
+  const HRESULT put = target->SetText(ec, 0, ins.c_str(), (LONG)ins.size());   // written over whatever the range still holds
+  if (step) { step->EndComposition(ec); step->Release(); }
+  return put;
 }
 #ifdef RLI_RECORDER
 // Measuring only, never in a release build: other ways of handing text to a program, to learn whether a box of
@@ -341,18 +362,9 @@ static int route_trial() {
   CloseHandle(f);
   return got == 1 && c >= '1' && c <= '6' ? c - '0' : 0;
 }
-struct RouteSink : ITfCompositionSink {
-  STDMETHODIMP QueryInterface(REFIID riid, void **pp) override {
-    if (riid == IID_IUnknown || riid == IID_ITfCompositionSink) { *pp = this; return S_OK; }
-    *pp = nullptr; return E_NOINTERFACE;
-  }
-  STDMETHODIMP_(ULONG) AddRef() override { return 2; }
-  STDMETHODIMP_(ULONG) Release() override { return 1; }
-  STDMETHODIMP OnCompositionTerminated(TfEditCookie, ITfComposition *) override { return S_OK; }
-};
 static HRESULT route_put(ITfContext *ctx, TfEditCookie ec, ITfRange *target, const std::wstring &ins, int route, bool first) {
   static const GUID language_property = {0x3280ce20, 0x8032, 0x11d2, {0xb6, 0x03, 0x00, 0x10, 0x5a, 0x27, 0x99, 0xb5}};   // GUID_PROP_LANGID
-  static RouteSink sink;
+  static OneStep sink;
   ITfComposition *composition = nullptr;
   if (route == 1 || route == 2) {
     ITfContextComposition *cc = nullptr;
@@ -587,13 +599,13 @@ public:
           if (went != (int)handed) { went = handed; trace("route", handed, (long)gone, mode); }
         }
         if (!handed) {
-          const bool wake = gone == 0 && in_windows_search() && starts_rohingya(ins) && no_rohingya_before(ec, target);
+          const bool wake = gone == 0 && windows_search() && starts_rohingya(ins) && no_rohingya_before(ec, target);
 #ifdef RLI_RECORDER
           const int route = is_word_document(where) || is_excel_window(where) ? 0 : route_trial();
           const HRESULT put = route ? route_put(ctx, ec, target, ins, route, b8.empty())
-                            : wake ? put_first_letter(ec, target, ins) : target->SetText(ec, 0, ins.c_str(), (LONG)ins.size());
+                            : wake ? put_first_letter(ctx, ec, target, ins) : target->SetText(ec, 0, ins.c_str(), (LONG)ins.size());
 #else
-          const HRESULT put = wake ? put_first_letter(ec, target, ins) : target->SetText(ec, 0, ins.c_str(), (LONG)ins.size());
+          const HRESULT put = wake ? put_first_letter(ctx, ec, target, ins) : target->SetText(ec, 0, ins.c_str(), (LONG)ins.size());
 #endif
           if (FAILED(put)) trace("refused", 2, put, (long)ins.size());   // recording: the program did not take the text
           // LibreOffice acts on Enter before it takes text written here, so the Sakin landed on the next line

@@ -413,6 +413,8 @@ function SetRoute($n) {
       if ($n) { [IO.File]::WriteAllText((Join-Path $d 'route-trial'), [string]$n) } else { Remove-Item (Join-Path $d 'route-trial') -ErrorAction SilentlyContinue } } catch {}
   }
 }
+# What the keyboard noted about being switched on and off, in every program, the last 30 notes by time.
+function SwitchRecord { $o = @(); foreach ($d in $recFolders) { $f = Join-Path $d 'trace.txt'; if (Test-Path $f) { $o += @(Get-Content $f -ErrorAction SilentlyContinue | Where-Object { $_ -match ' (carry|keyboard) ' } | Select-Object -Last 30) } }; @($o | Sort-Object { [uint32](($_ -split ' ', 2)[0]) } | Select-Object -Last 30) -join '; ' }
 function RouteRecord { $o = @(); foreach ($d in $recFolders) { $f = Join-Path $d 'trace.txt'; if (Test-Path $f) { $o += @(Get-Content $f -ErrorAction SilentlyContinue | Where-Object { $_ -match ' (route-[clm]|first\S*) ' } | Select-Object -Last 8 | ForEach-Object { ($_ -split ' ', 2)[1] }) } }; if ($o.Count) { $o -join '; ' } else { 'no record of the route in any folder' } }
 $word = Cps @(0x10D11, 0x10D1E, 0x10D03, 0x10D1D, 0x10D01, 0x10D22)
 $marked = @(
@@ -560,6 +562,7 @@ function Wake($name, [scriptblock]$open, [scriptblock]$close, [int]$rounds = 5) 
         $ok = ($stored -eq $case[1]) -and ($copied -eq $case[1]) -and (FromRight $places) -and -not ($back -match '200F')
         if ($ok) { $right++ }
         Say "WAKE $name | $($case[0]) | run $run | $(if ($ok) { 'RIGHT' } else { 'WRONG' }) | stored [$stored] | copied [$copied] | places: $places | back with Ctrl+Z: $(($back | ForEach-Object { "[$_]" }) -join ' ')"
+        if ($stored -ne $case[1] -and $run -le 2) { Say "WAKE $name | $($case[0]) | run $run | switching: $(SwitchRecord)" }
       } catch { Say "WAKE $name | $($case[0]) | run $run | NOT MADE: $($_.Exception.Message) | in front: $([AB]::Front())" }
     }
     Say "WAKE SUM $name | $($case[0]) | right $right of $made made, $($rounds - $made) not made"
