@@ -36,10 +36,13 @@ public static class Rich {
     if (effects != 0) { b.mask = (ushort)effects; b.effects = (ushort)effects; SendMessageW(h, 0x400 + 200, IntPtr.Zero, ref b);
       b.mask = 0x20; b.effects = 0x20; SendMessageW(h, 0x400 + 200, IntPtr.Zero, ref b); }
     // step 1: the paragraph is set right to left (as the box's own command does), then the text comes in;
-    // step 2: a right-to-left mark goes in and out before the text (experiment only); step 3: both
-    if ((step & 1) != 0) { var q = new PF(); q.size = (uint)Marshal.SizeOf(typeof(PF)); q.mask = 0x10000; q.effects = 1; q.stops = new int[32]; SendMessageW(h, 0x447, IntPtr.Zero, ref q); }
+    // step 2: a right-to-left mark goes in and out before the text (experiment only); step 3: both;
+    // step 4 with 1: the paragraph goes back to left to right before the text comes in; step 8: the text is there already
+    // and the same is done to its paragraph afterwards
+    if ((step & 1) != 0) { var q = new PF(); q.size = (uint)Marshal.SizeOf(typeof(PF)); q.mask = 0x10000; q.effects = 1; q.stops = new int[32]; SendMessageW(h, 0x447, IntPtr.Zero, ref q); if ((step & 4) != 0) { q.effects = 0; SendMessageW(h, 0x447, IntPtr.Zero, ref q); } }
     if ((step & 2) != 0) { SendMessageW(h, 0xC2, IntPtr.Zero, "\u200F"); SendMessageW(h, 0xB1, IntPtr.Zero, (IntPtr)(-1)); SendMessageW(h, 0xC2, IntPtr.Zero, ""); }
-    if (step != 0) { SendMessageW(h, 0xC2, IntPtr.Zero, text); SendMessageW(h, 0x444, (IntPtr)4, ref c); }
+    if ((step & 8) != 0) { var q = new PF(); q.size = (uint)Marshal.SizeOf(typeof(PF)); q.mask = 0x10000; q.stops = new int[32]; SetWindowTextW(h, text); SendMessageW(h, 0x444, (IntPtr)4, ref c); q.effects = 1; SendMessageW(h, 0x447, IntPtr.Zero, ref q); q.effects = 0; SendMessageW(h, 0x447, IntPtr.Zero, ref q); }
+    else if (step != 0) { SendMessageW(h, 0xC2, IntPtr.Zero, text); SendMessageW(h, 0x444, (IntPtr)4, ref c); }
     else if (textLater) { SetWindowTextW(h, text); SendMessageW(h, 0x444, (IntPtr)4, ref c); }
     var g = new Bidi(); g.size = 8; SendMessageW(h, 0x400 + 201, IntPtr.Zero, ref g); said = "box options now 0x" + g.effects.ToString("X");
     Application.DoEvents(); System.Threading.Thread.Sleep(150); Application.DoEvents();
@@ -55,7 +58,7 @@ function Word([int[]]$c) { -join ($c | ForEach-Object { [char]::ConvertFromUtf32
 Write-Host "RICH | Windows $([Environment]::OSVersion.Version) $env:PROCESSOR_ARCHITECTURE | $([Rich]::Begin((Resolve-Path $Font).Path))"
 $texts = [ordered]@{ Rohingya = (Word @(0x10D11, 0x10D1E, 0x10D03, 0x10D1D, 0x10D01)); Arabic = (Word @(0x643, 0x62A, 0x627, 0x628)); English = 'kitab'; 'English then Rohingya' = ('ab ' + (Word @(0x10D11, 0x10D1E, 0x10D03, 0x10D1D, 0x10D01))) }
 foreach ($class in 'RichEdit20W', 'RICHEDIT50W') {
-  foreach ($way in @(@('as it is', 0, $false, 0), @('paragraph set right to left first', 0, $true, 1), @('right-to-left mark in and out first', 0, $true, 2), @('both', 0, $true, 3), @('Unicode order, paragraph right to left', 0x80, $true, 1))) {
+  foreach ($way in @(@('as it is', 0, $false, 0), @('Unicode order, paragraph right to left', 0x80, $true, 1), @('Unicode order, paragraph right to left and back', 0x80, $true, 5), @('Unicode order, text there first, paragraph right to left and back', 0x80, $true, 8), @('paragraph right to left and back, no Unicode order', 0, $true, 5))) {
     foreach ($t in $texts.Keys) {
       $face = if ($t -eq 'Rohingya' -or $t -like '*then*') { 'RLI Sans' } else { 'Segoe UI' }
       $pic = if ($t -like '*Rohingya') { "rich-$class-$($way[0])-$t" } else { $null }
