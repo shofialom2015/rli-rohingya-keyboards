@@ -1,6 +1,6 @@
 # Where does Word put its cursor when Rohingya is typed after English? One line is typed with real key presses and the
 # line is photographed at every step, once for each way Windows can describe the keyboard's language.
-param([string]$Setup, [string]$Tests = (Split-Path $PSScriptRoot), [ValidateSet('start', 'control', 'scripts', 'other-defined', 'own-defined', 'other-added', 'own-added')][string]$Phase = 'start')
+param([string]$Setup, [string]$Tests = (Split-Path $PSScriptRoot), [ValidateSet('start', 'control', 'scripts', 'other-defined', 'own-defined', 'other-added', 'own-added', 'same-scripts', 'other-scripts')][string]$Phase = 'start')
 $ErrorActionPreference = 'Stop'
 # the key presser and the Word installer are those of word-trials.ps1
 $whole = [IO.File]::ReadAllText((Join-Path $Tests 'word-trials.ps1')) -replace "`r`n", "`n"
@@ -120,9 +120,9 @@ function Fresh($tag) { Set-List '' ''; Get-Process ctfmon -ErrorAction SilentlyC
 # (specificCultureName), and every locale says which scripts it is written in. Does Word go by those scripts, or by the locale's name?
 # Each way has a machine of its own and a time limit, and the script says the time at each act.
 function Defined($n) { [bool](Get-Item 'HKLM:\SYSTEM\CurrentControlSet\Control\Nls\CustomLocale' -ErrorAction SilentlyContinue).GetValue($n) }
-function Link($language) {
-  if (-not (Defined 'rhg-Adlm-001')) { Say "LINK | $Phase | not made: the region level is not defined"; exit 1 }
-  Act 'link'; As-System "-Name $language -Kind Neutral -Specific rhg-Adlm-001"
+function Link($language, $to = 'rhg-Adlm-001', $more = '') {
+  if (-not (Defined $to)) { Say "LINK | $Phase | not made: the region level is not defined"; exit 1 }
+  Act 'link'; As-System "-Name $language -Kind Neutral -Specific $to $more"
 }
 function Act($what) { Say "ACT | $Phase | $what | $(Get-Date -Format HH:mm:ss)" }
 $script:began = Get-Date
@@ -139,13 +139,16 @@ switch ($Phase) {
   'own-defined' { Fresh 'rhg-Adlm'; Run-Define -Name 'rhg-Adlm-001'; Link 'rhg-Adlm' }
   # the same two, with the region level made by Windows' own system account as an addition, which needs no language in any list
   'other-added' { Fresh 'rhg-Zzzz'; As-System '-Name rhg-Adlm-001 -Kind None'; Link 'rhg-Zzzz' }
+  # can the language stay rhg-Zzzz altogether, when both its levels say they are written in a right-to-left script Office knows?
+  'same-scripts' { Fresh 'rhg-Zzzz'; As-System '-Name rhg-Zzzz-001 -Kind None -Scripts Adlm'; Link 'rhg-Zzzz' 'rhg-Zzzz-001' '-Scripts Adlm' }
+  'other-scripts' { Fresh 'rhg-Zzzz'; As-System '-Name rhg-Adlm-001 -Kind None'; Link 'rhg-Zzzz' 'rhg-Adlm-001' '-Scripts Adlm' }
   'own-added' { Fresh 'rhg-Adlm'; As-System '-Name rhg-Adlm-001 -Kind None'; Link 'rhg-Adlm' }
 }
 if ($Phase -ne 'start') {
   Act 'switch list'; Flyout $Phase; Act 'type'; Type-In $Phase; Crashes $Phase
   Act 'Settings'; Settings-Page $Phase; Crashes "$Phase, after Settings"
-  Set-List '' ''; foreach ($n in 'rhg-Zzzz', 'rhg-Adlm', 'rhg-Zzzz-001', 'rhg-Adlm-001') { if (Defined $n) { Run-Define -Out -Name $n } }
-  Start-Sleep -Seconds 5; Crashes "$Phase, after everything was taken out"
+  Set-List '' ''; foreach ($n in 'rhg-Zzzz-001', 'rhg-Adlm-001', 'rhg-Zzzz', 'rhg-Adlm') { if (Defined $n) { Run-Define -Out -Name $n } }
+  Start-Sleep -Seconds 5; Crashes "$Phase, after everything was taken out"; Say "LEFT | $Phase | $(((Get-Item 'HKLM:\SYSTEM\CurrentControlSet\Control\Nls\CustomLocale').GetValueNames()) -join ', ')"
 }
 Act 'clear'
 Say 'WORD CURSOR | done'

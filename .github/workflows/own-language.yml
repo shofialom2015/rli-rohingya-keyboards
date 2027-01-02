@@ -56,7 +56,7 @@ jobs:
     timeout-minutes: 20
     strategy:
       fail-fast: false
-      matrix: { way: [control, scripts, other-defined, own-defined, other-added, own-added] }
+      matrix: { way: [same-scripts, other-scripts, own-added] }
     steps:
       - uses: actions/cache/restore@v4
         with: { path: candidate, key: 'own-language-${{ github.run_id }}-${{ github.run_attempt }}', enableCrossOsArchive: true, fail-on-cache-miss: true }
