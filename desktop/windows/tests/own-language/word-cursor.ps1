@@ -1,6 +1,6 @@
 # Where does Word put its cursor when Rohingya is typed after English? One line is typed with real key presses and the
 # line is photographed at every step, once for each way Windows can describe the keyboard's language.
-param([string]$Setup, [string]$Tests = (Split-Path $PSScriptRoot), [ValidateSet('start', 'control', 'scripts', 'other-defined', 'own-defined', 'other-added', 'own-added', 'same-scripts', 'other-scripts', 'person', 'person-rohg', 'person-together', 'person-parent', 'system-parent')][string]$Phase = 'start')
+param([string]$Setup, [string]$Tests = (Split-Path $PSScriptRoot), [ValidateSet('start', 'control', 'scripts', 'other-defined', 'own-defined', 'other-added', 'own-added', 'same-scripts', 'other-scripts', 'person', 'person-rohg', 'person-together', 'person-parent', 'system-parent', 'system-together', 'system-rohg-together')][string]$Phase = 'start')
 $ErrorActionPreference = 'Stop'
 # the key presser and the Word installer are those of word-trials.ps1
 $whole = [IO.File]::ReadAllText((Join-Path $Tests 'word-trials.ps1')) -replace "`r`n", "`n"
@@ -149,12 +149,15 @@ switch ($Phase) {
     Run-Define -Name 'rhg-Zzzz-001' -Scripts $sc -Parent $pa
     if (Defined 'rhg-Zzzz-001') { Run-Define -Name 'rhg-Zzzz' -Kind 'Neutral, Replacement' -Specific 'rhg-Zzzz-001' -Scripts $sc } }
   'system-parent' { Fresh 'rhg-Zzzz'; As-System '-Name rhg-Zzzz-001 -Kind None -Scripts Adlm -Parent rhg'; Link 'rhg-Zzzz' 'rhg-Zzzz-001' '-Scripts Adlm' }
+  # Only the system account's definitions keep the lent number (run 53352724422), and only one program may take both out.
+  { $_ -like 'system-*together' } { Fresh 'rhg-Zzzz'; $sc = $(if ($Phase -like '*rohg*') { "-Scripts 'Rohg;Adlm'" } else { '-Scripts Adlm' })
+    As-System "-Name rhg-Zzzz-001 -Kind None $sc"; Link 'rhg-Zzzz' 'rhg-Zzzz-001' $sc }
   'own-added' { Fresh 'rhg-Adlm'; As-System '-Name rhg-Adlm-001 -Kind None'; Link 'rhg-Adlm' }
 }
 if ($Phase -ne 'start') {
   Act 'switch list'; Flyout $Phase; Act 'type'; Type-In $Phase; Crashes $Phase
   Act 'Settings'; Settings-Page $Phase; Crashes "$Phase, after Settings"
-  Set-List '' ''; $order = $(if ($Phase -like '*-parent') { 'rhg-Zzzz', 'rhg-Zzzz-001' } elseif ($Phase -eq 'person-together') { , 'rhg-Zzzz-001+rhg-Zzzz' } else { 'rhg-Zzzz-001', 'rhg-Zzzz' })
+  Set-List '' ''; $order = $(if ($Phase -like '*-parent') { 'rhg-Zzzz', 'rhg-Zzzz-001' } elseif ($Phase -like '*-together') { , 'rhg-Zzzz-001+rhg-Zzzz' } else { 'rhg-Zzzz-001', 'rhg-Zzzz' })
   foreach ($n in $order) { foreach ($round in 1..3) { Run-Define -Out -Name $n; if (-not (Defined (($n -split '\+')[-1]))) { break }; Start-Sleep -Seconds 3 } }
   Start-Sleep -Seconds 5; Crashes "$Phase, after everything was taken out"; Say "LEFT | $Phase | $(((Get-Item 'HKLM:\SYSTEM\CurrentControlSet\Control\Nls\CustomLocale').GetValueNames()) -join ', ')"
 }

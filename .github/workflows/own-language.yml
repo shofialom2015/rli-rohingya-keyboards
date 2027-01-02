@@ -58,7 +58,7 @@ jobs:
     timeout-minutes: 20
     strategy:
       fail-fast: false
-      matrix: { way: [person, person-rohg, person-together, person-parent, system-parent] }
+      matrix: { way: [system-together, system-rohg-together] }
     steps:
       - uses: actions/cache/restore@v4
         with: { path: candidate, key: 'own-language-${{ github.run_id }}-${{ github.run_attempt }}', enableCrossOsArchive: true, fail-on-cache-miss: true }
