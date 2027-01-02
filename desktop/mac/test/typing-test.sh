@@ -28,7 +28,10 @@ if [ "${GITHUB_ACTIONS:-}" = "true" ]; then
   B=com.shofialom.inputmethod.RLIRohingyaPhonetic
   defaults write com.apple.HIToolbox AppleEnabledInputSources -array-add "<dict><key>Bundle ID</key><string>$B</string><key>InputSourceKind</key><string>Keyboard Input Method</string></dict>"
   defaults write com.apple.HIToolbox AppleEnabledInputSources -array-add "<dict><key>Bundle ID</key><string>$B</string><key>Input Mode</key><string>$MODE</string><key>InputSourceKind</key><string>Input Mode</string></dict>"
+  defaults write com.apple.inputsources AppleEnabledThirdPartyInputSources -array-add "<dict><key>Bundle ID</key><string>$B</string><key>InputSourceKind</key><string>Keyboard Input Method</string></dict>"
+  defaults write com.apple.inputsources AppleEnabledThirdPartyInputSources -array-add "<dict><key>Bundle ID</key><string>$B</string><key>Input Mode</key><string>$MODE</string><key>InputSourceKind</key><string>Input Mode</string></dict>"
   killall cfprefsd TextInputMenuAgent TextInputSwitcher 2>/dev/null; sleep 5
+  defaults read com.apple.HIToolbox AppleEnabledInputSources | grep -c RLIRohingyaPhonetic
 fi
 run "$MODE" /tmp/typing-rohingya.txt
 python3 - /tmp/typing-rohingya.txt <<'P' || fail=1

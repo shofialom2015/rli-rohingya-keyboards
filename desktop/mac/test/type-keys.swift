@@ -39,7 +39,8 @@ func isOn(_ s: TISInputSource) -> Bool {
 let bundle = text(source, kTISPropertyBundleID)
 let family = [kTISPropertyBundleID as String: bundle] as CFDictionary
 for member in (TISCreateInputSourceList(family, true)?.takeRetainedValue() as? [TISInputSource]) ?? [] {
-    print("\(text(member, kTISPropertyInputSourceID)) on: \(isOn(member))")
+    let asked = isOn(member) ? noErr : TISEnableInputSource(member)
+    print("\(text(member, kTISPropertyInputSourceID)) on: \(isOn(member)) (request: \(asked))")
 }
 print("select: \(TISSelectInputSource(source))")
 sleep(4)
