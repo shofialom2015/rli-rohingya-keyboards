@@ -1,0 +1,17 @@
+# Measures how PowerPoint orders two Rohingya words, without the keyboard. Nothing is built.
+name: PowerPoint direction
+on:
+  push:
+    branches: ['windows/rc7-trials']
+    paths: ['desktop/windows/tests/powerpoint-direction.ps1', '.github/workflows/windows-powerpoint-direction.yml']
+permissions:
+  contents: read
+jobs:
+  powerpoint:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - shell: powershell
+        run: desktop\windows\tests\powerpoint-direction.ps1 -Font desktop\fonts\RLISans-Regular.ttf
