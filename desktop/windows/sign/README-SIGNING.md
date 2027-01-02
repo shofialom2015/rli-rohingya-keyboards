@@ -1,50 +1,74 @@
-# Code signing (Windows)
+# Signing Rohingya Phonetic Keyboard for Windows
 
-Published releases of Rohingya Phonetic Keyboard for Windows are signed so that Windows shows the publisher's name and the
-Microsoft Store accepts the installer. The Microsoft Store requires the installer and every program file inside it to
-carry an Authenticode signature from a certificate authority in the Microsoft Trusted Root Program.
+Designed, developed, and built by Shofi Alom, Founder of the Rohingya Language Institute.
 
-No certificate, password or key is stored in this repository. Signing happens on the release machine only.
+Signing is what removes the blue "Windows protected your PC" screen and shows the name on the certificate (**Shofi Alom**) as the
+publisher instead of "Unknown publisher". Checked on Microsoft's pages on
+19 Dec 2026 (learn.microsoft.com/windows/apps/package-and-deploy/smartscreen-reputation and code-signing-options):
+
+- Installed from the **Microsoft Store**: no SmartScreen screen at all.
+- Downloaded from a website: signed files can still show the screen for the first downloads, until Microsoft has
+  seen enough safe installs ("reputation"). Signing every release with the same certificate builds it up.
+- EV certificates no longer skip the screen (since 2024). Azure Artifact Signing is not accepted by the Store.
+- So the one certificate to buy, from a CA in the Microsoft Trusted Root Program (SSL.com, DigiCert, Sectigo ...):
+  **now, as a person: an IV (Individual Validated) code-signing certificate** in Shofi Alom's name, for example
+  SSL.com with eSigner cloud signing (no USB token needed). The publisher shown is the
+  certificate holder, so it matches the publisher in Setup ("Shofi Alom"). The key always stays on a USB token or in the CA's cloud service (a rule since 2023).
 
 ## What is signed
+Both keyboard files (64-bit and 32-bit), the Settings app, the NSIS helper files Setup unpacks and runs (System, nsExec, nsDialogs), the uninstaller and Setup.exe: SHA-256, with an
+RFC 3161 timestamp (so the signatures stay valid after the certificate's year ends).
 
-All files are signed with SHA-256 and an RFC 3161 timestamp, so signatures stay valid after the certificate expires:
+## Way 0: Certum SimplySign (cloud), the certificate chosen on 20 Dec 2026
+Shofi chose Certum's **Open Source Code Signing** certificate (in his name, shown as "Open Source Developer Shofi
+Alom"); Certum issues it only for a public open-source project. The key stays in Certum's cloud.
+1. Install **SimplySign** on the phone and **SimplySign Desktop** on the Windows PC (from certum.eu), sign in, and
+   **connect** (the code comes from the phone app). The certificate then appears in Windows.
+2. `winget install NSIS.NSIS` and `winget install Microsoft.WindowsSDK.10.0.26100` (for signtool).
+3. Unzip the signing kit, open PowerShell in its `windows` folder and run:
+   `powershell -ExecutionPolicy Bypass -File sign\sign-release.ps1`
+   It finds the one code-signing certificate, signs both keyboard files, the Settings app, the three NSIS helper
+   files that Setup runs, the uninstaller and Setup.exe (timestamp http://time.certum.pl), checks every signature
+   and prints the Setup's SHA-256 for the Store.
 
-| File | Why |
-| --- | --- |
-| `RLIRohingyaPhonetic-x86_64.dll`, `RLIRohingyaPhonetic-i686.dll` | The keyboard for 64-bit and 32-bit programs |
-| `RLIRohingyaPhoneticSettings.exe` | The Settings app |
-| `RLIRohingyaPhoneticAddLanguage.exe` | Adds the keyboard to the Windows keyboard list |
-| `System.dll`, `nsExec.dll`, `nsDialogs.dll` | NSIS helper files that Setup unpacks and runs |
-| `Uninstall.exe` | Signed by NSIS while the installer is built |
-| `RLI-Rohingya-Phonetic-<version>-Windows-Setup.exe` | The installer |
+## Way 1: on Windows (USB token, or eSigner CKA)
+1. Install the token's driver from the CA, plug the token in.
+2. `winget install NSIS.NSIS` and `winget install Microsoft.WindowsSDK.10.0.26100` (for signtool).
+3. Unzip the signing kit, open PowerShell in its `windows` folder and run:
+   `powershell -ExecutionPolicy Bypass -File sign\sign-release.ps1`
+   (add `-Thumbprint <thumbprint>` if more than one certificate is installed).
+4. The signed Setup is in `out\`; the script prints its SHA-256 for the Store and winget.
 
-## Option A: Windows (cloud certificate or USB token)
+## Way 2: SSL.com eSigner or another cloud signing service (recommended for the IV certificate)
+- On Windows: install SSL.com's **eSigner CKA** (Cloud Key Adapter). It makes the cloud certificate appear in
+  Windows like a normal one, so Way 1's `sign\sign-release.ps1 -Thumbprint <thumbprint>` works unchanged.
+- On the build machine (Linux), with jsign: `RLI_JSIGN_STORETYPE=ESIGNER`, the login in
+  `RLI_JSIGN_STOREPASS_FILE` ("username|password"), the certificate ID in `RLI_JSIGN_ALIAS`, the TOTP secret in
+  `RLI_JSIGN_KEYPASS_FILE`, then `RLI_SIGN=$PWD/sign/sign-jsign.sh bash build.sh`
+  (other services: see the top of `sign/sign-jsign.sh`).
 
-Works with any code-signing certificate that Windows can see, for example Certum SimplySign (cloud), a USB token, or
-SSL.com eSigner CKA.
+## Way 3: certificate file (.pfx) or PKCS#11 token on Linux
+`RLI_PFX=... RLI_PFX_PASS_FILE=... RLI_SIGN=$PWD/sign/sign-osslsigncode.sh bash build.sh`
+(see the top of `sign/sign-osslsigncode.sh`).
 
-1. Connect the certificate (for SimplySign: sign in to SimplySign Desktop with the code from the SimplySign phone app).
-2. Install the tools: `winget install NSIS.NSIS` and `winget install Microsoft.WindowsSDK.10.0.26100`.
-3. Put the unsigned build output in `desktop/windows/out/`, open PowerShell in `desktop/windows` and run:
+Passwords, PINs and certificate files are never put in the repository: they stay on the signing machine.
 
-   ```powershell
-   powershell -ExecutionPolicy Bypass -File sign\sign-release.ps1
-   ```
+## Tested (19 Dec 2026)
+The whole chain was run with a throw-away test certificate: keyboard files, Settings app, uninstaller (inside
+makensis) and Setup.exe were signed and the signatures verified. The test build was then thrown away and the
+release built again. The timestamp step could not be reached from the build container (no outside network),
+so it was skipped only in that test; a real release must always be timestamped.
 
-   The script picks the one valid code-signing certificate (or pass `-Thumbprint <thumbprint>`), signs every file in
-   the table above, verifies each signature and prints the installer's SHA-256.
+## Tested again (20 Dec 2026)
+Whole chain with a throw-away certificate: all 8 program files inside the Setup plus Setup.exe itself carry a valid
+signature (checked by unpacking the Setup). sign-release.ps1 parses cleanly in PowerShell 7; it has not yet run on a
+real Windows PC with a real certificate.
 
-## Option B: Linux build machine
-
-`RLI_SIGN=<script> bash build.sh` signs every file during the build, with one of:
-
-- `sign/sign-jsign.sh`: cloud signing services through jsign (SSL.com eSigner, Azure Key Vault, Google Cloud KMS,
-  AWS KMS) or a USB token. Settings are described at the top of the script.
-- `sign/sign-osslsigncode.sh`: a `.pfx` file or a PKCS#11 token. Settings are described at the top of the script.
-
-## Checking a signed installer
-
-On Windows: `signtool verify /pa /v RLI-Rohingya-Phonetic-<version>-Windows-Setup.exe`, or right-click the file >
-Properties > Digital Signatures. On Linux: `osslsigncode verify -in <file>`. To check the files inside the installer,
-unpack it with 7-Zip and verify each `.dll` and `.exe`.
+## Tested again (22 Dec 2026, version 2.0.9)
+Smart App Control (Windows 11) blocks an unsigned Setup outright, with no "Run anyway" button. It accepts a program
+that is signed with a certificate from a CA in Microsoft's Trusted Root Program (Certum is one), and it checks every
+file Windows loads, not only Setup. So both signing routes now also sign the language helper
+(RLIRohingyaPhoneticAddLanguage.exe) and the PowerShell helper (add-language.ps1, Authenticode signature block;
+Setup takes the signed copy from out\, the source file stays unchanged). Throw-away certificate run: all 9 files
+inside the Setup (2 keyboard DLLs, Settings, AddLanguage, add-language.ps1, Uninstall, 3 NSIS helpers) plus
+Setup.exe itself verify. sign-release.ps1 now reads the version from installer.nsi.

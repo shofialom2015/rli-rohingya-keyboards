@@ -1,4 +1,4 @@
-; RLI Rohingya Phonetic for Windows - installer
+; Rohingya Phonetic Keyboard for Windows - installer
 ; Designed, developed, and built by Shofi Alom, Founder of the Rohingya Language Institute.
 ; Silent install: Setup.exe /S   (used by the Microsoft Store and winget)
 ; Signing: makensis -DSIGN="<command>" signs the uninstaller and the installer itself with "<command> <file>"
@@ -9,12 +9,13 @@ ManifestDPIAware true
 !include "LogicLib.nsh"
 !include "FileFunc.nsh"
 !include "WinMessages.nsh"
-!define NAME "RLI Rohingya Phonetic"
-!define VERSION "2.0.9"
+!define NAME "Rohingya Phonetic Keyboard"
+!define OLDNAME "RLI Rohingya Phonetic"            ; the name up to 2.0.20: its Start menu entry is taken away
+!define VERSION "2.0.21"
 !define PUBLISHER "Shofi Alom"
 !define UNKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\RLIRohingyaPhonetic"
 !define CFGKEY "Software\Rohingya Language Institute\RLI Rohingya Phonetic"
-; Font (SIL Open Font License, see ..\fonts\SOURCE.md): RLI Sans, Regular only. Applications make bold from it.
+; Font (SIL Open Font License, see ..\fonts\SOURCE.md): RLI Sans 1.002, Regular only. Applications make bold from it.
 !define FONTREG "Software\Microsoft\Windows NT\CurrentVersion\Fonts"
 !define FONT1 "RLISans-Regular.ttf"
 !define FONT1NAME "RLI Sans (TrueType)"
@@ -28,7 +29,7 @@ ManifestDPIAware true
 !define SETTINGS "RLIRohingyaPhoneticSettings.exe"
 !define SITE "https://www.rohingyalanguageinstitute.org"
 Name "${NAME}"
-OutFile "out\RLI-Rohingya-Phonetic-${VERSION}-Windows-Setup.exe"
+OutFile "out\Rohingya-Phonetic-Keyboard-${VERSION}-Windows-Setup.exe"
 InstallDir "$PROGRAMFILES64\Rohingya Language Institute\RLI Rohingya Phonetic"
 InstallDirRegKey HKLM "${UNKEY}" "InstallLocation"
 RequestExecutionLevel admin
@@ -44,16 +45,8 @@ VIAddVersionKey "ProductVersion" "${VERSION}"
   !uninstfinalize '${SIGN} "%1"' = 0
   !finalize '${SIGN} "%1"' = 0
 !endif
-; Signing service that signs files outside this build (build.sh programs / build.sh installer): the first run
-; saves a copy of the uninstaller, the second run puts the signed copy in its place.
-!ifdef UNINSTALLER_OUT
-  !uninstfinalize 'cp -f "%1" "${UNINSTALLER_OUT}"' = 0
-!endif
-!ifdef UNINSTALLER_IN
-  !uninstfinalize 'cp -f "${UNINSTALLER_IN}" "%1"' = 0
-!endif
 
-; ---- Wizard pages (Modern UI with the RLI Rohingya Phonetic logo) ----
+; ---- Wizard pages (Modern UI with the Rohingya Phonetic Keyboard logo) ----
 !include "MUI2.nsh"
 !define MUI_ICON "rli.ico"
 !define MUI_UNICON "rli.ico"
@@ -66,7 +59,7 @@ VIAddVersionKey "ProductVersion" "${VERSION}"
 !define MUI_HEADERIMAGE_UNBITMAP "art\header.bmp"
 
 !define MUI_WELCOMEPAGE_TITLE "Welcome to ${NAME} Setup"
-!define MUI_WELCOMEPAGE_TEXT "Rohingya Keyboard by RLI.$\r$\n$\r$\nSetup will install the standard keyboard layout published by Shofi Alom, Founder of the Rohingya Language Institute: a phonetic layout based on the US key positions, with Sakin added automatically at the end of a word.$\r$\n$\r$\nIt adds the keyboard to your Windows keyboard list, under English (United States). Nothing you type is stored or sent.$\r$\n$\r$\nDesigned, developed, and built by Shofi Alom.$\r$\n$\r$\nClick Next to continue."
+!define MUI_WELCOMEPAGE_TEXT "Rohingya Phonetic Keyboard.$\r$\n$\r$\nSetup will install the standard keyboard layout published by Shofi Alom, Founder of the Rohingya Language Institute: a phonetic layout based on the US key positions, with Sakin added automatically at the end of a word.$\r$\n$\r$\nIt adds the keyboard to your Windows keyboard list as its own entry, after English. Nothing you type is stored or sent.$\r$\n$\r$\nDesigned, developed, and built by Shofi Alom.$\r$\n$\r$\nClick Next to continue."
 !insertmacro MUI_PAGE_WELCOME
 !define MUI_PAGE_HEADER_TEXT "Important information"
 !define MUI_PAGE_HEADER_SUBTEXT "Please read the following before installing ${NAME}."
@@ -74,10 +67,11 @@ VIAddVersionKey "ProductVersion" "${VERSION}"
 !define MUI_LICENSEPAGE_TEXT_BOTTOM "Click Next to continue."
 !define MUI_LICENSEPAGE_BUTTON "&Next >"
 !insertmacro MUI_PAGE_LICENSE "README-WINDOWS.txt"
+!define MUI_PAGE_CUSTOMFUNCTION_PRE SkipFolderPageOnUpdate
 !insertmacro MUI_PAGE_DIRECTORY
 !insertmacro MUI_PAGE_INSTFILES
 !define MUI_FINISHPAGE_TITLE "${NAME} is ready"
-!define MUI_FINISHPAGE_TEXT "${NAME} is now in your keyboard list.$\r$\n$\r$\nTo type in Rohingya, press the Windows key + Space and choose ${NAME}. Press it again to go back to English.$\r$\n$\r$\nIf a program was open during the installation, close it and open it again."
+!define MUI_FINISHPAGE_TEXT "${NAME} is now in your keyboard list.$\r$\n$\r$\nTo type in Rohingya, press the Windows key + Space and choose Rohingya. Press it again to go back to English.$\r$\n$\r$\nIf a program was open during the installation, close it and open it again."
 !define MUI_FINISHPAGE_LINK "www.rohingyalanguageinstitute.org"
 !define MUI_FINISHPAGE_LINK_LOCATION "${SITE}"
 !define MUI_FINISHPAGE_NOREBOOTSUPPORT
@@ -97,7 +91,15 @@ Function .onInit
     Abort
   ${EndIf}
   SetRegView 64
-  ; An earlier installation is found: say so in plain words and ask before replacing it.
+  ; An update or repair always goes into the folder the keyboard is installed in: its files, and a font of the
+  ; person's that was kept there at the first install, stay in one place. (The entry is in the 64-bit part of the
+  ; registry, which the line "InstallDirRegKey" above does not read.) The folder page is shown only for a first
+  ; install.
+  Call InstalledFolder
+  ${If} $0 != ""
+    StrCpy $INSTDIR $0
+  ${EndIf}
+  ; An earlier installation is found: say so in plain words and ask before replacing it (Shofi 21 Dec 2026).
   ; Silent installs (/S, Microsoft Store, winget) replace it without asking.
   ReadRegStr $0 HKLM "${UNKEY}" "DisplayVersion"
   ${If} $0 != ""
@@ -110,10 +112,35 @@ Function .onInit
     ${EndIf}
   ${EndIf}
 FunctionEnd
+; $0 = the folder the keyboard is installed in, or the folder where an unfinished removal left a font of the
+; person's to be put back; empty for a first install, and when that folder can no longer be reached (its drive is
+; gone), so that Setup can still be run into another folder.
+Function InstalledFolder
+  ReadRegStr $0 HKLM "${UNKEY}" "InstallLocation"
+  ${If} $0 == ""
+    ReadRegStr $0 HKLM "${CFGKEY}" "FontFolder"
+    ${IfNot} ${FileExists} "$0\fonts\kept-${FONT1}"
+      StrCpy $0 ""
+    ${EndIf}
+  ${EndIf}
+  ${If} $0 != ""
+    ClearErrors
+    CreateDirectory "$0"
+    ${If} ${Errors}
+      StrCpy $0 ""
+    ${EndIf}
+  ${EndIf}
+FunctionEnd
+Function SkipFolderPageOnUpdate
+  Call InstalledFolder
+  ${If} $0 != ""
+    Abort
+  ${EndIf}
+FunctionEnd
 
 ; A file that is still in use is removed by Windows at the next restart, whenever the person restarts anyway.
-; Setup never asks for a restart: NSIS's /REBOOTOK turns on a "Reboot now" choice on the last page, so it is not
-; used; MoveFileEx is called directly instead.
+; Setup never asks for a restart (Shofi 21 Dec 2026: "why would they have to reboot it?"): NSIS's /REBOOTOK
+; turned on a "Reboot now" choice on the last page, so it is not used; MoveFileEx is called directly instead.
 !macro DeleteLater P
   Delete "${P}"
   ${If} ${FileExists} "${P}"
@@ -123,8 +150,7 @@ FunctionEnd
 
 ; A keyboard file that Windows has loaded into open programs cannot be overwritten ("Error opening file for writing",
 ; found on the first update over 2.0.0). Windows does allow renaming it, so the old file is moved aside and
-; removed by Windows at the next restart (no restart is asked for). Programs that are already open keep the old copy
-; until they close; new ones use the new file.
+; removed by Windows at the next restart (no restart is asked for); programs that are already open keep the old copy until they close, new ones use the new.
 !macro MoveAside F
   ${If} ${FileExists} "$INSTDIR\${F}"
     Delete "$INSTDIR\${F}"
@@ -151,7 +177,7 @@ FunctionEnd
   ${LoopUntil} $9 > 30
 !macroend
 
-; ---- Everything is installed and switched on; no choices to make ----
+; ---- Everything is installed and switched on; no choices to make (Shofi 19 Dec 22:53Z) ----
 Section "-Keyboard"
   SetRegView 64
   ${DisableX64FSRedirection}
@@ -162,11 +188,37 @@ Section "-Keyboard"
   !insertmacro MoveAside "RLIRohingyaPhoneticAddLanguage.exe"
   File "out\RLIRohingyaPhonetic-x86_64.dll"
   File "out\RLIRohingyaPhonetic-i686.dll"
+  ; Windows on Arm: x64 and ARM64 programs read one registration. It names the forwarder, and Windows leads each
+  ; program from there to the keyboard file of its own kind. The two files go onto Arm computers only.
+  !if /FileExists "out\RLIRohingyaPhonetic-aarch64.dll"
+  ${If} ${IsNativeARM64}
+    !insertmacro MoveAside "RLIRohingyaPhonetic-aarch64.dll"
+    !insertmacro MoveAside "RLIRohingyaPhonetic-arm64x.dll"
+    File "out\RLIRohingyaPhonetic-aarch64.dll"
+    File "out\RLIRohingyaPhonetic-arm64x.dll"
+  ${EndIf}
+  !endif
   File "out\${SETTINGS}"
   File "out\RLIRohingyaPhoneticAddLanguage.exe"
-  File "add-language.ps1"
+  File "out\add-language.ps1"
   File "README-WINDOWS.txt"
   File "rli.ico"
+  ; The keyboard keeps its own copy of the font: the helper checks Windows' copy against it at every sign-in and
+  ; loads it for the session when Windows' copy is missing or different.
+  ; An upgrade: the font an earlier version installed is marked as the keyboard's own while that version's own copy
+  ; is still here to compare with (see claim_font in the helper).
+  nsExec::ExecToLog '"$INSTDIR\RLIRohingyaPhoneticAddLanguage.exe" --claim-font'
+  Pop $0
+  ; From here on the copy of the font in the keyboard's folder is this version's, and no longer tells whose the
+  ; font in Windows' Fonts folder is (noted whether or not the helper ran).
+  WriteRegDWORD HKLM "${CFGKEY}" "FontRules" 1
+  SetOutPath "$INSTDIR\fonts"
+  File "..\fonts\${FONT1}"
+  SetOutPath "$INSTDIR"
+  ; An uninstall since the last restart may have marked these file names for removal at the next restart (their
+  ; old copies were still open). The new files carry the same names, so those marks are taken off here.
+  nsExec::ExecToLog '"$INSTDIR\RLIRohingyaPhoneticAddLanguage.exe" --keep-files "$INSTDIR"'
+  Pop $0
   ; Word suggestions and line direction are on. A choice the person made earlier in Settings is kept on update.
   ClearErrors
   ReadRegDWORD $0 HKCU "${CFGKEY}" "Suggestions"
@@ -178,12 +230,15 @@ Section "-Keyboard"
   ${If} ${Errors}
     WriteRegDWORD HKCU "${CFGKEY}" "AutoDirection" 1
   ${EndIf}
-  ; Registers both keyboard files and puts the keyboard under English (United States), checked by reading the list back
+  ; Registers both keyboard files (the keyboard's own entry is enabled by default) and takes it off English (United States)
   ; (the script waits for each step, tries up to 3 times, and writes %TEMP%\RLIRohingyaPhonetic-setup.log; no message box)
   nsExec::ExecToLog '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$INSTDIR\add-language.ps1" -Dir "$INSTDIR"'
   Pop $0
-  ; Then Windows' own function puts the keyboard in the list and the list is read back (under English (United States);
-  ; only if Windows refuses that, under the keyboard's own language). This is the step that must never fail: without it Windows key + Space cannot work.
+  ; Then Windows' own function puts the keyboard in the list and the list is read back (its own entry;
+  ; only if Windows refuses every language number, under English (United States)). This is the step that must never fail: without it Windows key + Space cannot work.
+  ; Where a font of the person's may be kept from here on: should this run be cut short, the next one comes back
+  ; to this folder (see InstalledFolder).
+  WriteRegStr HKLM "${CFGKEY}" "FontFolder" "$INSTDIR"
   nsExec::ExecToLog '"$INSTDIR\RLIRohingyaPhoneticAddLanguage.exe" --setup'
   Pop $0
   ; Every user of this PC gets the keyboard at sign-in, once, with no window and no question
@@ -199,7 +254,7 @@ Section "-Keyboard"
   WriteRegStr HKLM "${UNKEY}" "Publisher" "${PUBLISHER}"
   WriteRegStr HKLM "${UNKEY}" "DisplayIcon" "$INSTDIR\rli.ico"
   WriteRegStr HKLM "${UNKEY}" "InstallLocation" "$INSTDIR"
-  WriteRegStr HKLM "${UNKEY}" "Comments" "Rohingya Keyboard by RLI"
+  WriteRegStr HKLM "${UNKEY}" "Comments" "Designed, developed, and built by Shofi Alom"
   WriteRegStr HKLM "${UNKEY}" "URLInfoAbout" "${SITE}"
   WriteRegStr HKLM "${UNKEY}" "HelpLink" "${SITE}"
   WriteRegStr HKLM "${UNKEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
@@ -210,49 +265,54 @@ Section "-Keyboard"
   WriteRegDWORD HKLM "${UNKEY}" "NoRepair" 1
 SectionEnd
 
-!macro AddFont FILE REGNAME
-  ; The font is always replaced with the copy in this Setup, also when it is
-  ; already there and in use. Windows keeps an installed font open, so writing over it failed with "Error opening
-  ; file for writing" on a real PC). Now: Windows is told to let go of it, and if the file is still held
-  ; it is renamed aside (allowed for a file in use) and removed at the next restart. Never a message box.
-  StrCpy $8 0
-  ${If} ${FileExists} "$FONTS\${FILE}"
-    StrCpy $8 1
-    ReadRegDWORD $1 HKLM "${CFGKEY}" "${FILE}"
-    ${If} $1 == 1
-      StrCpy $8 0          ; it is the copy this keyboard installed before: still ours
-    ${EndIf}
-    System::Call 'gdi32::RemoveFontResourceW(w "$FONTS\${FILE}") i.r0'
-    Delete "$FONTS\${FILE}"
-    ${If} ${FileExists} "$FONTS\${FILE}"
-      StrCpy $9 1
-      ${Do}
-        Delete "$FONTS\${FILE}.old$9"
-        ClearErrors
-        Rename "$FONTS\${FILE}" "$FONTS\${FILE}.old$9"
-        ${IfNot} ${Errors}
-          !insertmacro DeleteLater "$FONTS\${FILE}.old$9"
-          ${Break}
-        ${EndIf}
-        IntOp $9 $9 + 1
-      ${LoopUntil} $9 > 30
-    ${EndIf}
+; A file that may be open in a program (an installed font is): deleted, or when Windows holds it, renamed aside
+; (allowed for a file in use) with only the renamed copy marked for removal at the next restart. The name itself is
+; never marked, so a file installed again under that name before the restart is not removed by it.
+!macro RemoveHeldFile P
+  Delete "${P}"
+  ${If} ${FileExists} "${P}"
+    StrCpy $9 1
+    ${Do}
+      Delete "${P}.old$9"
+      ClearErrors
+      Rename "${P}" "${P}.old$9"
+      ${IfNot} ${Errors}
+        !insertmacro DeleteLater "${P}.old$9"
+        ${Break}
+      ${EndIf}
+      IntOp $9 $9 + 1
+    ${LoopUntil} $9 > 30
   ${EndIf}
-  SetOverwrite try          ; if it still cannot be written, the copy that is there stays and Setup goes on
-  File "..\fonts\${FILE}"
-  SetOverwrite on
-  ${If} ${FileExists} "$FONTS\${FILE}"
-    WriteRegStr HKLM "${FONTREG}" "${REGNAME}" "${FILE}"
-    ${If} $8 == 0
-      WriteRegDWORD HKLM "${CFGKEY}" "${FILE}" 1   ; removed again on uninstall (a copy from elsewhere is kept)
+!macroend
+; The font in Windows' Fonts folder is the helper's work (RLIRohingyaPhoneticAddLanguage.exe --setup, run before this
+; section): it writes down whose copy is there, keeps a different copy from elsewhere and puts the keyboard's own
+; version in place. Only if no font is there after that does Setup add it itself. It never replaces a file, and a
+; name in Windows' list of fonts that points to another file is left as it is.
+!macro AddFont FILE REGNAME
+  ${IfNot} ${FileExists} "$FONTS\${FILE}"
+    DeleteRegValue HKLM "${CFGKEY}" "FontHash"                   ; the helper's note of an earlier file no longer holds
+    DeleteRegValue HKLM "${CFGKEY}" "FontHashNext"
+    SetOverwrite try
+    File "..\fonts\${FILE}"
+    SetOverwrite on
+    ${If} ${FileExists} "$FONTS\${FILE}"
+      WriteRegDWORD HKLM "${CFGKEY}" "FontBySetup" 1             ; the file is this run's folder copy (see claim_font)
+      ReadRegStr $1 HKLM "${FONTREG}" "${REGNAME}"
+      ${If} $1 == ""
+        WriteRegStr HKLM "${FONTREG}" "${REGNAME}" "${FILE}"
+      ${EndIf}
+      ${IfNot} ${FileExists} "$INSTDIR\fonts\kept-${FILE}"
+        WriteRegDWORD HKLM "${CFGKEY}" "${FILE}" 1
+        WriteRegDWORD HKLM "${CFGKEY}" "FontOwner" 1
+      ${EndIf}
+      System::Call 'gdi32::AddFontResourceW(w "$FONTS\${FILE}") i.r0'
     ${EndIf}
-    System::Call 'gdi32::AddFontResourceW(w "$FONTS\${FILE}") i.r0'
   ${EndIf}
 !macroend
 !macro RemoveFont FILE REGNAME
   System::Call 'gdi32::RemoveFontResourceW(w "$FONTS\${FILE}") i.r0'
   DeleteRegValue HKLM "${FONTREG}" "${REGNAME}"
-  !insertmacro DeleteLater "$FONTS\${FILE}"
+  !insertmacro RemoveHeldFile "$FONTS\${FILE}"
 !macroend
 
 Section "-Font"
@@ -280,7 +340,8 @@ SectionEnd
 
 Section "-StartMenu"
   SetShellVarContext all
-  CreateShortcut "$SMPROGRAMS\${NAME} Settings.lnk" "$INSTDIR\${SETTINGS}" "" "$INSTDIR\rli.ico" 0 SW_SHOWNORMAL "" "Rohingya Keyboard by RLI"
+  Delete "$SMPROGRAMS\${OLDNAME} Settings.lnk"
+  CreateShortcut "$SMPROGRAMS\${NAME} Settings.lnk" "$INSTDIR\${SETTINGS}" "" "$INSTDIR\rli.ico" 0 SW_SHOWNORMAL "" "Designed, developed, and built by Shofi Alom"
   SetShellVarContext current
 SectionEnd
 
@@ -300,11 +361,14 @@ Section "Uninstall"
   Pop $0
   nsExec::ExecToLog '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$INSTDIR\add-language.ps1" -Dir "$INSTDIR" -Remove'
   Pop $0
-  ; Only fonts this Setup added are removed (marked under the Institute's key).
-  ReadRegDWORD $1 HKLM "${CFGKEY}" "${FONT1}"
-  ${If} $1 == 1
-    !insertmacro RemoveFont "${FONT1}" "${FONT1NAME}"
-  ${EndIf}
+  ; Windows writes a note for this person when the keyboard is unregistered (switched off). It names this keyboard
+  ; only, and goes with it. The notes of other keyboards are not touched.
+  DeleteRegKey HKCU "Software\Microsoft\CTF\TIP\{B9D4760F-4C07-44E5-86C5-54B783A942D2}"
+  ; The font in Windows' Fonts folder: the helper takes out only a file that still is the one Setup put there, and
+  ; puts back a copy of the person's font that was kept at install (see remove_font in the helper). A font the
+  ; person had, or has installed since, stays.
+  nsExec::ExecToLog '"$INSTDIR\RLIRohingyaPhoneticAddLanguage.exe" --remove-font'
+  Pop $8                                                         ; 0: nothing of the font's is left to do
   ReadRegStr $1 HKLM "${FONTREG}" "${OLDFONTNAME}"
   ${If} $1 == "${OLDFONT}"
     !insertmacro RemoveFont "${OLDFONT}" "${OLDFONTNAME}"
@@ -318,28 +382,55 @@ Section "Uninstall"
     !insertmacro RemoveFont "${NOTOBOLD}" "${NOTOBOLDNAME}"
   ${EndIf}
   SendMessage ${HWND_BROADCAST} ${WM_FONTCHANGE} 0 0 /TIMEOUT=2000
-  DeleteRegKey HKLM "${CFGKEY}"
+  ; If the font could not be finished now (a program holds it, or a font of the person's is still kept in the
+  ; keyboard's folder), what is written down about it stays, so a later Setup or removal knows whose each file is.
+  ; The notes go only after the keyboard's folder copy of the font is gone: a removal cut short in between must
+  ; not leave that copy without the note that says it proves nothing about the font in Windows' Fonts folder.
+  !insertmacro RemoveHeldFile "$INSTDIR\fonts\${FONT1}"
+  ${If} $8 == 0
+  ${AndIfNot} ${FileExists} "$INSTDIR\fonts\${FONT1}"
+    DeleteRegKey HKLM "${CFGKEY}"
+  ${Else}
+    DeleteRegValue HKLM "${CFGKEY}" "${NOTOREGULAR}"
+    DeleteRegValue HKLM "${CFGKEY}" "${NOTOBOLD}"
+    WriteRegStr HKLM "${CFGKEY}" "FontFolder" "$INSTDIR"
+  ${EndIf}
   DeleteRegKey HKCU "${CFGKEY}"
   SetRegView 32
   DeleteRegKey HKLM "${CFGKEY}"
   SetRegView 64
   SetShellVarContext all
   Delete "$SMPROGRAMS\${NAME} Settings.lnk"
+  Delete "$SMPROGRAMS\${OLDNAME} Settings.lnk"
   SetShellVarContext current
-  !insertmacro DeleteLater "$INSTDIR\RLIRohingyaPhonetic-x86_64.dll"
-  !insertmacro DeleteLater "$INSTDIR\RLIRohingyaPhonetic-i686.dll"
-  !insertmacro DeleteLater "$INSTDIR\${SETTINGS}"
+  ; A file still open is moved aside first, so only the moved copy waits for the restart and a new install under the
+  ; same name is never removed by it.
+  !insertmacro MoveAside "RLIRohingyaPhonetic-x86_64.dll"
+  !insertmacro MoveAside "RLIRohingyaPhonetic-i686.dll"
+  !insertmacro MoveAside "${SETTINGS}"
   !insertmacro DeleteOld "RLIRohingyaPhonetic-x86_64.dll"
   !insertmacro DeleteOld "RLIRohingyaPhonetic-i686.dll"
+  !insertmacro MoveAside "RLIRohingyaPhonetic-aarch64.dll"
+  !insertmacro MoveAside "RLIRohingyaPhonetic-arm64x.dll"
+  !insertmacro DeleteOld "RLIRohingyaPhonetic-aarch64.dll"
+  !insertmacro DeleteOld "RLIRohingyaPhonetic-arm64x.dll"
   !insertmacro DeleteOld "${SETTINGS}"
-  !insertmacro DeleteLater "$INSTDIR\RLIRohingyaPhoneticAddLanguage.exe"
+  !insertmacro MoveAside "RLIRohingyaPhoneticAddLanguage.exe"
   !insertmacro DeleteOld "RLIRohingyaPhoneticAddLanguage.exe"
+  Delete "$INSTDIR\fonts\kept-${FONT1}.part"
+  RMDir "$INSTDIR\fonts"
+  ; A copy of the person's font that could not be put back stays where it is, and so does its folder.
+  ${If} ${FileExists} "$INSTDIR\fonts\*.*"
+  ${AndIfNot} ${FileExists} "$INSTDIR\fonts\kept-${FONT1}"
+    System::Call 'kernel32::MoveFileExW(w "$INSTDIR\fonts", p 0, i 4) i.r0'   ; after the renamed copy, at the next restart
+  ${EndIf}
   Delete "$INSTDIR\add-language.ps1"
   Delete "$INSTDIR\README-WINDOWS.txt"
   Delete "$INSTDIR\rli.ico"
   Delete "$INSTDIR\Uninstall.exe"
   RMDir "$INSTDIR"
   ${If} ${FileExists} "$INSTDIR\*.*"
+  ${AndIfNot} ${FileExists} "$INSTDIR\fonts\kept-${FONT1}"
     System::Call 'kernel32::MoveFileExW(w "$INSTDIR", p 0, i 4) i.r0'   ; empty folder removed at the next restart
   ${EndIf}
   RMDir "$PROGRAMFILES64\Rohingya Language Institute"

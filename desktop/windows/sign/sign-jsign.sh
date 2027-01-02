@@ -14,7 +14,7 @@
 set -euo pipefail
 f="$1"
 args=(--storetype "${RLI_JSIGN_STORETYPE:?}" --alg SHA-256 --tsaurl "${RLI_TIMESTAMP:-http://timestamp.digicert.com}" --tsmode RFC3161
-      --name "RLI Rohingya Phonetic" --url "https://www.rohingyalanguageinstitute.org")
+      --name "Rohingya Phonetic Keyboard" --url "https://www.rohingyalanguageinstitute.org")
 [ -n "${RLI_JSIGN_KEYSTORE:-}" ] && args+=(--keystore "$RLI_JSIGN_KEYSTORE")
 [ -n "${RLI_JSIGN_ALIAS:-}" ] && args+=(--alias "$RLI_JSIGN_ALIAS")
 [ -n "${RLI_JSIGN_STOREPASS_FILE:-}" ] && args+=(--storepass "$(cat "$RLI_JSIGN_STOREPASS_FILE")")

@@ -1,0 +1,47 @@
+# LibreOffice trials: builds the keyboard from this branch and types with it in LibreOffice Writer, Calc and Impress
+# on a fresh Windows machine. The build is a test build: it is not signed and is not a release.
+name: LibreOffice trials
+on:
+  push:
+    branches: ['desktop/libreoffice-trials']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq mingw-w64 nsis
+          rustup toolchain install 1.97.0 --profile minimal -t x86_64-pc-windows-gnu -t i686-pc-windows-gnu -t aarch64-pc-windows-gnullvm
+          sudo python3 -m venv /opt/toolchains/zig-0.17.1
+          sudo /opt/toolchains/zig-0.17.1/bin/pip install -q ziglang==0.17.1
+      - name: Build the keyboard files and Setup
+        working-directory: desktop
+        env: { RUSTUP_TOOLCHAIN: 1.97.0, RLI_ARM64: required, RLI_RECORDER: 1 }
+        run: |
+          bash windows/build.sh
+          cd windows/out && sha256sum *.dll *.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: libreoffice-candidate
+          retention-days: 1
+          path: |
+            desktop/windows/out/*-Windows-Setup.exe
+            desktop/windows/tests/libreoffice-trials.ps1
+            desktop/windows/tests/libreoffice-helper.py
+  libreoffice:
+    needs: build
+    runs-on: windows-2025
+    timeout-minutes: 80
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: libreoffice-candidate, path: candidate }
+      - name: Type in Writer, Calc and Impress with real key presses
+        shell: powershell
+        run: |
+          $setup = Get-ChildItem candidate\out -Filter '*-Windows-Setup.exe' | Select-Object -First 1
+          & candidate\tests\libreoffice-trials.ps1 -Setup $setup.FullName -Runs ${{ vars.LIBREOFFICE_RUNS || 5 }}

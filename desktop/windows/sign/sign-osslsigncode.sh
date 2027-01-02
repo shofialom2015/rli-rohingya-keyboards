@@ -11,7 +11,7 @@
 set -euo pipefail
 f="$1"
 ts="${RLI_TIMESTAMP:-http://timestamp.digicert.com}"
-common=(-h sha256 -n "RLI Rohingya Phonetic" -i "https://www.rohingyalanguageinstitute.org")
+common=(-h sha256 -n "Rohingya Phonetic Keyboard" -i "https://www.rohingyalanguageinstitute.org")
 # RLI_TIMESTAMP=none is ONLY for offline tests: a release must always be timestamped.
 if [ "$ts" = none ]; then echo "WARNING: no timestamp (test only)" >&2; else common+=(-ts "$ts"); fi
 tmp="$f.signed"

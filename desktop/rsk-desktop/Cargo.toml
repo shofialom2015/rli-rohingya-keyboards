@@ -2,9 +2,9 @@
 name = "rsk-desktop"
 version = "1.0.0"
 edition = "2021"
-description = "Rohingya Keyboard by RLI for computers: the standard key layout on top of the phone engine (rsk-core)."
-authors = ["Shofi Alom"]
+description = "Rohingya Keyboard by RLI for computers: official key layout on top of the phone engine (rsk-core)."
 license = "MIT"
+authors = ["Shofi Alom"]
 publish = false
 
 [lib]
