@@ -87,6 +87,7 @@ static thread_local bool t_line_end_handed = false;   // the Sakin before Enter 
 static thread_local bool t_line_end_asking = false;   // the program is asking about Enter or Tab right now
 static bool is_classic_edit(HWND h);
 static std::string rich_before(HWND h);
+static void typed_watch();                                    // see Suggestions::typed
 static std::string edit_before(HWND h);                        // the text before the cursor of a classic Windows text box
 // The text before the cursor in its paragraph, as Word's own objects give it. In a text box, a header or a note Word
 // gives the keyboard no text before the cursor the usual way (measured 1 Jan 2027: nothing read at 6 of 6 keys in a
@@ -149,8 +150,8 @@ struct Suggestions {
   int dpi = 96;                       // screen scale, so the row is the same size on high-resolution screens
   bool off = false;                   // the keyboard is switched off: nothing is shown
   std::string made_for;               // the text before the cursor the row was made for
-  // An Excel cell gives no text before the cursor. What the keyboard itself has typed there since the cell was
-  // opened is remembered instead, until a key or a click may have moved the cursor.
+  // An Excel cell gives no text before the cursor, and neither does LibreOffice (Writer, Calc, Impress). What the
+  // keyboard itself has typed there is remembered instead, until a key or a click may have moved the cursor.
   std::wstring typed;
   HWND typed_in = nullptr;
   bool visible() const { return !raw.empty(); }
@@ -443,6 +444,13 @@ public:
     WCHAR c[16] = {};
     return h && GetClassNameW(h, c, 15) && wcsncmp(c, L"EXCEL", 5) == 0;
   }
+  // LibreOffice draws its own windows and hands no text to a keyboard (measured 1 Jan 2027, LibreOffice 26.8.4:
+  // nothing read before the cursor at every key in Writer, Calc and Impress).
+  static bool is_libreoffice_window(HWND h) {
+    WCHAR c[24] = {};
+    return h && GetClassNameW(h, c, 23) &&
+           (wcscmp(c, L"SALFRAME") == 0 || wcscmp(c, L"SALSUBFRAME") == 0 || wcscmp(c, L"SALTMPSUBFRAME") == 0);
+  }
   // The end of a text, enough to tell one place from another (whole when short).
   static std::string tail(const std::string &t) { return t.size() > 24 ? t.substr(t.size() - 24) : t; }
   // Text before the cursor (up to 128 UTF-16 units: a word of 60 letters and marks is still seen whole).
@@ -494,7 +502,7 @@ public:
       b8 = to_utf8(g_word_before.text); asked = true;                      // read from Word itself when the key went down
       trace("read4", (long)g_word_before.text.size(), 0, 0);
     }
-    const bool unread = b8.empty() && is_excel_window(where);
+    const bool unread = b8.empty() && (is_excel_window(where) || is_libreoffice_window(where));
     if (unread && sug && sug->typed_in == where) b8 = to_utf8(sug->typed);
     if (mode == REFRESH) { show(ec, range, b8); range->Release(); return S_OK; }
     // A word is only put in where the row was made: after a click elsewhere the text before the cursor is another.
@@ -581,6 +589,9 @@ public:
           const HRESULT put = wake ? put_first_letter(ec, target, ins) : target->SetText(ec, 0, ins.c_str(), (LONG)ins.size());
 #endif
           if (FAILED(put)) trace("refused", 2, put, (long)ins.size());   // recording: the program did not take the text
+          // LibreOffice acts on Enter before it takes text written here, so the Sakin landed on the next line
+          // (measured 2 Jan 2027). The key is handed to it again behind the text, as for a Word document.
+          else if (mode == END_OF_LINE && in_time && unread && !ins.empty() && is_libreoffice_window(where)) t_line_end_handed = true;
           target->Collapse(ec, TF_ANCHOR_END);
           TF_SELECTION s2 = {};
           s2.range = target; s2.style.ase = TF_AE_NONE; s2.style.fInterimChar = FALSE;
@@ -593,6 +604,7 @@ public:
             now += ins;
             if (now.size() > 128) now.erase(0, now.size() - 128);
             sug->typed = now; sug->typed_in = where;
+            if (!is_excel_window(where)) typed_watch();
           } else sug->typed.clear();
         }
         if (mode == KEY) {
@@ -2674,6 +2686,24 @@ static void CALLBACK watch_timer(HWND, UINT, UINT_PTR id, DWORD) {
   InterlockedDecrement(&g_refs);
 }
 static thread_local Suggestions *g_row = nullptr;    // the suggestion row of the keyboard switched on in this thread
+// What the keyboard remembers of its own typing (Suggestions::typed) holds only while the cursor stays where the
+// typing left it. Keys that move it are seen by the keyboard itself; a mouse button going down is seen here. Only
+// the fact that a button went down is used: not where, and nothing of the text.
+static thread_local HHOOK g_typed_watch = nullptr;
+static LRESULT CALLBACK typed_mouse(int code, WPARAM message, LPARAM info) {
+  if (code == HC_ACTION && g_row) switch (message) {
+    case WM_LBUTTONDOWN: case WM_LBUTTONDBLCLK: case WM_RBUTTONDOWN: case WM_RBUTTONDBLCLK: case WM_MBUTTONDOWN:
+    case WM_MBUTTONDBLCLK: case WM_XBUTTONDOWN: case WM_XBUTTONDBLCLK: case WM_NCLBUTTONDOWN: case WM_NCLBUTTONDBLCLK:
+    case WM_NCRBUTTONDOWN: case WM_NCMBUTTONDOWN: case WM_NCXBUTTONDOWN: g_row->typed.clear();
+  }
+  return CallNextHookEx(nullptr, code, message, info);
+}
+static void typed_watch() {
+  if (!g_typed_watch) g_typed_watch = SetWindowsHookExW(WH_MOUSE, typed_mouse, nullptr, GetCurrentThreadId());
+}
+static void typed_watch_end() {
+  if (g_typed_watch) { UnhookWindowsHookEx(g_typed_watch); g_typed_watch = nullptr; }
+}
 static bool keyboard_on_here() { return g_row != nullptr; }
 // ---- Word: the keyboard stays on after a visit to the ribbon ----
 // Measured 29 Dec 2026: with the keyboard on, putting the cursor into a text box of Word's ribbon (the font box is
@@ -3845,6 +3875,7 @@ public:
     sug_hide(sug);
     if (g_row == &sug) g_row = nullptr;
     sug.off = true; sug.typed.clear(); sug_hide(sug);
+    typed_watch_end();
     box_fonts_back(box_fonts);
     rich20_fonts_back();
     if (!lock_keep()) watch_stop();
