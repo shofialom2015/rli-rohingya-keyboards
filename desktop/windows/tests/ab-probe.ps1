@@ -158,6 +158,7 @@ $t.add_Tick({
     '^ltr rich' { $r.RightToLeft = [Windows.Forms.RightToLeft]::No; $out = 'ok' }
     '^font rich' { $r.SelectAll(); $r.SelectionFont = New-Object Drawing.Font('RLI Sans', 24); $r.Select($r.TextLength, 0); $out = 'ok' }
     '^clear' { $e.Clear(); $r.Clear(); $p1.Clear(); $p2.Clear(); $out = 'ok' }
+    '^window' { $out = [string]$f.Handle.ToInt64() }
     '^bits' { $out = "$([IntPtr]::Size * 8)-bit, keyboard file in it: $(@([Diagnostics.Process]::GetCurrentProcess().Modules | Where-Object { $_.ModuleName -match '^RLIRohingya' } | ForEach-Object ModuleName) -join ', ')" }
     '^focus new' { $f.Activate(); $n.Focus(); $out = 'ok' }
     '^clear new' { $f.Controls.Remove($script:n); $script:n.Dispose(); $script:n = NewRich; $out = 'ok' }   # a box that has met nothing yet
@@ -219,7 +220,9 @@ function PwTrial($name, [scriptblock]$focusPw, [scriptblock]$readPw, [scriptbloc
   Say "RESULT SUM PASSWORD $name | $good of $rounds right"
   & $clearAll; & $focusPlain; Keys 'k'; Start-Sleep -Milliseconds 400; if ((([string](& $readPlain)) -split '\|')[0] -match '10D11') { Toggle }; & $clearAll
 }
-function BoxFront { $boxes.Refresh(); if (-not [AB]::ToFront($boxes.MainWindowHandle)) { throw "the box window is not in front: $([AB]::Front())" } }
+# The program names its window itself: Windows may call its console, in a Terminal window, its main window.
+$boxWindow = [IntPtr][long](Ask 'window')
+function BoxFront { if (-not [AB]::ToFront($boxWindow)) { throw "the box window is not in front: $([AB]::Front())" } }
 Probe 'classic text box (Edit)' { BoxFront; [void](Ask 'focus edit') } { Ask 'read edit' } { [void](Ask 'clear'); [void](Ask 'focus edit') }
 Probe 'formatted text box (RichEdit)' { BoxFront; [void](Ask 'focus rich') } { Ask 'read rich' } { [void](Ask 'clear'); [void](Ask 'focus rich') } 'kitab salam' { [void](Ask 'font rich'); Start-Sleep -Milliseconds 600; Say "AB formatted text box (RichEdit) | B2 the pasted text given RLI Sans by the program itself | $(Ask 'read rich')"; Pic 'formatted text box (RichEdit)-B2-program-font'
   [void](Ask 'rtl rich'); Start-Sleep -Milliseconds 700; Say "AB formatted text box (RichEdit) | B3 the same text, RLI Sans and the box set right to left by the program itself | $(Ask 'read rich')"; Pic 'formatted text box (RichEdit)-B3-program-font-and-right-to-left'
@@ -256,7 +259,6 @@ NewBox 'empty line' $five 0 { Toggle; Keys 'kitab' }
 NewBox 'after English' "0061 0062 0020 $five" 3 { Keys 'ab '; Toggle; Keys 'kitab' }
 NewBox 'under a line of Arabic and English' "0643 062A 0627 0628 0020 0061 0062 000A $five" 8 { [void](Ask 'arabic new'); $y = ((Ask 'read new') -split '\|')[1].Trim() -split ' '; Toggle; Keys 'kitab'; ($y[0..6] -join ' ') }
 Say "NEWBOX record | $(if (Test-Path $tf) { @(Get-Content $tf | Where-Object { $_ -match ' rich-order ' } | Select-Object -Last 4 | ForEach-Object { ($_ -split ' ', 2)[1] }) -join '; ' } else { 'no record file' })"
-Say "BOX PROGRAM | $(Ask 'bits')"
 # The four keys that moved in the locked design: Sakin on Shift+S, Tela on Shift+F, nothing on Shift+Q and Shift+E.
 $marks = 0; $tried = 0
 foreach ($run in 1..5) {
@@ -269,6 +271,7 @@ foreach ($run in 1..5) {
   } catch { Say "SHIFT KEYS | run $run | NOT MADE: $($_.Exception.Message) | in front: $([AB]::Front())" }
 }
 Say "SHIFT KEYS SUM | right $marks of $tried made"
+Say "BOX PROGRAM | $(Ask 'bits')"
 # Switched off by the person, the keyboard stays off: English typed for about four seconds after Windows+Space, in the box
 # beside it, and no letter may come out Rohingya. (Once on Windows on Arm the second letter did, 2 Jan 2027.)
 $stays = 0; $tried = 0
