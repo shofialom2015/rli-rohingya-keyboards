@@ -18,13 +18,16 @@ public static class Rich {
   [DllImport("user32.dll")] static extern bool DestroyWindow(IntPtr h);
   [StructLayout(LayoutKind.Sequential)] struct Bidi { public uint size; public ushort mask, effects; }
   [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode, Pack = 4)] struct CF { public uint size, mask, effects; public int height, offset; public uint color; public byte charset, pitch; [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string face; }
+  [StructLayout(LayoutKind.Sequential)] struct PF { public uint size, mask; public ushort numbering, effects; public int start, right, offset; public ushort align; public short tabs; [MarshalAs(UnmanagedType.ByValArray, SizeConst = 32)] public int[] stops; public int before, after, spacing; public short style; public byte rule, outline; public ushort shadow, shadowStyle, nstart, nstyle, ntab, bspace, bwidth, borders; }
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr SendMessageW(IntPtr h, uint m, IntPtr w, ref PF l);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr SendMessageW(IntPtr h, uint m, IntPtr w, string l);
   static Form f;
   public static string Begin(string font) {
     LoadLibraryW("riched20.dll"); LoadLibraryW("msftedit.dll"); int n = AddFontResourceExW(font, 0x10, IntPtr.Zero);
     f = new Form(); f.Text = "rich"; f.StartPosition = FormStartPosition.Manual; f.Left = 40; f.Top = 40; f.Width = 700; f.Height = 220; f.TopMost = true; f.Show(); Application.DoEvents();
     return "fonts added from the file: " + n;
   }
-  public static string One(string cls, string face, string text, int effects, bool textLater, string pic) {
+  public static string One(string cls, string face, string text, int effects, bool textLater, string pic, int step) {
     IntPtr h = CreateWindowExW(0, cls, "", 0x50000004, 10, 10, 640, 120, f.Handle, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
     if (h == IntPtr.Zero) return "the box could not be made, error " + Marshal.GetLastWin32Error();
     var c = new CF(); c.size = (uint)Marshal.SizeOf(typeof(CF)); c.mask = 0xA0000000; c.height = 480; c.face = face;   // face and size
@@ -32,7 +35,12 @@ public static class Rich {
     var b = new Bidi(); b.size = 8; string said = "";
     if (effects != 0) { b.mask = (ushort)effects; b.effects = (ushort)effects; SendMessageW(h, 0x400 + 200, IntPtr.Zero, ref b);
       b.mask = 0x20; b.effects = 0x20; SendMessageW(h, 0x400 + 200, IntPtr.Zero, ref b); }
-    if (textLater) { SetWindowTextW(h, text); SendMessageW(h, 0x444, (IntPtr)4, ref c); }
+    // step 1: the paragraph is set right to left (as the box's own command does), then the text comes in;
+    // step 2: a right-to-left mark goes in and out before the text (experiment only); step 3: both
+    if ((step & 1) != 0) { var q = new PF(); q.size = (uint)Marshal.SizeOf(typeof(PF)); q.mask = 0x10000; q.effects = 1; q.stops = new int[32]; SendMessageW(h, 0x447, IntPtr.Zero, ref q); }
+    if ((step & 2) != 0) { SendMessageW(h, 0xC2, IntPtr.Zero, "\u200F"); SendMessageW(h, 0xB1, IntPtr.Zero, (IntPtr)(-1)); SendMessageW(h, 0xC2, IntPtr.Zero, ""); }
+    if (step != 0) { SendMessageW(h, 0xC2, IntPtr.Zero, text); SendMessageW(h, 0x444, (IntPtr)4, ref c); }
+    else if (textLater) { SetWindowTextW(h, text); SendMessageW(h, 0x444, (IntPtr)4, ref c); }
     var g = new Bidi(); g.size = 8; SendMessageW(h, 0x400 + 201, IntPtr.Zero, ref g); said = "box options now 0x" + g.effects.ToString("X");
     Application.DoEvents(); System.Threading.Thread.Sleep(150); Application.DoEvents();
     var o = new StringBuilder(); int first = 0, last = 0; bool any = false;
@@ -47,11 +55,11 @@ function Word([int[]]$c) { -join ($c | ForEach-Object { [char]::ConvertFromUtf32
 Write-Host "RICH | Windows $([Environment]::OSVersion.Version) $env:PROCESSOR_ARCHITECTURE | $([Rich]::Begin((Resolve-Path $Font).Path))"
 $texts = [ordered]@{ Rohingya = (Word @(0x10D11, 0x10D1E, 0x10D03, 0x10D1D, 0x10D01)); Arabic = (Word @(0x643, 0x62A, 0x627, 0x628)); English = 'kitab'; 'English then Rohingya' = ('ab ' + (Word @(0x10D11, 0x10D1E, 0x10D03, 0x10D1D, 0x10D01))) }
 foreach ($class in 'RichEdit20W', 'RICHEDIT50W') {
-  foreach ($way in @(@('as it is', 0, $false), @('Unicode order set after the text', 0x80, $false), @('Unicode order set before the text', 0x80, $true), @('Unicode order and right-to-left box', 0x81, $true))) {
+  foreach ($way in @(@('as it is', 0, $false, 0), @('paragraph set right to left first', 0, $true, 1), @('right-to-left mark in and out first', 0, $true, 2), @('both', 0, $true, 3), @('Unicode order, paragraph right to left', 0x80, $true, 1))) {
     foreach ($t in $texts.Keys) {
       $face = if ($t -eq 'Rohingya' -or $t -like '*then*') { 'RLI Sans' } else { 'Segoe UI' }
-      $pic = if ($t -eq 'Rohingya') { "rich-$class-$($way[0])" } else { $null }
-      Write-Host "RICH $class | $($way[0]) | $t | $([Rich]::One($class, $face, $texts[$t], $way[1], $way[2], $pic))"
+      $pic = if ($t -like '*Rohingya') { "rich-$class-$($way[0])-$t" } else { $null }
+      Write-Host "RICH $class | $($way[0]) | $t | $([Rich]::One($class, $face, $texts[$t], $way[1], $way[2], $pic, $way[3]))"
     }
   }
 }
