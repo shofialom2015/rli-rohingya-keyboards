@@ -1,0 +1,41 @@
+# Typing trials of the Mac keyboard in TextEdit on GitHub's test Macs (desktop/mac/test/trials).
+name: Mac typing trials
+
+on:
+  push:
+    branches: [mac-typing-trials]
+
+permissions:
+  contents: read
+
+jobs:
+  trials:
+    name: Trials on ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build and install
+        working-directory: desktop/mac
+        run: |
+          bash build-mac.sh --no-install
+          python3 test/trials/stateless.py "keylayout/Rohingya Phonetic Keyboard.bundle" "$HOME/Library/Keyboard Layouts/Rohingya Trial.bundle" ||
+            { mkdir -p "$HOME/Library/Keyboard Layouts"; python3 test/trials/stateless.py "keylayout/Rohingya Phonetic Keyboard.bundle" "$HOME/Library/Keyboard Layouts/Rohingya Trial.bundle"; }
+          sudo installer -pkg build/Rohingya-Phonetic-Keyboard-*-macOS.pkg -target /
+          sleep 70
+          B=com.shofialom.inputmethod.RLIRohingyaPhonetic
+          for list in "com.apple.HIToolbox AppleEnabledInputSources" "com.apple.inputsources AppleEnabledThirdPartyInputSources"; do
+            defaults write $list -array-add "<dict><key>Bundle ID</key><string>$B</string><key>InputSourceKind</key><string>Keyboard Input Method</string></dict>"
+            defaults write $list -array-add "<dict><key>Bundle ID</key><string>$B</string><key>Input Mode</key><string>$B.Rohingya</string><key>InputSourceKind</key><string>Input Mode</string></dict>"
+          done
+          killall cfprefsd TextInputMenuAgent TextInputSwitcher || true
+      - name: Trials
+        timeout-minutes: 15
+        working-directory: desktop/mac
+        run: bash test/trials/run.sh
