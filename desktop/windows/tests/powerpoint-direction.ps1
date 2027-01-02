@@ -133,10 +133,10 @@ function MakeKnown($name, $kind, $specific, $scripts = 'Rohg') {
 # named second. Name, letters and direction stay Rohingya's own.
 $names = 'rhg-Zzzz-001', 'rhg-Zzzz'
 foreach ($scripts in 'Rohg', 'Rohg;Adlm') {
-  if ($pres) { $pres.Saved = -1; try { $script:pp.Quit() } catch { } }; Start-Sleep -Seconds 3; Get-Process POWERPNT -ErrorAction SilentlyContinue | Stop-Process -Force
+  try { $pres.Saved = -1; $script:pp.Quit() } catch { }; Start-Sleep -Seconds 3; Get-Process POWERPNT -ErrorAction SilentlyContinue | Stop-Process -Force
   MakeKnown 'rhg-Zzzz-001' 'None' '' $scripts; MakeKnown 'rhg-Zzzz' 'Neutral' 'rhg-Zzzz-001' $scripts
   $pres = StartPowerPoint
   TryTags "scripts $scripts" $names
   foreach ($n in $names) { try { [Globalization.CultureAndRegionInfoBuilder]::Unregister($n); Say "TAKEN OUT $n" } catch { Say "TAKEN OUT $n | FAILED: $($_.Exception.Message)" } }
 }
-if ($pres) { $pres.Saved = -1; try { $script:pp.Quit() } catch { } }; Get-Process POWERPNT -ErrorAction SilentlyContinue | Stop-Process -Force
+try { $pres.Saved = -1; $script:pp.Quit() } catch { }; Get-Process POWERPNT -ErrorAction SilentlyContinue | Stop-Process -Force
