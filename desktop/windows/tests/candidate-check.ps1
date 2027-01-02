@@ -331,6 +331,10 @@ if ($FontTest) {
 }
 
 if (Test-Path (Join-Path $dir 'Uninstall.exe')) {
+  # The helper's sign-in run can still be waiting for its turn when the keyboard is removed seconds after Setup. A copy
+  # of the helper, started after the removal, stands for that late run: it must not put the keyboard back.
+  $late = Join-Path ([IO.Path]::GetTempPath()) 'late-sign-in-run.exe'
+  Copy-Item (Join-Path $dir 'RLIRohingyaPhoneticAddLanguage.exe') $late -Force
   # The uninstaller copies itself to a temporary folder and returns at once, so wait for its last step.
   $held = $null
   if ($HoldFont) {
@@ -354,6 +358,11 @@ if (Test-Path (Join-Path $dir 'Uninstall.exe')) {
   }
   for ($i = 0; $i -lt 120 -and (Test-Path $uninstallKey); $i++) { Start-Sleep -Seconds 1 }
   Start-Sleep -Seconds 5
+  $lateRun = Start-Process -FilePath $late -PassThru                 # no arguments, as at sign-in
+  $null = $lateRun.Handle
+  $ended = if ($lateRun.WaitForExit(120000)) { $lateRun.ExitCode } else { $lateRun.Kill(); 'not in two minutes' }
+  Check ($ended -eq 0 -and (Test-Path $log) -and [bool](Select-String -Path $log -SimpleMatch 'no longer installed: nothing added' -Quiet)) "a sign-in run that comes after the removal adds nothing (ended with $ended)"
+  Remove-Item $late -Force -ErrorAction SilentlyContinue
   Check (@(Entries).Count -eq 0) 'removal took out the Installed apps entry'
   Check (-not (Test-Path "HKLM:\Software\Classes\CLSID\$clsid")) 'removal took out the 64-bit registration'
   Check (-not (Test-Path "HKLM:\Software\Classes\WOW6432Node\CLSID\$clsid")) 'removal took out the 32-bit registration'

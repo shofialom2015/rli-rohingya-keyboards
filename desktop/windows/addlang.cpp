@@ -95,6 +95,11 @@ static DWORD get_dword(HKEY root, const wchar_t *key, const wchar_t *name) {
   if (RegGetValueW(root, key, name, RRF_RT_REG_DWORD, nullptr, &v, &sz) != ERROR_SUCCESS) return 0;
   return v;
 }
+// Setup's entry that runs this helper at each sign-in. Only a plain "not there" counts as gone.
+static bool starts_at_sign_in() {
+  return RegGetValueW(HKEY_LOCAL_MACHINE, L"Software\\Microsoft\\Windows\\CurrentVersion\\Run", L"RLI Rohingya Phonetic",
+                      RRF_RT_ANY, nullptr, nullptr, nullptr) != ERROR_FILE_NOT_FOUND;
+}
 static void set_dword(const wchar_t *name, DWORD v) {
   HKEY k;
   if (RegCreateKeyExW(HKEY_CURRENT_USER, KEY, 0, nullptr, 0, KEY_SET_VALUE, nullptr, &k, nullptr) == ERROR_SUCCESS) {
@@ -843,6 +848,10 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR args, int) {
   }
   log(L"---- %ls (input.dll %ls)", remove ? L"remove" : setup ? L"setup" : L"sign-in", (g_install && g_enum) ? L"OK" : L"MISSING");
   if (!turn) log(L"one-at-a-time lock not available (error %lu); going on without it", turn_error);
+  // A sign-in run that had to wait while the keyboard was removed (Setup starts one through Explorer as it ends) must
+  // not put the keyboard back. Setup writes the Run entry before it starts that run and the uninstaller takes the entry
+  // out before its own, so without the entry there is no keyboard to look after.
+  if (!setup && !remove && !starts_at_sign_in()) { log(L"the keyboard is no longer installed: nothing added"); return 0; }
   if (!remove) ensure_font(setup);
   if (!g_install || !g_enum) return 2;
   if (waited_out && !remove) { log(L"another run for this person did not finish in time; the next sign-in tries again"); return 1; }
