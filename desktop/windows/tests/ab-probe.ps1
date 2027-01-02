@@ -252,6 +252,25 @@ NewBox 'empty line' $five 0 { Toggle; Keys 'kitab' }
 NewBox 'after English' "0061 0062 0020 $five" 3 { Keys 'ab '; Toggle; Keys 'kitab' }
 NewBox 'under a line of Arabic and English' "0643 062A 0627 0628 0020 0061 0062 000A $five" 8 { [void](Ask 'arabic new'); $y = ((Ask 'read new') -split '\|')[1].Trim() -split ' '; Toggle; Keys 'kitab'; ($y[0..6] -join ' ') }
 Say "NEWBOX record | $(if (Test-Path $tf) { @(Get-Content $tf | Where-Object { $_ -match ' rich-order ' } | Select-Object -Last 4 | ForEach-Object { ($_ -split ' ', 2)[1] }) -join '; ' } else { 'no record file' })"
+# Switched off by the person, the keyboard stays off: English typed for about four seconds after Windows+Space, in the box
+# beside it, and no letter may come out Rohingya. (Once on Windows on Arm the second letter did, 2 Jan 2027.)
+$stays = 0; $tried = 0
+foreach ($run in 1..20) {
+  try {
+    BoxFront; [void](Ask 'clear'); [void](Ask 'focus edit'); Keys 'k'; Start-Sleep -Milliseconds 400
+    if ((Ask 'read edit') -notmatch '10D11') { Toggle; [void](Ask 'clear'); Keys 'k'; Start-Sleep -Milliseconds 400 }
+    if ((Ask 'read edit') -notmatch '10D11') { throw 'the keyboard did not come on' }
+    $mark = if (Test-Path $tf) { @(Get-Content $tf).Count } else { 0 }
+    Toggle; [void](Ask 'clear'); [void](Ask 'clear new'); [void](Ask 'focus new'); Start-Sleep -Milliseconds 300
+    foreach ($c in 'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h') { Keys $c; Start-Sleep -Milliseconds 450 }
+    $tried++; $got = ((Ask 'read new') -split '\|')[0].Trim()
+    if ($got -eq '0061 0062 0063 0064 0065 0066 0067 0068') { $stays++ } else {
+      $notes = if (Test-Path $tf) { @(Get-Content $tf | Select-Object -Skip $mark | Where-Object { $_ -match ' (carry|keyboard) ' } | ForEach-Object { ($_ -split ' ', 2)[1] }) -join '; ' } else { 'no record file' }
+      Say "STAYS OFF | run $run | WRONG | stored [$got] | $notes"
+    }
+  } catch { Say "STAYS OFF | run $run | NOT MADE: $($_.Exception.Message) | in front: $([AB]::Front())" }
+}
+Say "STAYS OFF SUM | right $stays of $tried made, $(20 - $tried) not made"
 PwTrial 'program box, Windows password style' { BoxFront; [void](Ask 'focus pw1') } { Ask 'read pw1' } { BoxFront; [void](Ask 'focus edit') } { Ask 'read edit' } { [void](Ask 'clear') }
 PwTrial 'program box, star character' { BoxFront; [void](Ask 'focus pw2') } { Ask 'read pw2' } { BoxFront; [void](Ask 'focus edit') } { Ask 'read edit' } { [void](Ask 'clear') }
 try { $boxes | Stop-Process -Force } catch {}
