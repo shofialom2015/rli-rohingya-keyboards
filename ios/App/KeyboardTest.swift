@@ -97,7 +97,7 @@ final class KeyboardTestViewController: UIViewController {
     // MARK: store pictures (-storetour): the real keyboard view, 8 states, repeated, 8 s each.
     func storeTour() {
         tv.layer.borderWidth = 0
-        let words = Engine.string([0x10D0C, 0x10D1F, 0x10D07, 0x10D1D, 0x10D25, 0x10D1A, 0x10D12, 0x10D19, 0x10D1D, 0x20,
+        let words = Engine.string([0x10D0C, 0x10D1F, 0x10D07, 0x10D1D, 0x10D19, 0x10D1A, 0x10D12, 0x10D19, 0x10D1D, 0x20,
                                    0x10D0E, 0x10D1F, 0x10D01, 0x10D1D, 0x10D15, 0x10D21, 0x10D0C, 0x20,
                                    0x10D00, 0x10D1E, 0x10D25, 0x10D15, 0x10D0F, 0x10D04, 0x10D1E, 0x10D04, 0x10D1F, 0x10D27, 0x10D04, 0x20])
         func base(_ extra: [String] = ["10D11"]) { kv.resetTouch(); kv.testShowPage("letters"); tv.text = words; kv.textDidChange(); extra.forEach(press) }
@@ -250,7 +250,7 @@ final class KeyboardTestViewController: UIViewController {
         print(s)
         let url = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("selftest.txt")
         try? s.write(to: url, atomically: true, encoding: .utf8)
-        tv.text = Engine.string([0x10D0C, 0x10D1F, 0x10D07, 0x10D1D, 0x10D25, 0x10D1A, 0x10D12, 0x10D19, 0x10D1D, 0x20])
+        tv.text = Engine.string([0x10D0C, 0x10D1F, 0x10D07, 0x10D1D, 0x10D19, 0x10D1A, 0x10D12, 0x10D19, 0x10D1D, 0x20])
         // Pictures after the test (test app only): a second keyboard view placed in the screen is drawn into PNG files
         // kb-<page>-<light|dark>.png in Documents, so the look can be compared with Android without the system keyboard.
         press("10D11")
