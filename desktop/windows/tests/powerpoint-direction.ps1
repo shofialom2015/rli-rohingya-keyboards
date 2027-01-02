@@ -38,9 +38,11 @@ $texts = [ordered]@{
   'English, then two words' = "61 62 20 $kit 20 $sal"
   'two words, then English' = "$kit 20 $sal 20 61 62"
 }
-$pp = New-Object -ComObject PowerPoint.Application; $pp.Visible = -1
-Start-Sleep -Seconds 8
-$pres = $pp.Presentations.Add()
+$pp = New-Object -ComObject PowerPoint.Application; try { $pp.Visible = -1 } catch { }
+# Just after its first start PowerPoint answers no question for a while.
+$pres = $null
+foreach ($try in 1..12) { Start-Sleep -Seconds 5; try { $pres = $pp.Presentations.Add() } catch { Say "PowerPoint not ready ($try): $($_.Exception.Message)" }; if ($pres) { break } }
+if (-not $pres) { throw 'PowerPoint gave no presentation' }
 Say "PowerPoint $($pp.Version) build $($pp.Build)"
 $script:count = 0
 function Stored($file, $number) {
