@@ -14,17 +14,10 @@ run() {   # run <input source id> <file> [key codes]
   : > "$file"
   while pgrep -x TextEdit >/dev/null; do sleep 1; done; sleep 4
   open -a TextEdit "$file"; sleep 6
-  for n in $(seq 1 10); do   # the empty document must be open before keys are pressed
-    [ "$(osascript -e 'tell application "TextEdit" to count documents' 2>/dev/null)" = 1 ] && break
-    open -a TextEdit "$file"; sleep 3
-  done
-  echo "open documents: $(osascript -e 'tell application "TextEdit" to count documents' 2>&1)"
   date "+%H:%M:%S keys start"
   /tmp/type-keys "$source" "$@"; echo "type-keys exit: $?"
   date "+%H:%M:%S keys done"
-  printf 'text in the window: '; osascript -e 'tell application "TextEdit" to get text of front document' 2>&1 |
-    python3 -c 'import sys; print(" ".join("U+%04X" % ord(c) for c in sys.stdin.read().rstrip("\n")))'
-  osascript -e 'quit app "TextEdit"' >/dev/null 2>&1 || pkill -x TextEdit; sleep 2
+  pkill -x TextEdit; sleep 2
   printf 'typed text, code points: '; python3 -c 'import sys; print(" ".join("U+%04X" % ord(c) for c in open(sys.argv[1], encoding="utf-8").read()))' "$file"
 }
 

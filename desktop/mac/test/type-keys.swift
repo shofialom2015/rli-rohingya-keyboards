@@ -20,6 +20,23 @@ func press(_ code: CGKeyCode, command: Bool = false) {
     }
 }
 
+/// What the keyboard focus is on, and the text in it, read through the accessibility interface.
+func focus() -> (role: String, text: String) {
+    guard let app = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.TextEdit").first else { return ("no TextEdit", "") }
+    let element = AXUIElementCreateApplication(app.processIdentifier)
+    AXUIElementSetMessagingTimeout(element, 3)
+    var focused: CFTypeRef?
+    let state = AXUIElementCopyAttributeValue(element, kAXFocusedUIElementAttribute as CFString, &focused)
+    guard state == .success, let target = focused else { return ("none (\(state.rawValue))", "") }
+    var role: CFTypeRef?, value: CFTypeRef?
+    AXUIElementCopyAttributeValue(target as! AXUIElement, kAXRoleAttribute as CFString, &role)
+    AXUIElementCopyAttributeValue(target as! AXUIElement, kAXValueAttribute as CFString, &value)
+    return (role as? String ?? "?", value as? String ?? "")
+}
+func codePoints(_ s: String) -> String {
+    return s.unicodeScalars.map { String(format: "U+%04X", $0.value) }.joined(separator: " ")
+}
+
 guard CommandLine.arguments.count >= 2 else { print("usage: type-keys <input source id> [key codes]"); exit(2) }
 let wanted = CommandLine.arguments[1]
 let codes = CommandLine.arguments.dropFirst(2).compactMap { CGKeyCode($0) }
@@ -36,6 +53,8 @@ if let app = NSRunningApplication.runningApplications(withBundleIdentifier: "com
 } else { print("TextEdit is not running"); exit(4) }
 sleep(2)
 print("front app: \(NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "none")")
+for _ in 0..<15 where focus().role != "AXTextArea" { sleep(1) }   // the empty document must have the focus
+print("accessibility allowed: \(AXIsProcessTrusted())  focus: \(focus().role)")
 // A typing mode can be selected only while the keyboard program it belongs to is switched on.
 func isOn(_ s: TISInputSource) -> Bool {
     guard let p = TISGetInputSourceProperty(s, kTISPropertyInputSourceIsEnabled) else { return false }
@@ -85,5 +104,6 @@ print("current before the keys: \(current())")
 for code in (codes.isEmpty ? [0, 1, 2, 3] : codes) { press(code) }   // by position
 sleep(1)
 print("current after the keys: \(current())")
+print("text in the window: \(codePoints(focus().text))")
 press(1, command: true)                               // Command+S
 sleep(2)

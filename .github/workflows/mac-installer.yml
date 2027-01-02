@@ -98,6 +98,7 @@ jobs:
           pgrep -fl "System Settings" || echo "System Settings not opened"
       - name: 'Real typing: the keyboard is selected and four keys are pressed in TextEdit'
         working-directory: desktop/mac
+        timeout-minutes: 12
         run: bash test/typing-test.sh
       - uses: actions/upload-artifact@v4
         if: always()
