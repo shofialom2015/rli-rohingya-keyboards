@@ -79,7 +79,9 @@ function Order($slide) {
   $up = $true; $down = $true; for ($k = 1; $k -lt $x.Count; $k++) { if ($x[$k] -ge $x[$k - 1]) { $down = $false }; if ($x[$k] -le $x[$k - 1]) { $up = $false } }
   if ($down) { 'RIGHT TO LEFT' } elseif ($up) { 'BACKWARDS, left to right' } else { 'mixed' }
 }
-$rows = @(@('Rohingya', $kit, { }), @('Arabic', '643 62A 627 628', { }), @('Rohingya, paragraph right to left', $kit, { param($t) $t.ParagraphFormat.TextDirection = 2 }))
+$toRight = { param($t) $t.ParagraphFormat.TextDirection = 2; $x = [string]$t.Text; $i = 0
+  while ($i -lt $x.Length) { $n = if ([char]::IsHighSurrogate($x[$i])) { 2 } else { 1 }; $t.Characters($i + 1, $n).LanguageID = $(if ($x[$i] -match '[a-z]') { 1033 } else { 0x2000 }); $i += $n } }
+$rows = @(@('Arabic', '643 62A 627 628', { }), @('one word', $kit, $toRight), @('two words', "$kit 20 $sal", $toRight), @('English, then two words', "61 62 20 $kit 20 $sal", $toRight), @('two words, then English', "$kit 20 $sal 20 61 62", $toRight))
 foreach ($row in $rows) {
   try {
     $script:count++; $s = $pres.Slides.Add($pres.Slides.Count + 1, 12); $b = $s.Shapes.AddTextbox(1, 30, 120, 880, 160)
@@ -96,24 +98,22 @@ foreach ($row in $rows) {
 $file = Join-Path $work 'a.pptx'; $pres.SaveCopyAs($file)
 function TryTags($when, $tags) {
   foreach ($tag in $tags) {
-    foreach ($kind in '', '<a:rtl/>') {
-      try {
-        $script:count++; $f2 = Join-Path $work "b$($script:count).pptx"; Copy-Item $file $f2
-        $z = [IO.Compression.ZipFile]::Open($f2, 'Update'); $name = 'ppt/slides/slide3.xml'
+    try {
+      $script:count++; $f2 = Join-Path $work "b$($script:count).pptx"; Copy-Item $file $f2
+      $z = [IO.Compression.ZipFile]::Open($f2, 'Update')
+      foreach ($n in 2..5) { $name = "ppt/slides/slide$n.xml"
         $e = $z.GetEntry($name); $r = New-Object IO.StreamReader($e.Open()); $x = $r.ReadToEnd(); $r.Dispose(); $e.Delete()
-        $x = [regex]::Replace($x, '(<a:rPr[^>]*) lang="[^"]*"', "`$1 lang=`"$tag`""); $x = $x.Replace('</a:rPr>', "$kind</a:rPr>")
-        $w = New-Object IO.StreamWriter($z.CreateEntry($name).Open(), (New-Object Text.UTF8Encoding $false)); $w.Write($x); $w.Dispose(); $z.Dispose()
-        $two = $script:pp.Presentations.Open($f2, 0, 0, -1); $id = $two.Slides.Item(3).Shapes.Item(1).TextFrame.TextRange.LanguageID
-        Say "ORDER $when | language $tag $($kind -replace '[<>/]', '') | $(Order $two.Slides.Item(3)) | PowerPoint's number for it $id"
-        if (-not $kind) { ReadSlide $two.Slides.Item(3) "$when, language $tag" 'word' }
-        $back = Join-Path $work "c$($script:count).pptx"; $two.SaveCopyAs($back); Say "   saved again as | $(Stored $back 3)"
-        $two.Saved = -1; $two.Close()
-      } catch { Say "ORDER $when | language $tag | NOT MADE: $($_.Exception.Message)" }
-    }
+        $x = $x.Replace('lang="LID8192"', "lang=`"$tag`"")
+        $w = New-Object IO.StreamWriter($z.CreateEntry($name).Open(), (New-Object Text.UTF8Encoding $false)); $w.Write($x); $w.Dispose() }
+      $z.Dispose()
+      $two = $script:pp.Presentations.Open($f2, 0, 0, -1)
+      foreach ($n in 2..5) { Say "ORDER $when | language $tag | $($rows[$n - 1][0]) | $(Order $two.Slides.Item($n)) | $(Stored $f2 $n)"; ReadSlide $two.Slides.Item($n) "$when, $tag" $rows[$n - 1][0] }
+      $two.Saved = -1; $two.Close()
+    } catch { Say "ORDER $when | language $tag | NOT MADE: $($_.Exception.Message)" }
   }
 }
 Add-Type -AssemblyName sysglobl
-function MakeKnown($name, $kind, $specific) {
+function MakeKnown($name, $kind, $specific, $scripts = 'Rohg') {
   try {
     $b = New-Object Globalization.CultureAndRegionInfoBuilder $name, ([Globalization.CultureAndRegionModifiers]$kind)
     $b.LoadDataFromCultureInfo((New-Object Globalization.CultureInfo $name))
@@ -124,15 +124,19 @@ function MakeKnown($name, $kind, $specific) {
     $t = ([regex]'</msLocale:unicodeRanges>').Replace($t, '<msLocale:layoutProgress type="horizontalRightToLeft" /></msLocale:unicodeRanges>', 1)
     if ($specific) { $t = [regex]::Replace($t, '\s*<msLocale:specificCultureName type="[^"]*" />', ''); $t = ([regex]'(<msLocale:cultureAndRegionModifier type="neutral" />)').Replace($t, ('$1<msLocale:specificCultureName type="' + $specific + '" />'), 1) }
     $t = [regex]::Replace($t, '(?s)<msLocale:scripts>.*?</msLocale:scripts>|<msLocale:scripts />', '')
-    $t = ([regex]'</msLocale:fontSignature>').Replace($t, '</msLocale:fontSignature><msLocale:scripts><msLocale:script type="Rohg" /></msLocale:scripts>', 1)
-    [IO.File]::WriteAllText($f, $t); [Globalization.CultureAndRegionInfoBuilder]::CreateFromLdml($f).Register(); Say "DEFINED $name ($kind)"
+    $t = ([regex]'</msLocale:fontSignature>').Replace($t, ('</msLocale:fontSignature><msLocale:scripts>' + (-join ($scripts -split ';' | ForEach-Object { '<msLocale:script type="' + $_ + '" />' })) + '</msLocale:scripts>'), 1)
+    [IO.File]::WriteAllText($f, $t); [Globalization.CultureAndRegionInfoBuilder]::CreateFromLdml($f).Register(); Say "DEFINED $name ($kind), scripts $scripts"
   } catch { $e = $_.Exception; while ($e.InnerException) { $e = $e.InnerException }; Say "DEFINED $name | FAILED: $($e.Message)" }
 }
-$tags = 'rhg-Rohg-001', 'rhg-Rohg', 'rhg-Zzzz-001', 'rhg-Zzzz', 'rhg'
-TryTags 'Windows as it is' $tags
-$pres.Saved = -1; try { $pp.Quit() } catch { }; Start-Sleep -Seconds 3; Get-Process POWERPNT -ErrorAction SilentlyContinue | Stop-Process -Force
-MakeKnown 'rhg-Rohg-001' 'None' ''; MakeKnown 'rhg-Rohg' 'Neutral' 'rhg-Rohg-001'; MakeKnown 'rhg-Zzzz-001' 'None' ''; MakeKnown 'rhg-Zzzz' 'Neutral' 'rhg-Zzzz-001'
-$pres = StartPowerPoint
-TryTags 'Rohingya known to Windows' $tags
-$pres.Saved = -1; try { $pp.Quit() } catch { }; Get-Process POWERPNT -ErrorAction SilentlyContinue | Stop-Process -Force
-foreach ($n in 'rhg-Rohg-001', 'rhg-Rohg', 'rhg-Zzzz-001', 'rhg-Zzzz') { try { [Globalization.CultureAndRegionInfoBuilder]::Unregister($n); Say "TAKEN OUT $n" } catch { Say "TAKEN OUT $n | FAILED: $($_.Exception.Message)" } }
+# NKo stays left to right although Windows knows its language as right to left, so Office seems to look at the SCRIPTS a
+# language is written in and to know only some of them. The same definition of Rohingya is tried with a script Office knows
+# named second. Name, letters and direction stay Rohingya's own.
+$names = 'rhg-Zzzz-001', 'rhg-Zzzz'
+foreach ($scripts in 'Rohg', 'Rohg;Adlm') {
+  if ($pres) { $pres.Saved = -1; try { $script:pp.Quit() } catch { } }; Start-Sleep -Seconds 3; Get-Process POWERPNT -ErrorAction SilentlyContinue | Stop-Process -Force
+  MakeKnown 'rhg-Zzzz-001' 'None' '' $scripts; MakeKnown 'rhg-Zzzz' 'Neutral' 'rhg-Zzzz-001' $scripts
+  $pres = StartPowerPoint
+  TryTags "scripts $scripts" $names
+  foreach ($n in $names) { try { [Globalization.CultureAndRegionInfoBuilder]::Unregister($n); Say "TAKEN OUT $n" } catch { Say "TAKEN OUT $n | FAILED: $($_.Exception.Message)" } }
+}
+if ($pres) { $pres.Saved = -1; try { $script:pp.Quit() } catch { } }; Get-Process POWERPNT -ErrorAction SilentlyContinue | Stop-Process -Force
