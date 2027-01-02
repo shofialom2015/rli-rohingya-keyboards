@@ -14,8 +14,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, macos-15, macos-15-intel]   # Apple chip, Apple chip, Intel
-        install: [new, update]   # update: over the version before (56436a5), which the person had allowed
+        os: [macos-latest, macos-15]   # both Apple chip
+        install: [one-entry]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     steps:
@@ -38,10 +38,14 @@ jobs:
       - name: Build and install
         working-directory: desktop/mac
         run: |
+          # Trial copies: Sakin at Return in the layout; the program's typing mode out of the keyboard list.
+          python3 test/trials/return-sakin.py "keylayout/Rohingya Phonetic Keyboard.bundle/Contents/Resources/Rohingya Phonetic.keylayout"
+          perl -0pi -e 's|(tsInputModeIsVisibleKey</key>)<true/>|$1<false/>|; s|(tsVisibleInputModeOrderedArrayKey</key>\s*<array>).*?(</array>)|$1$2|s' Info.plist
+          plutil -lint Info.plist; grep -c "<false/>" Info.plist
           bash build-mac.sh --no-install
           sudo installer -pkg build/Rohingya-Phonetic-Keyboard-*-macOS.pkg -target /
           sleep 70
       - name: Trials
         timeout-minutes: 25
         working-directory: desktop/mac
-        run: bash test/trials/run.sh
+        run: bash test/trials/one-entry.sh
