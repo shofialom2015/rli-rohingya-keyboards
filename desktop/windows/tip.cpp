@@ -3111,6 +3111,7 @@ static void CALLBACK carry_again(HWND, UINT, UINT_PTR id, DWORD) {
   const HWND front = GetForegroundWindow();
   DWORD is = 0;
   if (front && front != h && GetWindowThreadProcessId(front, &is) && is == g_carry.again_pid && !carry_is_list(front)) h = g_carry.again_for = front;
+  if (front != h) { GetWindowThreadProcessId(front, &is); trace("carry", 9, HandleToLong(front), (long)is); }
   const int stop = front != h ? 1 : mark->lit == HandleToLong(h) ? 2 : !carry_is_new(h) ? 3 : 0;
   if (stop) { trace("carry", 5, -stop, g_carry.again_n); return; }
   // The keyboard has just gone off in the window in front: whether the person did that is being looked at.
@@ -3160,6 +3161,7 @@ static void CALLBACK carry_front(HWINEVENTHOOK, DWORD, HWND h, LONG, LONG, DWORD
   // At once: each 45 ms of waiting cost one Latin letter in the window that came to the front (measured).
   if (hears && mark->wanted && !g_carry.busy && carry_claim(mark, time | 1)) {
     trace("carry", 2, carry_switch_on(true), mine);
+    trace("carry", 8, HandleToLong(h), (long)(GetForegroundWindow() == h));
     g_carry.again_for = h; g_carry.again_n = 0; g_carry.again_pid = 0;
     GetWindowThreadProcessId(h, &g_carry.again_pid);
     if ((g_carry.again = SetTimer(nullptr, 0, 30, carry_again)) != 0) InterlockedIncrement(&g_refs);
