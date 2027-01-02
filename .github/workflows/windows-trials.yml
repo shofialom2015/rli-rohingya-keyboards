@@ -95,7 +95,7 @@ jobs:
     needs: build
     strategy:
       fail-fast: false
-      matrix: { os: [windows-2025, windows-11-arm], part: [search, boxes] }
+      matrix: { os: [windows-2025, windows-11-arm], part: [search, boxes, boxes32] }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 85
     steps:
