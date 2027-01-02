@@ -70,7 +70,7 @@ final class KeyboardView extends View {
       {"[", "]", "{", "}", "#", "%", "^", "*", "+", "="}, {"_", "\\", "|", "~", "<", ">", "\u20AC", "\u00A3", "\u00A5", "\u2022"}, {".", ",", "?", "!", "'"}};
   private static final String DIG3 = cps(0x10D31, 0x10D32, 0x10D33);
   private static final String ABC3 = cps(0x10D00, 0x10D01, 0x10D02);
-  private static final String SPACE_LABEL = cps(0x10D0C, 0x10D1F, 0x10D07, 0x10D1D, 0x10D25, 0x10D1A, 0x10D12, 0x10D19, 0x10D1D);
+  private static final String SPACE_LABEL = cps(0x10D0C, 0x10D1F, 0x10D07, 0x10D1D, 0x10D19, 0x10D1A, 0x10D12, 0x10D19, 0x10D1D);
   /** One representative emoji per Unicode emoji group, used as the category icons. */
   private static final String[] EMO_ICON = {"\uD83D\uDE00", "\uD83D\uDC4B", "\uD83D\uDC3B", "\uD83C\uDF54", "\uD83D\uDE97", "\u26BD", "\uD83D\uDCA1", "\uD83D\uDD23", "\uD83C\uDFC1"};
   /** The full Unicode emoji list (assets/emoji.txt, Emoji 17.0, 9 groups), filtered to what this phone's emoji font can draw. */
