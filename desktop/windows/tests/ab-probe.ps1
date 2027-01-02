@@ -241,7 +241,11 @@ function NewBox($what, [string]$expect, [int]$skip, [scriptblock]$do, $rounds = 
       [void](Ask 'clear'); [void](Ask 'clear new'); [void](Ask 'focus new'); Start-Sleep -Milliseconds 300
       $before = & $do; Start-Sleep -Milliseconds 900
       $part = (Ask 'read new') -split '\|'; $stored = $part[0].Trim(); $x = @($part[1].Trim() -split ' ' | ForEach-Object { [int]$_ })
-      if ($stored -notmatch '10D') { throw "the keyboard did not come on (stored [$stored])" }
+      if ($stored -notmatch '10D') {
+        $notes = if ($run -le 2 -and (Test-Path $tf)) { @(Get-Content $tf | Where-Object { $_ -match ' (carry|keyboard|focus|rich-order) ' } | Select-Object -Last 24) -join '; ' } else { '' }
+        Toggle; Keys 'k'; Start-Sleep -Milliseconds 500; $again = ((Ask 'read new') -split '\|')[0].Trim()
+        throw "the keyboard did not come on (stored [$stored]; after one more Windows+Space and k [$again]) $notes"
+      }
       if ($run -eq 1) { Pic "new-box-$what" 900 500 }
       $back = @(); foreach ($z in 1..14) { Chord @(0x11) 0x5A 200; $b = ((Ask 'read new') -split '\|')[0].Trim(); if ($back.Count -and $back[-1] -eq $b) { break }; $back += $b }
       $made++
@@ -258,6 +262,7 @@ $five = '10D11 10D1E 10D03 10D1D 10D01'
 NewBox 'empty line' $five 0 { Toggle; Keys 'kitab' }
 NewBox 'after English' "0061 0062 0020 $five" 3 { Keys 'ab '; Toggle; Keys 'kitab' }
 NewBox 'under a line of Arabic and English' "0643 062A 0627 0628 0020 0061 0062 000A $five" 8 { [void](Ask 'arabic new'); $y = ((Ask 'read new') -split '\|')[1].Trim() -split ' '; Toggle; Keys 'kitab'; ($y[0..6] -join ' ') }
+NewBox 'under the same line, one second later' "0643 062A 0627 0628 0020 0061 0062 000A $five" 8 { [void](Ask 'arabic new'); Start-Sleep 1; $y = ((Ask 'read new') -split '\|')[1].Trim() -split ' '; Toggle; Start-Sleep 1; Keys 'kitab'; ($y[0..6] -join ' ') } 3
 Say "NEWBOX record | $(if (Test-Path $tf) { @(Get-Content $tf | Where-Object { $_ -match ' rich-order ' } | Select-Object -Last 4 | ForEach-Object { ($_ -split ' ', 2)[1] }) -join '; ' } else { 'no record file' })"
 # The four keys that moved in the locked design: Sakin on Shift+S, Tela on Shift+F, nothing on Shift+Q and Shift+E.
 $marks = 0; $tried = 0
